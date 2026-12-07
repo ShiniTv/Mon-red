@@ -27,8 +27,8 @@ Mapa de zonas: qué va a Git, qué se genera en local y qué es runtime.
 ## Liberar espacio de compilación
 
 ```powershell
-.\scripts\prune-disk.ps1 -BuildArtifacts -WhatIf
-.\scripts\prune-disk.ps1 -BuildArtifacts
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia
 ```
 
 Ver también [MANTENIMIENTO-DISCO.md](MANTENIMIENTO-DISCO.md) y [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).

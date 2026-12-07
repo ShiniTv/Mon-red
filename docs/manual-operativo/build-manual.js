@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const out = path.join(__dirname, 'index.html');
+const out = path.join(__dirname, 'manual-impresion.html');
 const img = (f, cap) =>
   `<figure class="shot"><img src="img/${f}" alt="${cap}" /><figcaption>${cap}</figcaption></figure>`;
 
@@ -86,6 +86,7 @@ th{background:var(--soft)}
     <li><a href="#c15">Conocimiento</a></li>
     <li><a href="#c16">Reportes / SLA / auditoría</a></li>
     <li><a href="#c17">Sistema (administración)</a></li>
+    <li><a href="#c17b">Mantenimiento de disco y comandos</a></li>
     <li><a href="#c18">Operación diaria recomendada</a></li>
     <li><a href="#c19">Anexo</a></li>
   </ol>
@@ -319,9 +320,35 @@ ${img('17-portal-formulario.png', 'Formulario Reportar falla del portal')}
 ${img('13-sistema.png', 'Instancia: salud, respaldo y preflight')}
 <ul>
   <li><strong>Instancia:</strong> salud, tamaño BD, preflight, descarga de respaldo SQLite.</li>
+  <li><strong>Disco / mantenimiento:</strong> ver tamaños (BD, backups, media), <strong>Podar ahora</strong>, y <strong>Preparar para otra empresa</strong> (solo desde el servidor / localhost).</li>
+  <li><strong>Reportes públicos:</strong> activar portal <span class="k">/?mode=report</span> con PIN para que el personal reporte sin crear usuario.</li>
   <li><strong>Umbrales / SLA:</strong> plazos de incidentes, SLA de tickets, umbrales de telemetría.</li>
   <li><strong>SNMP / Subredes / Seguridad / Usuarios:</strong> perfiles, CIDR, MFA, altas.</li>
 </ul>
+</section>
+
+<section id="c17b">
+<h2>17b. Mantenimiento de disco y comandos</h2>
+<p>Tras compilar, <span class="k">backend\\target</span> y <span class="k">agent\\target</span> pueden sumar varios GB. Use el script de poda; en Windows prefiera siempre <strong>Bypass</strong> si la política bloquea scripts.</p>
+<div class="box tip"><strong>Documentación detallada:</strong> en el repo, abra <span class="k">docs/COMANDOS-Y-OPERACION.md</span> y <span class="k">docs/MANTENIMIENTO-DISCO.md</span>.</div>
+<h3>PC de desarrollo (proyecto completo)</h3>
+<ol>
+  <li>Abra PowerShell en la raíz del proyecto (ej. <span class="k">C:\\Users\\...\\MON-RED</span>).</li>
+  <li>Simule: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+  <li>Aplique: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+</ol>
+<h3>PC servidor (instalación con dist + scripts)</h3>
+<p>Para limpiar solo backups viejos:</p>
+<p><span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -OldBackups</span></p>
+<p>O desde el panel: <strong>Sistema → Disco / mantenimiento → Podar ahora</strong>.</p>
+<h3>Errores frecuentes</h3>
+<table>
+  <tr><th>Mensaje</th><th>Qué hacer</th></tr>
+  <tr><td>Ejecución de scripts deshabilitada</td><td>Use la forma con <span class="k">-ExecutionPolicy Bypass -File</span></td></tr>
+  <tr><td>NativeCommandError en cargo clean</td><td>Actualice el script y vuelva a ejecutar; a veces el backend ya quedó limpio</td></tr>
+  <tr><td>ParserError / $Label:</td><td>Actualice <span class="k">scripts\\prune-disk.ps1</span> desde el repositorio</td></tr>
+</table>
+<div class="box warn"><strong>No borre</strong> <span class="k">dist\\mon-red.exe</span> ni <span class="k">dist\\data\\mon-red.db</span> al “limpiar”. Eso es wipe de producción. Para otra empresa use <span class="k">factory-reset.ps1 -ConfirmYes</span> con el servidor detenido.</div>
 </section>
 
 <section id="c18">

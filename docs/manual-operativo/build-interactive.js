@@ -41,6 +41,7 @@ const toc = [
   ['knowledge', '16', 'Conocimiento'],
   ['reports', '17', 'Reportes y auditoría'],
   ['settings', '18', 'Sistema'],
+  ['disk', '18b', 'Disco y comandos'],
   ['daily', '19', 'Operación diaria'],
   ['annex', '20', 'Anexo'],
 ];
@@ -170,7 +171,7 @@ ${shot('13-sistema.png', 'Sistema → Instancia: salud, BD, preflight y respaldo
     <summary>A · Instalador Windows (recomendado)</summary>
     <div class="body">
       <ol class="steps">
-        <li><strong>Compilar release:</strong> en el repo ejecutar <span class="k">.\\scripts\\build-release.ps1</span>. Genera <span class="k">dist\\mon-red.exe</span>, <span class="k">mon-red.toml</span> y, si hay Inno Setup 6, <span class="k">MON-RED-Setup.exe</span>.</li>
+        <li><strong>Compilar release:</strong> <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\build-release.ps1</span>. Genera <span class="k">dist\\mon-red.exe</span> y <span class="k">mon-red.toml</span>. Luego libere espacio con el capítulo Disco y comandos.</li>
         <li><strong>Instalar:</strong> ejecutar el Setup como Administrador. Aceptar tarea de arranque y regla de firewall TCP 8440.</li>
         <li><strong>Abrir panel:</strong> <span class="k">http://localhost:8440</span> o <span class="k">http://IP-DEL-SERVIDOR:8440</span> desde la LAN/VPN.</li>
         <li><strong>Setup admin:</strong> crear el primer administrador (≥3 caracteres usuario, ≥8 contraseña).</li>
@@ -423,7 +424,7 @@ ${shot('24-seguridad.png', 'Seguridad de cuenta')}
 <div class="accordion">
   <details open>
     <summary>Instancia</summary>
-    <div class="body">Salud OK, tamaño BD, ciclo de monitor, cola de alertas, preflight, descarga de respaldo caliente (<span class="k">VACUUM INTO</span>). Active respaldo automático en toml o script diario.</div>
+    <div class="body">Salud OK, tamaño BD, ciclo de monitor, cola de alertas, preflight, descarga de respaldo caliente. Sección <strong>Disco / mantenimiento</strong>: tamaños, Podar ahora, Preparar para otra empresa (localhost). <strong>Reportes públicos</strong>: PIN + URL <span class="k">/?mode=report</span>.</div>
   </details>
   <details>
     <summary>Umbrales / SLA — valores de partida</summary>
@@ -436,6 +437,40 @@ ${shot('24-seguridad.png', 'Seguridad de cuenta')}
   <details>
     <summary>SNMP / Subredes / Widget TV</summary>
     <div class="body">Perfiles SNMP v2c/v3 cifrados para switches, UPS, tóner, MikroTik. Subredes sugeridas para escaneo. Widget/TV para embeber wallboard.</div>
+  </details>
+</div>
+`)}
+
+${sec('disk', '18b', 'Mantenimiento de disco y comandos', `
+<div class="card tip"><h3>Documentación en el repo</h3><p>Cheatsheet: <span class="k">docs/COMANDOS-Y-OPERACION.md</span> · Disco: <span class="k">docs/MANTENIMIENTO-DISCO.md</span> · Instalación: <span class="k">docs/GUIA-INSTALACION.md</span>.</p></div>
+<article class="card">
+  <h3>Por qué crece la carpeta</h3>
+  <p>Tras compilar, <span class="k">backend\\target</span> y <span class="k">agent\\target</span> pueden sumar 1–7+ GB. También crecen backups en <span class="k">dist\\data\\backups</span>.</p>
+</article>
+<article class="card">
+  <h3>PC de desarrollo — comandos exactos</h3>
+  <ol class="steps">
+    <li><span class="k">cd</span> a la raíz del proyecto (ej. Documents\\MON-RED).</li>
+    <li>Simular: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+    <li>Aplicar: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+  </ol>
+</article>
+<article class="card">
+  <h3>PC servidor (solo dist)</h3>
+  <p>Backups: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -OldBackups</span> o en el panel <strong>Sistema → Disco / mantenimiento → Podar ahora</strong>.</p>
+</article>
+<div class="accordion">
+  <details open>
+    <summary>Error: scripts deshabilitados</summary>
+    <div class="body">No ejecute <span class="k">.\\scripts\\prune-disk.ps1</span> solo. Use siempre <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\...</span>.</div>
+  </details>
+  <details>
+    <summary>Error NativeCommandError en cargo clean</summary>
+    <div class="body">A veces el backend ya se limpió y el script se cortó. Vuelva a lanzar el mismo comando con el script actualizado para completar agent/backups.</div>
+  </details>
+  <details>
+    <summary>Qué NO borrar</summary>
+    <div class="body"><span class="k">mon-red.exe</span>, <span class="k">mon-red.toml</span>, <span class="k">data\\mon-red.db</span>. Para otra empresa: <span class="k">factory-reset.ps1 -ConfirmYes</span> con el servidor detenido.</div>
   </details>
 </div>
 `)}

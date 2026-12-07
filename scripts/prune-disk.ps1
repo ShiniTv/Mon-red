@@ -53,7 +53,7 @@ function Prune-KeepNewest([string]$Dir, [string]$Filter, [int]$Keep, [string]$La
         Where-Object { $_.Name -like $Filter } |
         Sort-Object LastWriteTime -Descending
     if ($files.Count -le $Keep) {
-        Write-Host "  $Label: $($files.Count) archivo(s), keep=$Keep — nada que borrar" -ForegroundColor DarkGray
+        Write-Host ("  {0}: {1} archivo(s), keep={2} - nada que borrar" -f $Label, $files.Count, $Keep) -ForegroundColor DarkGray
         return 0
     }
     $toRemove = $files | Select-Object -Skip $Keep
@@ -76,7 +76,8 @@ if (-not ($BuildArtifacts -or $OldBackups -or $OrphanMedia -or $NodeModules)) {
 }
 
 $total = 0.0
-Write-Host "MON-RED prune-disk $(if ($WhatIf) { '(WhatIf)' else { '' }})" -ForegroundColor Cyan
+$modeLabel = if ($WhatIf) { 'MON-RED prune-disk (WhatIf)' } else { 'MON-RED prune-disk' }
+Write-Host $modeLabel -ForegroundColor Cyan
 
 if ($BuildArtifacts) {
     Write-Host "`n[BuildArtifacts]" -ForegroundColor Cyan
@@ -87,7 +88,10 @@ if ($BuildArtifacts) {
             Write-Host "  [WhatIf] cargo clean backend ~${before} MB" -ForegroundColor Yellow
             $total += $before
         } else {
-            cargo clean 2>$null
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            & cargo clean 2>&1 | Out-Null
+            $ErrorActionPreference = $prevEap
             Write-Host "  OK backend\target (~${before} MB antes)" -ForegroundColor Green
             $total += $before
         }
@@ -100,7 +104,10 @@ if ($BuildArtifacts) {
             Write-Host "  [WhatIf] cargo clean agent ~${before} MB" -ForegroundColor Yellow
             $total += $before
         } else {
-            cargo clean 2>$null
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            & cargo clean 2>&1 | Out-Null
+            $ErrorActionPreference = $prevEap
             Write-Host "  OK agent\target (~${before} MB antes)" -ForegroundColor Green
             $total += $before
         }
@@ -173,11 +180,11 @@ if ($OrphanMedia) {
         }
         $mb = if ($orphans.Count) { [Math]::Round(($orphans | Measure-Object Length -Sum).Sum / 1MB, 2) } else { 0 }
         if ($WhatIf) {
-            Write-Host "  [WhatIf] $($p.Media): $($orphans.Count) huérfano(s) ~${mb} MB" -ForegroundColor Yellow
+            Write-Host ("  [WhatIf] {0} - {1} huerfano(s) ~{2} MB" -f $p.Media, $orphans.Count, $mb) -ForegroundColor Yellow
             $total += $mb
         } else {
             foreach ($o in $orphans) { Remove-Item -LiteralPath $o.FullName -Force -ErrorAction SilentlyContinue }
-            Write-Host "  OK $($p.Media): eliminó $($orphans.Count) ~${mb} MB" -ForegroundColor Green
+            Write-Host ("  OK {0} - elimino {1} ~{2} MB" -f $p.Media, $orphans.Count, $mb) -ForegroundColor Green
             $total += $mb
         }
     }

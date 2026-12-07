@@ -71,13 +71,14 @@ Genera `dist\mon-red.exe` y `dist\mon-red-agent.exe`. **No se genera instalador*
 
 ### Liberar espacio de compilación
 
-`backend\target` y `agent\target` pueden ocupar varios GB. Cuando ya no compiles:
+`backend\target` y `agent\target` pueden ocupar varios GB. Cuando ya no compiles (en Windows usa **Bypass** si los scripts están bloqueados):
 
 ```powershell
-.\scripts\prune-disk.ps1 -BuildArtifacts
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia
 ```
 
-Más detalle: [docs/MANTENIMIENTO-DISCO.md](docs/MANTENIMIENTO-DISCO.md) · [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md).
+Más detalle: [docs/MANTENIMIENTO-DISCO.md](docs/MANTENIMIENTO-DISCO.md) · [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md) · [manual operativo](docs/manual-operativo/index.html).
 
 ## Servicio 24/7 (opcional, solo servidor)
 

@@ -44,7 +44,7 @@
       <kbd>Ctrl K</kbd>
     </label>
     <nav class="toc" aria-label="Índice">
-      <a href="#cover"><span class="num">00</span><span>Portada</span></a><a href="#intro"><span class="num">01</span><span>Qué es MON-RED</span></a><a href="#install"><span class="num">02</span><span>Instalación</span></a><a href="#access"><span class="num">03</span><span>Acceso y roles</span></a><a href="#ui"><span class="num">04</span><span>Interfaz general</span></a><a href="#overview"><span class="num">05</span><span>Resumen</span></a><a href="#noc"><span class="num">06</span><span>Modo NOC / TV</span></a><a href="#devices"><span class="num">07</span><span>Equipos</span></a><a href="#topology"><span class="num">08</span><span>Topología</span></a><a href="#scanner"><span class="num">09</span><span>Auditoría de red</span></a><a href="#incidents"><span class="num">10</span><span>Incidentes</span></a><a href="#alerts"><span class="num">11</span><span>Canales y reglas</span></a><a href="#handoff"><span class="num">12</span><span>Pase de turno</span></a><a href="#syslog"><span class="num">13</span><span>Syslog</span></a><a href="#tickets"><span class="num">14</span><span>Tickets / Helpdesk</span></a><a href="#portal"><span class="num">15</span><span>Portal reportero</span></a><a href="#knowledge"><span class="num">16</span><span>Conocimiento</span></a><a href="#reports"><span class="num">17</span><span>Reportes y auditoría</span></a><a href="#settings"><span class="num">18</span><span>Sistema</span></a><a href="#daily"><span class="num">19</span><span>Operación diaria</span></a><a href="#annex"><span class="num">20</span><span>Anexo</span></a>
+      <a href="#cover"><span class="num">00</span><span>Portada</span></a><a href="#intro"><span class="num">01</span><span>Qué es MON-RED</span></a><a href="#install"><span class="num">02</span><span>Instalación</span></a><a href="#access"><span class="num">03</span><span>Acceso y roles</span></a><a href="#ui"><span class="num">04</span><span>Interfaz general</span></a><a href="#overview"><span class="num">05</span><span>Resumen</span></a><a href="#noc"><span class="num">06</span><span>Modo NOC / TV</span></a><a href="#devices"><span class="num">07</span><span>Equipos</span></a><a href="#topology"><span class="num">08</span><span>Topología</span></a><a href="#scanner"><span class="num">09</span><span>Auditoría de red</span></a><a href="#incidents"><span class="num">10</span><span>Incidentes</span></a><a href="#alerts"><span class="num">11</span><span>Canales y reglas</span></a><a href="#handoff"><span class="num">12</span><span>Pase de turno</span></a><a href="#syslog"><span class="num">13</span><span>Syslog</span></a><a href="#tickets"><span class="num">14</span><span>Tickets / Helpdesk</span></a><a href="#portal"><span class="num">15</span><span>Portal reportero</span></a><a href="#knowledge"><span class="num">16</span><span>Conocimiento</span></a><a href="#reports"><span class="num">17</span><span>Reportes y auditoría</span></a><a href="#settings"><span class="num">18</span><span>Sistema</span></a><a href="#disk"><span class="num">18b</span><span>Disco y comandos</span></a><a href="#daily"><span class="num">19</span><span>Operación diaria</span></a><a href="#annex"><span class="num">20</span><span>Anexo</span></a>
     </nav>
     <div class="nav-tools">
       <button class="tool-btn" id="theme-toggle" type="button">Claro</button>
@@ -146,7 +146,7 @@ Para Grupo San Juan: un solo lugar donde se ve la salud de la red y donde el per
     <summary>A · Instalador Windows (recomendado)</summary>
     <div class="body">
       <ol class="steps">
-        <li><strong>Compilar release:</strong> en el repo ejecutar <span class="k">.\scripts\build-release.ps1</span>. Genera <span class="k">dist\mon-red.exe</span>, <span class="k">mon-red.toml</span> y, si hay Inno Setup 6, <span class="k">MON-RED-Setup.exe</span>.</li>
+        <li><strong>Compilar release:</strong> <span class="k">powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1</span>. Genera <span class="k">dist\mon-red.exe</span> y <span class="k">mon-red.toml</span>. Luego libere espacio con el capítulo Disco y comandos.</li>
         <li><strong>Instalar:</strong> ejecutar el Setup como Administrador. Aceptar tarea de arranque y regla de firewall TCP 8440.</li>
         <li><strong>Abrir panel:</strong> <span class="k">http://localhost:8440</span> o <span class="k">http://IP-DEL-SERVIDOR:8440</span> desde la LAN/VPN.</li>
         <li><strong>Setup admin:</strong> crear el primer administrador (≥3 caracteres usuario, ≥8 contraseña).</li>
@@ -671,7 +671,7 @@ Para Grupo San Juan: un solo lugar donde se ve la salud de la red y donde el per
 <div class="accordion">
   <details open>
     <summary>Instancia</summary>
-    <div class="body">Salud OK, tamaño BD, ciclo de monitor, cola de alertas, preflight, descarga de respaldo caliente (<span class="k">VACUUM INTO</span>). Active respaldo automático en toml o script diario.</div>
+    <div class="body">Salud OK, tamaño BD, ciclo de monitor, cola de alertas, preflight, descarga de respaldo caliente. Sección <strong>Disco / mantenimiento</strong>: tamaños, Podar ahora, Preparar para otra empresa (localhost). <strong>Reportes públicos</strong>: PIN + URL <span class="k">/?mode=report</span>.</div>
   </details>
   <details>
     <summary>Umbrales / SLA — valores de partida</summary>
@@ -684,6 +684,50 @@ Para Grupo San Juan: un solo lugar donde se ve la salud de la red y donde el per
   <details>
     <summary>SNMP / Subredes / Widget TV</summary>
     <div class="body">Perfiles SNMP v2c/v3 cifrados para switches, UPS, tóner, MikroTik. Subredes sugeridas para escaneo. Widget/TV para embeber wallboard.</div>
+  </details>
+</div>
+
+</section>
+
+
+<section class="section" id="disk" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 18b</p>
+      <h2>Mantenimiento de disco y comandos</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<div class="card tip"><h3>Documentación en el repo</h3><p>Cheatsheet: <span class="k">docs/COMANDOS-Y-OPERACION.md</span> · Disco: <span class="k">docs/MANTENIMIENTO-DISCO.md</span> · Instalación: <span class="k">docs/GUIA-INSTALACION.md</span>.</p></div>
+<article class="card">
+  <h3>Por qué crece la carpeta</h3>
+  <p>Tras compilar, <span class="k">backend\target</span> y <span class="k">agent\target</span> pueden sumar 1–7+ GB. También crecen backups en <span class="k">dist\data\backups</span>.</p>
+</article>
+<article class="card">
+  <h3>PC de desarrollo — comandos exactos</h3>
+  <ol class="steps">
+    <li><span class="k">cd</span> a la raíz del proyecto (ej. Documents\MON-RED).</li>
+    <li>Simular: <span class="k">powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+    <li>Aplicar: <span class="k">powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+  </ol>
+</article>
+<article class="card">
+  <h3>PC servidor (solo dist)</h3>
+  <p>Backups: <span class="k">powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -OldBackups</span> o en el panel <strong>Sistema → Disco / mantenimiento → Podar ahora</strong>.</p>
+</article>
+<div class="accordion">
+  <details open>
+    <summary>Error: scripts deshabilitados</summary>
+    <div class="body">No ejecute <span class="k">.\scripts\prune-disk.ps1</span> solo. Use siempre <span class="k">powershell -ExecutionPolicy Bypass -File .\scripts\...</span>.</div>
+  </details>
+  <details>
+    <summary>Error NativeCommandError en cargo clean</summary>
+    <div class="body">A veces el backend ya se limpió y el script se cortó. Vuelva a lanzar el mismo comando con el script actualizado para completar agent/backups.</div>
+  </details>
+  <details>
+    <summary>Qué NO borrar</summary>
+    <div class="body"><span class="k">mon-red.exe</span>, <span class="k">mon-red.toml</span>, <span class="k">data\mon-red.db</span>. Para otra empresa: <span class="k">factory-reset.ps1 -ConfirmYes</span> con el servidor detenido.</div>
   </details>
 </div>
 

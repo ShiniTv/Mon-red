@@ -165,10 +165,10 @@ Necesitas instalados:
 - [Node.js LTS](https://nodejs.org/) (incluye `npm`)
 - [Rust](https://rustup.rs/) (`cargo`)
 
-Luego, en PowerShell desde la raíz del proyecto:
+Luego, en PowerShell desde la raíz del proyecto (si Windows bloquea scripts, usa **Bypass**):
 
 ```powershell
-.\scripts\build-release.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
 Al terminar encontrarás:
@@ -181,12 +181,21 @@ Después sigue el **Camino A**. No se genera instalador.
 
 ### Liberar espacio después de compilar
 
-Las carpetas `backend\target` y `agent\target` pueden ocupar varios GB. Cuando ya tengas el `.exe` en `dist\` y no estés compilando:
+Las carpetas `backend\target` y `agent\target` pueden ocupar varios GB. Cuando ya tengas el `.exe` en `dist\` y no estés compilando, desde la **raíz** del proyecto:
 
 ```powershell
-cd backend; cargo clean; cd ..
-cd agent; cargo clean; cd ..
+cd C:\Users\USUARIO\Documents\MON-RED
+
+# Primero simula
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
+
+# Luego aplica
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia
 ```
+
+Si aparece *“la ejecución de scripts está deshabilitada”*, no uses `.\scripts\prune-disk.ps1` a pelo: usa siempre la línea con `Bypass` de arriba.
+
+Detalle y otros escenarios (servidor solo con `dist`, factory reset): [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) y [MANTENIMIENTO-DISCO.md](MANTENIMIENTO-DISCO.md).
 
 ## 8. Primer uso después de entrar
 
@@ -207,6 +216,8 @@ cd agent; cargo clean; cd ..
 | No puedo crear el primer admin desde otro PC | Seguridad: setup solo en loopback | Haz el setup en el servidor con `localhost` |
 | Otra PC no abre el panel | Firewall o `host` mal | `host = "0.0.0.0"` + regla TCP 8440 |
 | Quiero verificar que la instalación está sana | — | `cd dist` → `.\mon-red.exe --preflight` (informe en `data\preflight-last.json`) |
+| `.\scripts\....ps1` dice scripts deshabilitados | ExecutionPolicy de Windows | `powershell -ExecutionPolicy Bypass -File .\scripts\NOMBRE.ps1 ...` |
+| La carpeta del proyecto pesa varios GB | Caché Rust `target\` tras compilar | `prune-disk.ps1 -BuildArtifacts` con Bypass (ver §7) |
 
 ### Cómo detener el servidor (modo portable)
 

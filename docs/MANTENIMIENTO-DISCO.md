@@ -1,30 +1,62 @@
 # Mantenimiento de disco (MON-RED)
 
-Cheatsheet de comandos: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
+Cheatsheet completa: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).  
+Guía de instalación: [GUIA-INSTALACION.md](GUIA-INSTALACION.md).
 
 ## Qué puede crecer
 
 | Ruta | Contenido | Acción |
 |------|-----------|--------|
-| `backend\target\` | Caché de compilación Rust | `.\scripts\prune-disk.ps1 -BuildArtifacts` |
-| `agent\target\` | Caché del agente | (incluido en `-BuildArtifacts`) |
-| `frontend\node_modules\` | Dependencias de desarrollo | `-BuildArtifacts -NodeModules` |
-| `dist\data\backups\` | Respaldos cifrados automáticos | `[backup] keep_count` + `-OldBackups` |
-| `dist\data\backups-manual\` | Copias de reset/admin | `-OldBackups` (deja N recientes) |
+| `backend\target\` | Caché de compilación Rust | `-BuildArtifacts` |
+| `agent\target\` | Caché del agente | `-BuildArtifacts` |
+| `frontend\node_modules\` | Dependencias de desarrollo | `-NodeModules` |
+| `dist\data\backups\` | Respaldos cifrados automáticos | `-OldBackups` / `keep_count` en toml |
+| `dist\data\backups-manual\` | Copias de reset/admin | `-OldBackups` |
 | `dist\data\media\` | Evidencias de tickets | `-OrphanMedia` / borrar ticket |
-| `dist\data\mon-red.db` | Base operativa | No borrar; `scripts\backup-sqlite.ps1` |
+| `dist\data\mon-red.db` | Base operativa | **No borrar**; usar `backup-sqlite.ps1` |
 
-## Retención recomendada (ya en `mon-red.toml` / `config.example.toml`)
+## Comandos recomendados (con Bypass)
 
-- `raw_retention_days = 14` — muestras de monitoreo crudas
-- `syslog.retention_days = 30`
-- `backup.keep_count = 14` — cantidad máxima de respaldos automáticos
+En Windows suele fallar `.\scripts\....ps1` por política de ejecución. Usa siempre:
 
-Tras compilar para producción:
+### PC de desarrollo (proyecto completo)
 
 ```powershell
-.\scripts\prune-disk.ps1 -BuildArtifacts -WhatIf
-.\scripts\prune-disk.ps1 -BuildArtifacts
+cd C:\Users\USUARIO\Documents\MON-RED
+
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
+
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia
 ```
 
-Para **otra empresa** (wipe total de datos): `.\scripts\factory-reset.ps1 -ConfirmYes` — ver cheatsheet.
+### Solo servidor / carpeta con `dist` + `scripts`
+
+```powershell
+cd RUTA\A\MON-RED
+powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -OldBackups
+```
+
+### Desde el panel (admin)
+
+**Sistema → Disco / mantenimiento → Podar ahora**
+
+## Retención en `mon-red.toml`
+
+- `raw_retention_days = 14` — muestras de monitoreo crudas  
+- `syslog.retention_days = 30`  
+- `backup.keep_count = 14` — respaldos automáticos  
+
+## Factory reset (otra empresa)
+
+No es “poda”: borra datos operativos tras archivar.
+
+```powershell
+# mon-red.exe DETENIDO
+powershell -ExecutionPolicy Bypass -File .\scripts\factory-reset.ps1 -ConfirmYes
+```
+
+## Errores típicos
+
+1. **Scripts deshabilitados** → añade `-ExecutionPolicy Bypass -File`.  
+2. **ParserError `$Label:`** → actualiza `prune-disk.ps1`.  
+3. **Error en `cargo clean` (NativeCommandError)** → el backend a veces ya se limpió; vuelve a lanzar el mismo comando con el script actualizado para terminar `agent` y backups.
