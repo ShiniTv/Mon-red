@@ -1,0 +1,633 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Calendar,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Plus,
+  Printer,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import { api } from '../../api/client';
+import type {
+  AlertChannelRow,
+  AuditChainVerification,
+  AuditLogEntry,
+  AuditSummaryReport,
+  ScheduledReportRow,
+} from '../../types';
+import {
+  CriticalityBadge,
+  DEVICE_TYPE_META,
+  formatDateTime,
+  Modal,
+  StatusBadge,
+} from '../../components/ui/Primitives';
+
+export function AuditPage({
+  isAdmin,
+  onToast,
+}: {
+  isAdmin: boolean;
+  onToast?: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+}) {
+  const [tab, setTab] = useState<'logs' | 'report' | 'scheduled'>('logs');
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [search, setSearch] = useState('');
+  const [onlyRemote, setOnlyRemote] = useState(false);
+  const [expandedLogId, setExpandedLogId] = useState<number | null>(null);
+  const [chainResult, setChainResult] = useState<AuditChainVerification | null>(null);
+
+  const [reportDays, setReportDays] = useState(30);
+  const [report, setReport] = useState<AuditSummaryReport | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const [scheduled, setScheduled] = useState<ScheduledReportRow[]>([]);
+  const [channels, setChannels] = useState<AlertChannelRow[]>([]);
+  const [schedModal, setSchedModal] = useState(false);
+  const [srName, setSrName] = useState('');
+  const [srFreq, setSrFreq] = useState<'daily' | 'weekly'>('weekly');
+  const [srChannelId, setSrChannelId] = useState('');
+
+  async function loadLogs() {
+    setLoading(true);
+    try {
+      const data = await api.listAuditLogs({
+        search: search.trim() || undefined,
+        limit: 200,
+      });
+      setLogs(data);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadReport(days = reportDays) {
+    setLoading(true);
+    try {
+      setReport(await api.executiveReport(days));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadScheduled() {
+    try {
+      const [sr, ch] = await Promise.all([
+        api.listScheduledReports(),
+        api.listAlertChannels().catch(() => []),
+      ]);
+      setScheduled(sr);
+      setChannels(ch);
+      if (!srChannelId && ch[0]) setSrChannelId(ch[0].id);
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    if (tab === 'logs') loadLogs();
+    else if (tab === 'report') loadReport(reportDays);
+    else loadScheduled();
+  }, [tab, reportDays]);
+
+  async function handleVerifyChain() {
+    try {
+      const res = await api.verifyAuditChain();
+      setChainResult(res);
+      onToast?.(
+        res.valid
+          ? `Cadena SHA-256 íntegra (${res.verified_chained_entries} registros verificados)`
+          : `¡Alerta! Inconsistencia detectada en bitácora`,
+        res.valid ? 'success' : 'error'
+      );
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : 'Error verificando cadena', 'error');
+    }
+  }
+
+  async function handleCreateScheduled(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await api.createScheduledReport({
+        name: srName.trim(),
+        frequency: srFreq,
+        channel_id: srChannelId,
+        report_type: 'executive',
+      });
+      onToast?.('Reporte programado guardado', 'success');
+      setSchedModal(false);
+      setSrName('');
+      loadScheduled();
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : 'Error creando reporte programado', 'error');
+    }
+  }
+
+  async function handleDeleteScheduled(id: string) {
+    try {
+      await api.deleteScheduledReport(id);
+      onToast?.('Reporte programado eliminado', 'info');
+      loadScheduled();
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : 'Error eliminando', 'error');
+    }
+  }
+
+  const displayedLogs = onlyRemote
+    ? logs.filter((l) => l.action.startsWith('remote.'))
+    : logs;
+
+  return (
+    <div className="h-full min-h-0 flex flex-col gap-3">
+      <div className="shrink-0 flex flex-wrap items-end justify-between gap-4 no-print">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Auditoría, SLA y Reportes</h1>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/reports/inventory.csv"
+            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Inventario CSV
+          </a>
+          <a
+            href="/api/reports/audit.csv"
+            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Bitácora CSV
+          </a>
+          <a
+            href={`/api/reports/executive.xlsx?days=${reportDays}`}
+            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
+            Excel (.xlsx)
+          </a>
+          {tab === 'report' && (
+            <button
+              onClick={() => window.print()}
+              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Imprimir / PDF
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="shrink-0 flex flex-wrap items-center gap-1 border-b border-[var(--border-hairline)] pb-2 no-print">
+        <button
+          onClick={() => setTab('logs')}
+          className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+            tab === 'logs'
+              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5" />
+          Bitácora SHA-256
+        </button>
+        <button
+          onClick={() => setTab('report')}
+          className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+            tab === 'report'
+              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          Reporte Ejecutivo (SLA / MTTR)
+        </button>
+        <button
+          onClick={() => setTab('scheduled')}
+          className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+            tab === 'scheduled'
+              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" />
+          Reportes Programados
+        </button>
+      </div>
+
+      {/* TAB 1: AUDIT LOGS */}
+      {tab === 'logs' && (
+        <div className="flex-1 min-h-0 flex flex-col gap-3">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadLogs();
+              }}
+              className="relative w-full sm:w-80"
+            >
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar usuario, equipo, IP o acción..."
+                className="w-full h-8 pl-8 pr-3 rounded-lg text-xs input-field"
+              />
+            </form>
+            <div className="flex items-center gap-3 flex-wrap">
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyRemote}
+                  onChange={(e) => setOnlyRemote(e.target.checked)}
+                />
+                Solo sesiones remotas
+              </label>
+              <button
+                onClick={handleVerifyChain}
+                className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                Verificar integridad SHA-256
+              </button>
+            </div>
+          </div>
+
+          {chainResult && (
+            <div
+              className={`shrink-0 p-3 rounded-xl text-xs flex items-center gap-2 border ${
+                chainResult.valid
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {chainResult.valid ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+              )}
+              {chainResult.valid
+                ? `Cadena criptográfica SHA-256 verificada sin alteraciones (${chainResult.verified_chained_entries} encadenados de ${chainResult.total_entries} totales).`
+                : `Alteración detectada en el registro ID ${chainResult.first_broken_id}.`}
+            </div>
+          )}
+
+          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-0 overflow-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
+                  <tr className="border-b border-[var(--border-hairline)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="py-3 px-4">Fecha</th>
+                    <th className="py-3 px-4">Usuario / IP</th>
+                    <th className="py-3 px-4">Acción</th>
+                    <th className="py-3 px-4">Detalle</th>
+                    <th className="py-3 px-4 text-right">Hash</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
+                  {loading && displayedLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-[var(--text-muted)]">
+                        Cargando bitácora...
+                      </td>
+                    </tr>
+                  ) : displayedLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-[var(--text-muted)]">
+                        No hay registros de auditoría para este filtro.
+                      </td>
+                    </tr>
+                  ) : (
+                    displayedLogs.map((entry) => {
+                      const hasDiff = Boolean(entry.before_json || entry.after_json);
+                      const expanded = expandedLogId === entry.id;
+                      return (
+                        <React.Fragment key={entry.id}>
+                          <tr
+                            onClick={() => hasDiff && setExpandedLogId(expanded ? null : entry.id)}
+                            className={`hover:bg-[var(--bg-hover)]/40 ${hasDiff ? 'cursor-pointer' : ''}`}
+                          >
+                            <td className="py-2.5 px-4 whitespace-nowrap font-mono-num text-[11px] text-[var(--text-muted)]">
+                              {formatDateTime(entry.created_at)}
+                            </td>
+                            <td className="py-2.5 px-4 whitespace-nowrap">
+                              <div className="font-medium">{entry.actor_username}</div>
+                              {entry.client_ip && (
+                                <div className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                                  {entry.client_ip}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-4 whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-[11px] text-[var(--text-secondary)]">
+                                {entry.action}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-4 text-[var(--text-secondary)]">
+                              {entry.summary}
+                              {hasDiff && (
+                                <span className="ml-2 text-[10px] text-sky-500 underline">
+                                  {expanded ? 'ocultar diff' : 'ver diff'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-4 text-right font-mono-num text-[10px] text-[var(--text-muted)]">
+                              {entry.entry_hash ? entry.entry_hash.slice(0, 10) : '—'}
+                            </td>
+                          </tr>
+                          {expanded && (
+                            <tr className="bg-[var(--bg-subtle)]/60">
+                              <td colSpan={5} className="p-3">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono-num">
+                                  {entry.before_json && (
+                                    <div>
+                                      <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1">Antes</div>
+                                      <pre className="p-2 rounded bg-[var(--bg-surface)] overflow-x-auto max-h-40">
+                                        {entry.before_json}
+                                      </pre>
+                                    </div>
+                                  )}
+                                  {entry.after_json && (
+                                    <div>
+                                      <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1">Después</div>
+                                      <pre className="p-2 rounded bg-[var(--bg-surface)] overflow-x-auto max-h-40">
+                                        {entry.after_json}
+                                      </pre>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: EXECUTIVE REPORT */}
+      {tab === 'report' && (
+        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-end gap-2 no-print">
+            <span className="text-xs text-[var(--text-muted)]">Período de análisis:</span>
+            {[7, 30, 90].map((d) => (
+              <button
+                key={d}
+                onClick={() => setReportDays(d)}
+                className={`h-7 px-2.5 rounded-md text-xs cursor-pointer ${
+                  reportDays === d ? 'btn-primary' : 'btn-secondary'
+                }`}
+              >
+                {d} días
+              </button>
+            ))}
+          </div>
+
+          <div className="surface-card rounded-2xl p-8 space-y-8 print-container flex-1 min-h-0 overflow-auto">
+            {!report ? (
+              <div className="py-12 text-center text-xs text-[var(--text-muted)]">
+                Generando reporte ejecutivo...
+              </div>
+            ) : (
+              <>
+                {/* Report Header */}
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-widest text-[var(--text-muted)] font-semibold">
+                      Reporte Ejecutivo de Auditoría y SLA ({report.period_days} días)
+                    </div>
+                    <h2 className="text-xl font-semibold tracking-tight mt-1">
+                      {report.organization_name}
+                    </h2>
+                  </div>
+                  <div className="text-right text-xs text-[var(--text-secondary)] font-mono-num">
+                    <div>Generado: {formatDateTime(report.generated_at)}</div>
+                    <div>Emitido por: {report.generated_by}</div>
+                  </div>
+                </div>
+
+                {/* Totals + SLA + MTTR */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                  <SummaryCell label="Equipos" value={String(report.totals.total_devices)} />
+                  <SummaryCell label="Online" value={String(report.totals.online)} />
+                  <SummaryCell label="Offline" value={String(report.totals.offline)} />
+                  <SummaryCell
+                    label={`SLA ${report.period_days}d`}
+                    value={report.sla_metrics.fleet_sla_pct != null ? `${report.sla_metrics.fleet_sla_pct.toFixed(2)}%` : '—'}
+                  />
+                  <SummaryCell
+                    label="MTTR Medio"
+                    value={report.sla_metrics.mttr_minutes != null ? `${report.sla_metrics.mttr_minutes.toFixed(1)}m` : '—'}
+                  />
+                  <SummaryCell label="Inc. Abiertos" value={String(report.totals.open_incidents)} />
+                  <SummaryCell label="Hallazgos Seg." value={String(report.totals.open_findings)} />
+                </div>
+
+                {/* Inventory Table */}
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-semibold">
+                    1. Inventario y Disponibilidad SLA ({report.period_days} días)
+                  </h3>
+                  <div className="overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--border-hairline)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                          <th className="py-2.5 px-3">Código</th>
+                          <th className="py-2.5 px-3">Equipo</th>
+                          <th className="py-2.5 px-3">Tipo</th>
+                          <th className="py-2.5 px-3">IP</th>
+                          <th className="py-2.5 px-3">Sede / Área</th>
+                          <th className="py-2.5 px-3">Estado</th>
+                          <th className="py-2.5 px-3 text-right">SLA</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-hairline)]">
+                        {report.devices.map((d) => (
+                          <tr key={d.id}>
+                            <td className="py-2 px-3 font-mono-num">{d.asset_tag || '—'}</td>
+                            <td className="py-2 px-3 font-medium">{d.display_name}</td>
+                            <td className="py-2 px-3">
+                              {DEVICE_TYPE_META[d.device_type]?.label ?? d.device_type}
+                            </td>
+                            <td className="py-2 px-3 font-mono-num">{d.ip_address}</td>
+                            <td className="py-2 px-3 text-[var(--text-secondary)]">
+                              {[d.site_name, d.department].filter(Boolean).join(' · ') || '—'}
+                            </td>
+                            <td className="py-2 px-3">
+                              <StatusBadge status={d.status} />
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono-num">
+                              {d.uptime_30d_pct != null ? `${d.uptime_30d_pct.toFixed(2)}%` : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Expiring SSL Certificates */}
+                {report.expiring_certs.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-sm font-semibold">
+                      2. Certificados TLS / SSL Próximos a Vencer
+                    </h3>
+                    <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-xl text-xs">
+                      {report.expiring_certs.map((c, idx) => (
+                        <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                          <div>
+                            <span className="font-medium">{c.device_name}</span> · {c.service_name}{' '}
+                            <span className="font-mono-num text-[var(--text-muted)]">({c.target})</span>
+                          </div>
+                          <span className="font-mono-num font-semibold text-rose-500">
+                            {c.ssl_days_remaining != null ? `${c.ssl_days_remaining} días` : '—'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Open Security Findings */}
+                {report.security_findings.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-sm font-semibold">
+                      3. Hallazgos de Seguridad de Red Abiertos
+                    </h3>
+                    <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-xl text-xs">
+                      {report.security_findings.map((f) => (
+                        <div key={f.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <CriticalityBadge criticality={f.severity} />
+                            <span className="font-medium">{f.summary}</span>
+                          </div>
+                          <span className="font-mono-num text-[var(--text-muted)]">{f.ip_address || '—'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Remote Sessions */}
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-semibold">
+                    4. Últimas Conexiones Remotas Auditadas
+                  </h3>
+                  {report.recent_remote_sessions.length === 0 ? (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      No se han registrado conexiones remotas todavía.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-xl text-xs">
+                      {report.recent_remote_sessions.map((s) => (
+                        <div
+                          key={s.id}
+                          className="px-3.5 py-2.5 flex items-center justify-between gap-4"
+                        >
+                          <div>
+                            <span className="font-medium">{s.actor_username}</span>
+                            <span className="text-[var(--text-secondary)]"> — {s.summary}</span>
+                          </div>
+                          <span className="font-mono-num text-[11px] text-[var(--text-muted)] shrink-0">
+                            {formatDateTime(s.created_at)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SCHEDULED REPORTS */}
+      {tab === 'scheduled' && (
+        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between">
+            <p className="text-xs text-[var(--text-muted)]">
+              Envía automáticamente resúmenes ejecutivos de SLA, incidentes y hallazgos a gerencia por correo SMTP (requiere canal de correo activo).
+            </p>
+            {isAdmin && (
+              <button
+                onClick={() => setSchedModal(true)}
+                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Programar reporte
+              </button>
+            )}
+          </div>
+          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+            {scheduled.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+                Sin reportes programados.
+              </div>
+            ) : (
+              scheduled.map((s) => (
+                <div key={s.id} className="px-4 py-3.5 flex items-center justify-between gap-3 text-xs">
+                  <div>
+                    <div className="font-medium">{s.name}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
+                      Tipo: {s.report_type} · Frecuencia: {s.frequency} · Último envío: {formatDateTime(s.last_sent_at)}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <button onClick={() => handleDeleteScheduled(s.id)} className="p-1.5 text-rose-500 cursor-pointer">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      <Modal open={schedModal} onClose={() => setSchedModal(false)} title="Programar envío de reporte ejecutivo" maxWidth="max-w-md">
+        <form onSubmit={handleCreateScheduled} className="space-y-3">
+          <input required value={srName} onChange={(e) => setSrName(e.target.value)} placeholder="Ej. Reporte Semanal de SLA Gerencia" className="w-full h-9 px-3 rounded-lg text-xs input-field" />
+          <select value={srFreq} onChange={(e) => setSrFreq(e.target.value as 'daily' | 'weekly')} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+            <option value="daily">Diario (últimas 24h)</option>
+            <option value="weekly">Semanal (últimos 7 días)</option>
+          </select>
+          <select required value={srChannelId} onChange={(e) => setSrChannelId(e.target.value)} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+            <option value="">Selecciona canal de destino...</option>
+            {channels.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.channel_type})
+              </option>
+            ))}
+          </select>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setSchedModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
+            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">Guardar</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+function SummaryCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+      <div className="text-xl font-semibold font-mono-num mt-1">{value}</div>
+    </div>
+  );
+}

@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MON-RED · Manual Interactivo · Grupo de Empresas San Juan</title>
+<meta name="description" content="Manual operativo interactivo de MON-RED para Grupo de Empresas San Juan. Guía completa de NOC, incidentes, helpdesk, portal y administración." />
+<link rel="icon" type="image/svg+xml" href="assets/logo-mon-red.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/manual.css" />
+</head>
+<body>
+<div class="noise" aria-hidden="true"></div>
+<div class="progress" aria-hidden="true"><span></span></div>
+
+<div id="loader" aria-live="polite">
+  <div class="loader-inner">
+    <div class="loader-logos">
+      <img src="assets/logo-grupo-san-juan.jpg" alt="Grupo San Juan" />
+      <span class="plus">×</span>
+      <img src="assets/logo-mon-red.svg" alt="MON-RED" />
+    </div>
+    <div class="loader-bar"><i></i></div>
+    <p class="loader-copy">Preparando manual operativo…</p>
+  </div>
+</div>
+
+<div class="backdrop" aria-hidden="true"></div>
+
+<div class="shell">
+  <aside class="nav" id="sidebar">
+    <div class="brand-mini">
+      <img src="assets/logo-mon-red.svg" alt="" />
+      <div class="meta">
+        <strong>Manual MON-RED</strong>
+        <span>Grupo San Juan</span>
+      </div>
+    </div>
+    <label class="search" for="manual-search">
+      <span aria-hidden="true">⌕</span>
+      <input id="manual-search" type="search" placeholder="Buscar en el manual…" autocomplete="off" />
+      <kbd>Ctrl K</kbd>
+    </label>
+    <nav class="toc" aria-label="Índice">
+      <a href="#cover"><span class="num">00</span><span>Portada</span></a><a href="#intro"><span class="num">01</span><span>Qué es MON-RED</span></a><a href="#install"><span class="num">02</span><span>Instalación</span></a><a href="#access"><span class="num">03</span><span>Acceso y roles</span></a><a href="#ui"><span class="num">04</span><span>Interfaz general</span></a><a href="#overview"><span class="num">05</span><span>Resumen</span></a><a href="#noc"><span class="num">06</span><span>Modo NOC / TV</span></a><a href="#devices"><span class="num">07</span><span>Equipos</span></a><a href="#topology"><span class="num">08</span><span>Topología</span></a><a href="#scanner"><span class="num">09</span><span>Auditoría de red</span></a><a href="#incidents"><span class="num">10</span><span>Incidentes</span></a><a href="#alerts"><span class="num">11</span><span>Canales y reglas</span></a><a href="#handoff"><span class="num">12</span><span>Pase de turno</span></a><a href="#syslog"><span class="num">13</span><span>Syslog</span></a><a href="#tickets"><span class="num">14</span><span>Tickets / Helpdesk</span></a><a href="#portal"><span class="num">15</span><span>Portal reportero</span></a><a href="#knowledge"><span class="num">16</span><span>Conocimiento</span></a><a href="#reports"><span class="num">17</span><span>Reportes y auditoría</span></a><a href="#settings"><span class="num">18</span><span>Sistema</span></a><a href="#daily"><span class="num">19</span><span>Operación diaria</span></a><a href="#annex"><span class="num">20</span><span>Anexo</span></a>
+    </nav>
+    <div class="nav-tools">
+      <button class="tool-btn" id="theme-toggle" type="button">Claro</button>
+      <a class="tool-btn" href="#cover" style="text-align:center;text-decoration:none">↑ Portada</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="icon-btn" id="menu-toggle" type="button" aria-label="Abrir menú">☰</button>
+      <strong style="font-family:var(--font-display)">MON-RED · Manual</strong>
+      <button class="icon-btn" type="button" onclick="document.getElementById('theme-toggle').click()" aria-label="Tema">◐</button>
+    </div>
+
+    <header class="cover" id="cover">
+      <div class="cover-bg" aria-hidden="true">
+        <div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+      </div>
+      <div class="cover-inner">
+        <div class="cover-logos">
+          <div class="logo-card">
+            <img src="assets/logo-grupo-san-juan.jpg" alt="Logo Grupo de Empresas San Juan" />
+            <div>
+              <span class="lbl">Cliente</span>
+              <strong>Grupo de Empresas San Juan</strong>
+            </div>
+          </div>
+          <div class="logo-sep" aria-hidden="true"></div>
+          <div class="logo-card monred">
+            <img src="assets/logo-mon-red.svg" alt="Logo MON-RED" />
+            <div>
+              <span class="lbl">Plataforma</span>
+              <strong>MON-RED 2.0</strong>
+            </div>
+          </div>
+        </div>
+        <p class="eyebrow"><i></i> Manual de uso operativo · Edición interactiva</p>
+        <h1>La guía que convierte a Informática en <em>centro de comando</em></h1>
+        <p class="cover-lead">
+          Documento vivo para operadores y administradores: cada módulo explicado con capturas reales,
+          flujos paso a paso y la configuración exacta que necesita <strong>Grupo de Empresas San Juan</strong>
+          para operar NOC + mesa de servicio en LAN/VPN.
+        </p>
+        <div class="cover-meta">
+          <div class="meta-card"><span>Versión</span><strong>MON-RED 2.0</strong></div>
+          <div class="meta-card"><span>Audiencia</span><strong>Admin · Técnico · Auditor · Reportero</strong></div>
+          <div class="meta-card"><span>Alcance</span><strong>LAN / VPN on-premise</strong></div>
+          <div class="meta-card"><span>Actualizado</span><strong>4 dic 2026</strong></div>
+        </div>
+        <div class="cover-cta">
+          <a class="btn btn-primary" href="#intro">Empezar el recorrido</a>
+          <a class="btn btn-ghost" href="#tickets">Ir a mesa de servicio</a>
+          <a class="btn btn-ghost" href="#daily">Checklist diario</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+
+<section class="section" id="intro" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 01</p>
+      <h2>Qué es MON-RED y para qué sirve</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead">MON-RED es la plataforma interna on-premise que unifica <strong>monitoreo de red (NOC)</strong>,
+<strong>incidentes con SLA</strong> y <strong>mesa de servicio / helpdesk</strong> en un solo binario con SQLite.
+Para Grupo San Juan: un solo lugar donde se ve la salud de la red y donde el personal reporta fallas de caja, impresoras, cámaras o facturación.</p>
+<div class="grid-3">
+  <article class="card"><h3>NOC en vivo</h3><p>Ping/TCP/HTTP/SNMP/agente, wallboard TV, banner de críticos y audio de guardia.</p></article>
+  <article class="card"><h3>Mesa de servicio</h3><p>Tickets con prioridad, SLA, evidencias fotográficas y portal para personal no técnico.</p></article>
+  <article class="card"><h3>Evidencia auditable</h3><p>Bitácora SHA-256, accesos remotos registrados, respaldos SQLite y preflight de producción.</p></article>
+</div>
+<div class="card warn" style="margin-top:1rem"><h3>Qué no es</h3><p>No está pensado para exposición pública a Internet. El acceso esperado es red local o VPN corporativa. El portal de reporteros no reemplaza el correo: es el canal oficial de tickets de servicio.</p></div>
+
+</section>
+
+
+<section class="section" id="install" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 02</p>
+      <h2>Instalación y arranque perfecto</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead">Objetivo: dejar MON-RED escuchando en el puerto acordado (por defecto <span class="k">8440</span>), con firewall abierto y arranque automático.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/13-sistema.png" alt="Sistema → Instancia: salud, BD, preflight y respaldo" loading="lazy" />
+  <figcaption><span>Sistema → Instancia: salud, BD, preflight y respaldo</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<div class="accordion">
+  <details open>
+    <summary>A · Instalador Windows (recomendado)</summary>
+    <div class="body">
+      <ol class="steps">
+        <li><strong>Compilar release:</strong> en el repo ejecutar <span class="k">.\scripts\build-release.ps1</span>. Genera <span class="k">dist\mon-red.exe</span>, <span class="k">mon-red.toml</span> y, si hay Inno Setup 6, <span class="k">MON-RED-Setup.exe</span>.</li>
+        <li><strong>Instalar:</strong> ejecutar el Setup como Administrador. Aceptar tarea de arranque y regla de firewall TCP 8440.</li>
+        <li><strong>Abrir panel:</strong> <span class="k">http://localhost:8440</span> o <span class="k">http://IP-DEL-SERVIDOR:8440</span> desde la LAN/VPN.</li>
+        <li><strong>Setup admin:</strong> crear el primer administrador (≥3 caracteres usuario, ≥8 contraseña).</li>
+        <li><strong>Preflight:</strong> Sistema → Instancia → Verificar ahora (o <span class="k">mon-red.exe --preflight</span>).</li>
+      </ol>
+    </div>
+  </details>
+  <details>
+    <summary>B · Modo portable / servicio manual</summary>
+    <div class="body">
+      <ol class="steps">
+        <li>Copiar <span class="k">mon-red.exe</span> + <span class="k">mon-red.toml</span> a p. ej. <span class="k">C:\ProgramData\MON-RED</span>.</li>
+        <li>Arrancar: <span class="k">.\mon-red.exe</span>.</li>
+        <li>Servicio 24/7: <span class="k">.\scripts\install-windows-service.ps1 -Port 8440</span> (PowerShell Admin).</li>
+      </ol>
+    </div>
+  </details>
+  <details>
+    <summary>C · mon-red.toml — claves que sí importan</summary>
+    <div class="body">
+      <table class="data">
+        <tr><th>Clave</th><th>Valor típico San Juan</th><th>Para qué</th></tr>
+        <tr><td><span class="k">[server] host</span></td><td><span class="k">0.0.0.0</span></td><td>Escuchar en toda la LAN (no solo localhost)</td></tr>
+        <tr><td><span class="k">port</span></td><td><span class="k">8440</span></td><td>Puerto del panel web</td></tr>
+        <tr><td><span class="k">organization_name</span></td><td><span class="k">Grupo de Empresas San Juan</span></td><td>Marca visible en login, NOC y reportes</td></tr>
+        <tr><td><span class="k">[database] path</span></td><td><span class="k">data/mon-red.db</span></td><td>SQLite operativa</td></tr>
+        <tr><td><span class="k">[media] directory</span></td><td><span class="k">data/media</span></td><td>Fotos de tickets / evidencias</td></tr>
+        <tr><td><span class="k">[syslog] enabled</span></td><td><span class="k">true</span> cuando haya routers</td><td>Receptor UDP de logs</td></tr>
+      </table>
+      <p><button class="btn btn-ghost" type="button" data-copy="organization_name = &quot;Grupo de Empresas San Juan&quot;">Copiar organization_name</button></p>
+    </div>
+  </details>
+</div>
+
+</section>
+
+
+<section class="section" id="access" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 03</p>
+      <h2>Acceso, roles y seguridad</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/01-login.png" alt="Pantalla de inicio de sesión MON-RED" loading="lazy" />
+  <figcaption><span>Pantalla de inicio de sesión MON-RED</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<p class="lead">Todo el personal entra por la misma URL. El rol decide qué ve: el reportero nunca ve el NOC; el técnico opera; el admin configura.</p>
+<table class="data">
+  <tr><th>Rol</th><th>Quién en San Juan</th><th>Puede</th><th>No puede</th></tr>
+  <tr><td><strong>admin</strong></td><td>Jefe / líder Informática</td><td>Usuarios, SLA, SNMP, respaldos, todo lo operativo</td><td>—</td></tr>
+  <tr><td><strong>technician</strong></td><td>Técnicos de mesa / campo</td><td>Equipos, incidentes, tickets, evidencias, remoto</td><td>Cambiar usuarios / umbrales globales</td></tr>
+  <tr><td><strong>auditor</strong></td><td>Cumplimiento / gerencia TI</td><td>Consultar y exportar</td><td>Crear/editar operación</td></tr>
+  <tr><td><strong>reporter</strong></td><td>Caja, contabilidad, gerencia, etc.</td><td>Portal: reportar y ver sus tickets</td><td>Ver NOC, equipos, sistema</td></tr>
+</table>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/14-usuarios.png" alt="Sistema → Usuarios: admin, técnico y reportero" loading="lazy" />
+  <figcaption><span>Sistema → Usuarios: admin, técnico y reportero</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/24-seguridad.png" alt="Sistema → Seguridad: contraseña, MFA TOTP y sesiones" loading="lazy" />
+  <figcaption><span>Sistema → Seguridad: contraseña, MFA TOTP y sesiones</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<div class="card tip"><h3>Alta correcta de un reportero</h3>
+<ol class="steps">
+  <li>Sistema → Usuarios → Nuevo usuario.</li>
+  <li>Rol: <strong>Reportero (portal de tickets)</strong>.</li>
+  <li>Entregar URL + usuario/clave. Al entrar verá solo el Centro de ayuda.</li>
+  <li>Recomendado: forzar cambio de clave en el primer acceso (Seguridad → Cambiar mi contraseña).</li>
+</ol></div>
+
+</section>
+
+
+<section class="section" id="ui" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 04</p>
+      <h2>Interfaz general — mapa mental</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/02-resumen.png" alt="Panel con barra lateral, banner de críticos y resumen" loading="lazy" />
+  <figcaption><span>Panel con barra lateral, banner de críticos y resumen</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<div class="grid-2">
+  <article class="card">
+    <h3>Elementos siempre visibles</h3>
+    <ul>
+      <li><strong>Barra lateral:</strong> módulos. El activo se resalta.</li>
+      <li><strong>Buscar (Ctrl+K):</strong> paleta para saltar a secciones/equipos.</li>
+      <li><strong>Audio ON / Alertas PC:</strong> sirena y notificaciones de escritorio en guardia.</li>
+      <li><strong>Banner rojo:</strong> críticos activos → Atender ahora / Abrir NOC.</li>
+      <li><strong>Tema claro/oscuro:</strong> sol/luna junto al perfil.</li>
+    </ul>
+  </article>
+  <article class="card gold">
+    <h3>Convención de colores</h3>
+    <div class="pill-row">
+      <span class="pill ok">Online / OK</span>
+      <span class="pill warn">Degradado / Alto</span>
+      <span class="pill danger">Offline / Crítico / SLA vencido</span>
+    </div>
+    <p>Si el banner está rojo, priorice causa raíz (switch padre) antes de cerrar tickets de caja aislados.</p>
+  </article>
+</div>
+
+</section>
+
+
+<section class="section" id="overview" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 05</p>
+      <h2>Resumen (Overview)</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead"><strong>Para qué:</strong> foto ejecutiva al iniciar el turno. Disponibilidad, offline, latencia, hallazgos e incidentes activos.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/02-resumen.png" alt="KPIs de flota e infraestructura crítica" loading="lazy" />
+  <figcaption><span>KPIs de flota e infraestructura crítica</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ol class="steps">
+  <li><strong>Leer KPIs:</strong> disponibilidad, offline, latencia, core.</li>
+  <li><strong>Infraestructura crítica:</strong> abrir equipos Offline / Crítico.</li>
+  <li><strong>Incidentes activos:</strong> claim o saltar a NOC.</li>
+  <li><strong>Acciones rápidas:</strong> Verificar flota · Auditar subred · Registrar equipo.</li>
+</ol>
+<div class="card warn"><h3>Trampa frecuente</h3><p>Un equipo Offline en Resumen no siempre abre incidente al instante (histéresis). Confirme siempre en Incidentes y NOC.</p></div>
+
+</section>
+
+
+<section class="section" id="noc" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 06</p>
+      <h2>Modo NOC / TV</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead">Wallboard de guardia. Ideal para el monitor del área de Informática o TV del NOC.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/03-noc.png" alt="Wallboard NOC con KPIs, fallas e incidentes con SLA" loading="lazy" />
+  <figcaption><span>Wallboard NOC con KPIs, fallas e incidentes con SLA</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ol class="steps">
+  <li>Menú → Modo NOC / TV.</li>
+  <li>Active <em>Pantalla TV</em> o F11 en el monitor dedicado.</li>
+  <li>Mantenga Audio ON durante la guardia.</li>
+  <li>Use <em>Me lo llevo</em> / <em>Acusar recibo</em> desde la cola derecha sin salir del muro.</li>
+</ol>
+
+</section>
+
+
+<section class="section" id="devices" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 07</p>
+      <h2>Equipos — inventario y monitoreo</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead">Cada activo crítico de San Juan (switches, POS, cámaras, servidores) debe existir aquí con método de sondeo y criticidad correctos.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/04-equipos.png" alt="Inventario de equipos con estados y filtros" loading="lazy" />
+  <figcaption><span>Inventario de equipos con estados y filtros</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/18-equipo-formulario.png" alt="Formulario Registrar nuevo equipo (completo)" loading="lazy" />
+  <figcaption><span>Formulario Registrar nuevo equipo (completo)</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<table class="data">
+  <tr><th>Campo</th><th>Cómo llenarlo</th><th>Por qué importa</th></tr>
+  <tr><td>Plantilla</td><td>MikroTik, switch, POS, cámara…</td><td>Precarga puertos y método</td></tr>
+  <tr><td>Nombre visible</td><td>Switch Core · POS Caja 2</td><td>Lectura humana en NOC</td></tr>
+  <tr><td>Hostname / IP</td><td>core-sw01 · 10.x.x.x</td><td>Destino de sondas</td></tr>
+  <tr><td>Nodo padre</td><td>POS → Switch → Router</td><td>Anti-tormenta de alertas + topología</td></tr>
+  <tr><td>Criticidad</td><td>critical / high / normal</td><td>Plazo SLA del incidente</td></tr>
+  <tr><td>Método</td><td>ICMP, TCP, HTTP, SNMP, agent</td><td>Cómo se decide online/offline</td></tr>
+  <tr><td>Acceso remoto</td><td>TV / AnyDesk / RustDesk / RDP / SSH</td><td>Sesión auditada desde la ficha</td></tr>
+</table>
+<div class="card tip"><h3>Receta San Juan — POS de caja</h3>
+<p>Plantilla Caja/POS · método ICMP+TCP (puertos 3389/445 según Windows) · padre = switch del piso · criticidad Alta · área Caja · ubicación Lobby-Caja N · AnyDesk/RDP cargado.</p></div>
+
+</section>
+
+
+<section class="section" id="topology" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 08</p>
+      <h2>Topología</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/05-topologia.png" alt="Mapa por sede/área con nodos offline marcados" loading="lazy" />
+  <figcaption><span>Mapa por sede/área con nodos offline marcados</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<p>Sin <em>Nodo Padre</em> el mapa agrupa por sede/departamento. Con padres, muestra el árbol real y ayuda a ver si un corte es local o de uplink.</p>
+<ol class="steps">
+  <li>En Equipos, edite cada hijo y asigne Nodo Padre.</li>
+  <li>Vuelva a Topología → Actualizar.</li>
+  <li>Borde ámbar/naranja = offline / causa raíz probable.</li>
+</ol>
+
+</section>
+
+
+<section class="section" id="scanner" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 09</p>
+      <h2>Auditoría y descubrimiento de red</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/06-auditoria.png" alt="Escaneo manual CIDR / hallazgos / auditorías programadas" loading="lazy" />
+  <figcaption><span>Escaneo manual CIDR / hallazgos / auditorías programadas</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ol class="steps">
+  <li>Indique CIDR (<span class="k">10.10.1.0/24</span>), IP o rango.</li>
+  <li>Escanear → revise OUI, banners, intrusos, MAC drift, puertos.</li>
+  <li>Adopte hosts desconocidos al inventario.</li>
+  <li>Programe auditorías periódicas en la pestaña correspondiente.</li>
+</ol>
+
+</section>
+
+
+<section class="section" id="incidents" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 10</p>
+      <h2>Incidentes — atención con causa raíz</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead"><strong>Incidente</strong> = evento de monitoreo (device_down, flapping, umbral SNMP…). No confundir con ticket de helpdesk.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/07-incidentes.png" alt="Cola de incidentes con plazos SLA" loading="lazy" />
+  <figcaption><span>Cola de incidentes con plazos SLA</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/19-incidente-detalle.png" alt="Consola de incidente: hipótesis, timeline y diagnósticos" loading="lazy" />
+  <figcaption><span>Consola de incidente: hipótesis, timeline y diagnósticos</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<div class="flow">
+  <div class="node"><strong>1. Ver</strong>Banner / NOC / cola</div>
+  <div class="node"><strong>2. Claim</strong>Me lo llevo</div>
+  <div class="node"><strong>3. Diagnosticar</strong>Ping · Trace · vecinos</div>
+  <div class="node"><strong>4. Resolver</strong>Cuando estabilice</div>
+</div>
+<table class="data">
+  <tr><th>Acción</th><th>Cuándo</th></tr>
+  <tr><td>Me lo llevo</td><td>Usted asume el incidente</td></tr>
+  <tr><td>Acusar recibo</td><td>Ya lo vio / está en diagnóstico</td></tr>
+  <tr><td>Sondear / Ping / Traceroute</td><td>Validar alcance desde MON-RED</td></tr>
+  <tr><td>Export forense</td><td>Evidencia para post-mortem</td></tr>
+  <tr><td>Resolver</td><td>Servicio estable y rama hijos OK</td></tr>
+</table>
+<div class="card warn"><h3>No reinicie a ciegas</h3><p>Si el switch core está caído y hay muchos hijos offline, confirme uplink/energía antes de reiniciar. El runbook del drawer lo indica.</p></div>
+
+</section>
+
+
+<section class="section" id="alerts" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 11</p>
+      <h2>Canales externos y reglas de enrutamiento</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/08-canales.png" alt="Canal Telegram NOC (webhook) con Probar / Pausar" loading="lazy" />
+  <figcaption><span>Canal Telegram NOC (webhook) con Probar / Pausar</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/09-reglas.png" alt="Regla Tickets helpdesk → evento service_ticket" loading="lazy" />
+  <figcaption><span>Regla Tickets helpdesk → evento service_ticket</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ol class="steps">
+  <li>Incidentes → Canales → Añadir canal (Telegram, WhatsApp, webhook Slack/Teams, SMTP).</li>
+  <li>Probar el canal con el botón <em>Probar</em>.</li>
+  <li>Reglas → Nueva regla.</li>
+  <li>Para tickets: evento <span class="k">service_ticket</span> · criticidad mínima adecuada · canal de técnicos.</li>
+  <li>Para caídas de red: tipos device_down / criticidad high+ hacia el mismo u otro canal de guardia.</li>
+</ol>
+<div class="card tip"><h3>Checklist San Juan</h3><p>1 canal “Telegram NOC” para críticos de red + 1 regla de tickets helpdesk (warning+) al mismo grupo o a uno de mesa de servicio.</p></div>
+
+</section>
+
+
+<section class="section" id="handoff" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 12</p>
+      <h2>Pase de turno</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/20-turno.png" alt="Resumen de relevo: abiertos, críticos, sin dueño, riesgo SLA" loading="lazy" />
+  <figcaption><span>Resumen de relevo: abiertos, críticos, sin dueño, riesgo SLA</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<p>Úselo al inicio y fin de jornada. Si dice “No hay turno activo”, registre la guardia desde Incidentes → Turnos. Priorice críticos sin dueño y SLA vencido antes de irse.</p>
+
+</section>
+
+
+<section class="section" id="syslog" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 13</p>
+      <h2>Receptor Syslog</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/22-syslog.png" alt="Syslog con reglas MikroTik / Cisco / Windows" loading="lazy" />
+  <figcaption><span>Syslog con reglas MikroTik / Cisco / Windows</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ol class="steps">
+  <li>En <span class="k">mon-red.toml</span>: <span class="k">[syslog] enabled = true</span>, puerto UDP 5140 (o 514).</li>
+  <li>En MikroTik/firewall: Remote Logging → IP de MON-RED.</li>
+  <li>Ajuste patrones de alerta (link down, auth failed, disco bajo).</li>
+  <li>Restrinja <span class="k">allowed_sources</span> a IPs de equipos de red.</li>
+</ol>
+
+</section>
+
+
+<section class="section" id="tickets" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 14</p>
+      <h2>Tickets / Servicios (helpdesk)</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead">Mesa de servicio de toda la empresa. Aquí viven impresoras, cámaras, facturación, cajas y solicitudes programadas.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/10-tickets.png" alt="Cola de tickets con chips de SLA" loading="lazy" />
+  <figcaption><span>Cola de tickets con chips de SLA</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/11-ticket-detalle.png" alt="Detalle: metadatos, actividad y evidencias" loading="lazy" />
+  <figcaption><span>Detalle: metadatos, actividad y evidencias</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/12-nuevo-ticket.png" alt="Formulario Nuevo ticket de servicio" loading="lazy" />
+  <figcaption><span>Formulario Nuevo ticket de servicio</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<table class="data">
+  <tr><th>Campo</th><th>Cómo redactarlo</th></tr>
+  <tr><td>Título</td><td>Una frase concreta: “Impresora de caja no imprime tickets”</td></tr>
+  <tr><td>Descripción</td><td>Qué pasa, desde cuándo, impacto, qué ya probaron</td></tr>
+  <tr><td>Categoría</td><td>impresora · camara · facturacion · caja · software · red · hardware · otro</td></tr>
+  <tr><td>Prioridad</td><td>Según negocio (caja caída = high/critical)</td></tr>
+  <tr><td>Área / Ubicación</td><td>Caja · Lobby - Caja 2</td></tr>
+  <tr><td>Equipo</td><td>Vincular POS/cámara del inventario si existe</td></tr>
+  <tr><td>Asignar a</td><td>Técnico responsable</td></tr>
+</table>
+<div class="flow">
+  <div class="node"><strong>open</strong>Abierto</div>
+  <div class="node"><strong>in_progress</strong>En progreso</div>
+  <div class="node"><strong>evidencia</strong>Fotos</div>
+  <div class="node"><strong>closed</strong>Cerrado</div>
+</div>
+<div class="card tip"><h3>SLA de tickets</h3><p>El chip verde/ámbar/rojo usa plazos de Sistema → Umbrales / SLA → SLA de tickets. Filtro rápido: <em>SLA vencidos</em>.</p></div>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/15-sla.png" alt="Plazos de incidentes + SLA de tickets + umbrales de telemetría" loading="lazy" />
+  <figcaption><span>Plazos de incidentes + SLA de tickets + umbrales de telemetría</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+</section>
+
+
+<section class="section" id="portal" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 15</p>
+      <h2>Portal del reportero</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<p class="lead">Vista minimalista para personal no técnico de Grupo San Juan. Solo “Reportar una falla” y “Mis reportes”.</p>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/16-portal-reporter.png" alt="Centro de ayuda — vista reportero" loading="lazy" />
+  <figcaption><span>Centro de ayuda — vista reportero</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/17-portal-formulario.png" alt="Formulario Reportar falla" loading="lazy" />
+  <figcaption><span>Formulario Reportar falla</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ol class="steps">
+  <li>Indique en una frase qué falla.</li>
+  <li>Detalle: síntomas, desde cuándo, impacto.</li>
+  <li>Categoría y urgencia honestas.</li>
+  <li>Área + ubicación física.</li>
+  <li>Foto opcional pero recomendada.</li>
+  <li>Enviar → el técnico lo ve en Tickets / Servicios y puede llegar alerta <span class="k">service_ticket</span>.</li>
+</ol>
+
+</section>
+
+
+<section class="section" id="knowledge" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 16</p>
+      <h2>Base de conocimiento</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/23-conocimiento.png" alt="Artículos y procedimientos del NOC" loading="lazy" />
+  <figcaption><span>Artículos y procedimientos del NOC</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<p>Redacte títulos buscables y pasos numerados alineados a categorías de tickets e incidentes. Los artículos aparecen como “Conocimiento útil” dentro del drawer de incidente.</p>
+
+</section>
+
+
+<section class="section" id="reports" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 17</p>
+      <h2>Reportes, SLA y bitácora</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/21-reportes-auditoria.png" alt="Bitácora SHA-256 con exports CSV/Excel" loading="lazy" />
+  <figcaption><span>Bitácora SHA-256 con exports CSV/Excel</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<ul>
+  <li><strong>Bitácora SHA-256:</strong> quién hizo qué, con IP y hash encadenado. Verificar integridad desde el botón verde.</li>
+  <li><strong>Reporte ejecutivo SLA/MTTR:</strong> revisión semanal con gerencia.</li>
+  <li><strong>Exports:</strong> Inventario CSV, Bitácora CSV, Excel ejecutivo.</li>
+</ul>
+
+</section>
+
+
+<section class="section" id="settings" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 18</p>
+      <h2>Sistema — configuración completa</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/13-sistema.png" alt="Instancia local: salud, preflight, respaldo" loading="lazy" />
+  <figcaption><span>Instancia local: salud, preflight, respaldo</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/15-sla.png" alt="Umbrales / SLA" loading="lazy" />
+  <figcaption><span>Umbrales / SLA</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/14-usuarios.png" alt="Usuarios y roles" loading="lazy" />
+  <figcaption><span>Usuarios y roles</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+
+<figure class="shot" tabindex="0" role="button" aria-label="Ampliar captura">
+  <img src="img/24-seguridad.png" alt="Seguridad de cuenta" loading="lazy" />
+  <figcaption><span>Seguridad de cuenta</span><span class="zoom">ampliar</span></figcaption>
+</figure>
+<div class="accordion">
+  <details open>
+    <summary>Instancia</summary>
+    <div class="body">Salud OK, tamaño BD, ciclo de monitor, cola de alertas, preflight, descarga de respaldo caliente (<span class="k">VACUUM INTO</span>). Active respaldo automático en toml o script diario.</div>
+  </details>
+  <details>
+    <summary>Umbrales / SLA — valores de partida</summary>
+    <div class="body">
+      <p>Incidentes: Crítico 15 · Alto 60 · Aviso 240 · Normal 480 (min).</p>
+      <p>Tickets: Crítica 60 · Alta 240 · Media 480 · Baja 1440 (min).</p>
+      <p>Telemetría: CPU/RAM/Disco aviso 85 / crítico 95 · Temperatura 75/85 · Tóner 15/5 · UPS 40/20.</p>
+    </div>
+  </details>
+  <details>
+    <summary>SNMP / Subredes / Widget TV</summary>
+    <div class="body">Perfiles SNMP v2c/v3 cifrados para switches, UPS, tóner, MikroTik. Subredes sugeridas para escaneo. Widget/TV para embeber wallboard.</div>
+  </details>
+</div>
+
+</section>
+
+
+<section class="section" id="daily" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 19</p>
+      <h2>Operación diaria recomendada</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<div class="grid-2">
+  <article class="card">
+    <h3>Inicio de turno</h3>
+    <ol class="steps">
+      <li>Abrir NOC + Audio ON.</li>
+      <li>Leer banner de críticos.</li>
+      <li>Tickets → Activos / SLA vencidos.</li>
+      <li>Confirmar o registrar turno.</li>
+    </ol>
+  </article>
+  <article class="card">
+    <h3>Durante / cierre</h3>
+    <ol class="steps">
+      <li>Incidentes: claim → diagnóstico → resolver.</li>
+      <li>Tickets: asignar → comentar → evidencia → cerrar.</li>
+      <li>No cierre ticket de negocio solo porque el ping volvió: confirme con el área.</li>
+      <li>Deje comentarios claros y dueños asignados antes del relevo.</li>
+    </ol>
+  </article>
+</div>
+
+</section>
+
+
+<section class="section" id="annex" data-search>
+  <div class="section-head">
+    <div>
+      <p class="kicker">Capítulo 20</p>
+      <h2>Anexo — glosario y contactos</h2>
+    </div>
+    <div class="section-date">4 dic 2026</div>
+  </div>
+  
+<table class="data">
+  <tr><th>Término</th><th>Significado</th></tr>
+  <tr><td>NOC</td><td>Centro de operaciones de red (wallboard)</td></tr>
+  <tr><td>SLA</td><td>Plazo máximo de atención según criticidad/prioridad</td></tr>
+  <tr><td>Preflight</td><td>Autochequeo de migraciones e integridad SQLite</td></tr>
+  <tr><td>Reporter</td><td>Usuario de portal solo para reportar fallas</td></tr>
+  <tr><td>service_ticket</td><td>Evento de alerta al crear/actualizar tickets</td></tr>
+  <tr><td>Anti-tormenta</td><td>Correlación padre-hijo para no alertar toda la rama</td></tr>
+</table>
+<table class="data">
+  <tr><th>Rol</th><th>Nombre</th><th>Contacto</th></tr>
+  <tr><td>Admin MON-RED</td><td></td><td></td></tr>
+  <tr><td>Guardia NOC</td><td></td><td></td></tr>
+  <tr><td>Escalamiento gerencia</td><td></td><td></td></tr>
+</table>
+<div class="footer-manual">
+  <div class="pair">
+    <img src="assets/logo-grupo-san-juan.jpg" alt="Grupo San Juan" />
+    <img src="assets/logo-mon-red.svg" alt="MON-RED" />
+  </div>
+  <p><strong>Grupo de Empresas San Juan</strong> · Departamento de Informática<br/>
+  Manual interactivo MON-RED 2.0 · Actualizado 4 dic 2026<br/>
+  Documento interno. Capturas de instancia demo representativa.</p>
+</div>
+
+</section>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Vista ampliada">
+  <button type="button" id="lightbox-close" aria-label="Cerrar">✕</button>
+  <img alt="" />
+</div>
+
+<script src="assets/manual.js"></script>
+</body>
+</html>

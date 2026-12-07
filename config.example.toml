@@ -1,0 +1,72 @@
+# MON-RED 2.0 - Configuracion de ejemplo
+# Copia este archivo como "mon-red.toml" junto al ejecutable o define MON_RED_CONFIG
+
+[server]
+host = "0.0.0.0"
+port = 8440
+# Cookies Secure: true, o detras de HTTPS (behind_https / TLS propio).
+secure_cookies = false
+behind_https = false
+# TLS propio (opcional). Si ambos existen, MON-RED escucha en HTTPS y activa Secure.
+# tls_cert_path = "certs/fullchain.pem"
+# tls_key_path = "certs/privkey.pem"
+# Titulo de la organizacion visible en reportes y panel
+organization_name = "Mi Empresa"
+# Origenes CORS extra. Vacio = solo localhost (el panel embebido es mismo origen).
+allowed_origins = []
+# true solo si hay un proxy que reescribe X-Forwarded-For.
+trust_proxy = false
+
+[database]
+path = "data/mon-red.db"
+
+[monitoring]
+# Concurrencia maxima de sondeos simultaneos para no saturar la LAN
+max_concurrent_checks = 32
+# Timeout por sonda ICMP / TCP / HTTP en milisegundos
+probe_timeout_ms = 2000
+# Umbral de latencia global (ms) por encima del cual un equipo pasa a "degraded"
+degraded_latency_ms = 120
+# Paquetes por rafaga ICMP para calcular jitter y perdida de paquetes (%)
+ping_count = 3
+# Intervalo de sondeo SNMP (segundos) para routers, switches, impresoras y UPS
+snmp_interval_sec = 120
+# Dias de retencion de muestras individuales (los resumenes diarios se conservan indefinidamente)
+raw_retention_days = 14
+
+[scanner]
+# Subredes sugeridas en el modulo de descubrimiento y auditoria continua
+default_subnets = ["192.168.1.0/24"]
+max_concurrent_hosts = 48
+
+[syslog]
+# Receptor Syslog UDP integrado para routers MikroTik/Cisco, firewalls y servidores
+enabled = true
+# Usa 5140 sin privilegios o 514 cuando corre como servicio Windows Administrador
+udp_port = 5140
+retention_days = 30
+# Vacio = acepta cualquier origen. Ejemplo: ["10.10.0.0/16", "192.168.1.1"]
+allowed_sources = []
+
+[ldap]
+enabled = false
+# url = "ldap://dc.empresa.local:389"
+# bind_dn_template = "EMPRESA\\{}"
+# default_role = "technician"
+# Solo labs: permitir LDAPS sin validar certificado. En producción déjalo en false.
+# insecure_skip_tls_verify = false
+
+[backup]
+# Respaldo automatico en caliente. El archivo queda cifrado (AES-256-GCM) con la clave del servidor.
+auto_enabled = true
+directory = "data/backups"
+interval_hours = 24
+keep_count = 14
+
+[media]
+# Evidencias fotograficas de servicios (reparacion / mantenimiento). Se comprimen a WebP.
+directory = "data/media"
+max_upload_bytes = 10485760
+max_edge_px = 1920
+thumb_edge_px = 400
+webp_quality = 80

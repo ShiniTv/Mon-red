@@ -1,0 +1,1246 @@
+mod ldap;
+
+use crate::audit::{record_audit, record_audit_with_diff};
+use crate::error::{AppError, AppResult};
+use crate::state::{AppState, LoginRateEntry};
+use totp_rs::{Algorithm, Builder, Secret};
+use argon2::{
+    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Argon2,
+};
+use axum::{
+    extract::{ConnectInfo, FromRequestParts, Path, State},
+    http::{header, request::Parts},
+    Json,
+};
+use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
+use chrono::{DateTime, Duration, Utc};
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::net::SocketAddr;
+use std::time::{Duration as StdDuration, Instant};
+use uuid::Uuid;
+
+pub const SESSION_COOKIE: &str = "mon_red_session";
+
+/// Extrae la IP real del cliente desde X-Forwarded-For / X-Real-IP / ConnectInfo.
+#[derive(Debug, Clone)]
+pub struct ClientIp(pub Option<String>);
+
+impl FromRequestParts<AppState> for ClientIp {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        if state.config.server.trust_proxy {
+            if let Some(xff) = parts
+                .headers
+                .get("x-forwarded-for")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.split(',').next())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+            {
+                return Ok(ClientIp(Some(xff)));
+            }
+            if let Some(xri) = parts
+                .headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+            {
+                return Ok(ClientIp(Some(xri)));
+            }
+        }
+        if let Some(ConnectInfo(addr)) = parts.extensions.get::<ConnectInfo<SocketAddr>>() {
+            return Ok(ClientIp(Some(addr.ip().to_string())));
+        }
+        Ok(ClientIp(None))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UserAgentHeader(pub Option<String>);
+
+impl<S: Send + Sync> FromRequestParts<S> for UserAgentHeader {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let ua = parts
+            .headers
+            .get(header::USER_AGENT)
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.chars().take(180).collect::<String>());
+        Ok(UserAgentHeader(ua))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Reporter,
+    Auditor,
+    Technician,
+    Admin,
+}
+
+impl Role {
+    pub fn from_str(s: &str) -> Self {
+        match s {
+            "admin" => Role::Admin,
+            "technician" => Role::Technician,
+            "reporter" => Role::Reporter,
+            _ => Role::Auditor,
+        }
+    }
+
+    pub fn rank(&self) -> u8 {
+        match self {
+            Role::Reporter => 0,
+            Role::Auditor => 1,
+            Role::Technician => 2,
+            Role::Admin => 3,
+        }
+    }
+
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AuthUser {
+    pub id: String,
+    pub username: String,
+    pub full_name: String,
+    pub email: Option<String>,
+    pub role: String,
+    pub totp_enabled: bool,
+}
+
+impl AuthUser {
+    pub fn role_enum(&self) -> Role {
+        Role::from_str(&self.role)
+    }
+
+    pub fn require_min_role(&self, min_role: Role) -> AppResult<()> {
+        if self.role_enum().rank() >= min_role.rank() {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden)
+        }
+    }
+}
+
+impl FromRequestParts<AppState> for AuthUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let jar = CookieJar::from_headers(&parts.headers);
+        let token = jar
+            .get(SESSION_COOKIE)
+            .map(|c| c.value().to_string())
+            .ok_or(AppError::Unauthorized)?;
+
+        let token_hash = hash_token(&token);
+        let now = Utc::now().to_rfc3339();
+
+        #[derive(sqlx::FromRow)]
+        struct UserSessionRow {
+            id: String,
+            username: String,
+            full_name: String,
+            email: Option<String>,
+            role: String,
+            is_active: i64,
+            totp_enabled: i64,
+        }
+
+        let row = sqlx::query_as::<_, UserSessionRow>(
+            r#"
+            SELECT u.id, u.username, u.full_name, u.email, u.role, u.is_active, u.totp_enabled
+            FROM sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = ? AND s.expires_at > ?
+            "#,
+        )
+        .bind(&token_hash)
+        .bind(&now)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+
+        if row.is_active == 0 {
+            return Err(AppError::Unauthorized);
+        }
+
+        Ok(AuthUser {
+            id: row.id,
+            username: row.username,
+            full_name: row.full_name,
+            email: row.email,
+            role: row.role,
+            totp_enabled: row.totp_enabled != 0,
+        })
+    }
+}
+
+pub fn hash_password(password: &str) -> AppResult<String> {
+    let salt = SaltString::generate(&mut OsRng);
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| AppError::Internal(format!("Error hash password: {}", e)))
+}
+
+pub fn verify_password(password: &str, hash: &str) -> bool {
+    let Ok(parsed) = PasswordHash::new(hash) else {
+        return false;
+    };
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed)
+        .is_ok()
+}
+
+pub fn generate_token() -> String {
+    let mut bytes = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut bytes);
+    hex::encode(bytes)
+}
+
+pub fn hash_token(token: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(token.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+async fn create_session_cookie(
+    state: &AppState,
+    user_id: &str,
+    client_ip: Option<&str>,
+    user_agent: Option<&str>,
+    jar: CookieJar,
+) -> AppResult<CookieJar> {
+    let token = generate_token();
+    let token_hash = hash_token(&token);
+    let session_id = Uuid::new_v4().to_string();
+    let now = Utc::now();
+    let expires = now + Duration::days(7);
+
+    sqlx::query(
+        r#"
+        INSERT INTO sessions (id, user_id, token_hash, client_ip, user_agent, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        "#,
+    )
+    .bind(session_id)
+    .bind(user_id)
+    .bind(token_hash)
+    .bind(client_ip)
+    .bind(user_agent)
+    .bind(now.to_rfc3339())
+    .bind(expires.to_rfc3339())
+    .execute(&state.pool)
+    .await?;
+
+    let mut cookie = Cookie::new(SESSION_COOKIE, token);
+    cookie.set_path("/");
+    cookie.set_http_only(true);
+    cookie.set_same_site(SameSite::Lax);
+    cookie.set_secure(state.config.effective_secure_cookies());
+    cookie.set_max_age(time::Duration::days(7));
+
+    Ok(jar.add(cookie))
+}
+
+#[derive(Debug, Serialize)]
+pub struct AuthStatusResponse {
+    pub needs_setup: bool,
+    pub organization_name: String,
+    pub user: Option<AuthUser>,
+}
+
+pub async fn auth_status(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> AppResult<Json<AuthStatusResponse>> {
+    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
+        .fetch_one(&state.pool)
+        .await?;
+
+    let user = if let Some(c) = jar.get(SESSION_COOKIE) {
+        let token_hash = hash_token(c.value());
+        let now = Utc::now().to_rfc3339();
+        #[derive(sqlx::FromRow)]
+        struct Row {
+            id: String,
+            username: String,
+            full_name: String,
+            email: Option<String>,
+            role: String,
+            totp_enabled: i64,
+        }
+        sqlx::query_as::<_, Row>(
+            r#"
+            SELECT u.id, u.username, u.full_name, u.email, u.role, u.totp_enabled
+            FROM sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = ? AND s.expires_at > ? AND u.is_active = 1
+            "#,
+        )
+        .bind(token_hash)
+        .bind(now)
+        .fetch_optional(&state.pool)
+        .await?
+        .map(|r| AuthUser {
+            id: r.id,
+            username: r.username,
+            full_name: r.full_name,
+            email: r.email,
+            role: r.role,
+            totp_enabled: r.totp_enabled != 0,
+        })
+    } else {
+        None
+    };
+
+    Ok(Json(AuthStatusResponse {
+        needs_setup: count == 0,
+        organization_name: state.config.server.organization_name.clone(),
+        user,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SetupRequest {
+    pub username: String,
+    pub full_name: String,
+    pub email: Option<String>,
+    pub password: String,
+}
+
+pub async fn setup_initial_admin(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    UserAgentHeader(ua): UserAgentHeader,
+    jar: CookieJar,
+    Json(payload): Json<SetupRequest>,
+) -> AppResult<(CookieJar, Json<AuthUser>)> {
+    // Solo desde loopback: evita la carrera de setup en la LAN.
+    let peer = ip.as_deref().unwrap_or("");
+    if !(peer == "127.0.0.1" || peer == "::1" || peer == "localhost") {
+        return Err(AppError::Forbidden);
+    }
+
+    let mut tx = state.pool.begin().await?;
+    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
+        .fetch_one(&mut *tx)
+        .await?;
+    if count > 0 {
+        return Err(AppError::Conflict(
+            "El sistema ya fue inicializado".to_string(),
+        ));
+    }
+
+    let username = payload.username.trim().to_string();
+    let full_name = payload.full_name.trim().to_string();
+    if username.len() < 3 || payload.password.len() < 8 || full_name.is_empty() {
+        return Err(AppError::BadRequest(
+            "Usuario (mín 3 caracteres), nombre completo y contraseña (mín 8 caracteres) requeridos"
+                .to_string(),
+        ));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let now = Utc::now().to_rfc3339();
+    let password_hash = hash_password(&payload.password)?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO users (id, username, full_name, email, password_hash, role, is_active, created_at, updated_at, last_login_at)
+        VALUES (?, ?, ?, ?, ?, 'admin', 1, ?, ?, ?)
+        "#,
+    )
+    .bind(&id)
+    .bind(&username)
+    .bind(&full_name)
+    .bind(&payload.email)
+    .bind(password_hash)
+    .bind(&now)
+    .bind(&now)
+    .bind(&now)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    record_audit(
+        &state.pool,
+        Some(&id),
+        &username,
+        "system.setup",
+        "user",
+        Some(&id),
+        &format!("Inicializó MON-RED y creó administrador principal '{}'", username),
+        None,
+        ip.as_deref(),
+    )
+    .await?;
+
+    let jar = create_session_cookie(&state, &id, ip.as_deref(), ua.as_deref(), jar).await?;
+    Ok((
+        jar,
+        Json(AuthUser {
+            id,
+            username,
+            full_name,
+            email: payload.email,
+            role: "admin".to_string(),
+            totp_enabled: false,
+        }),
+    ))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LoginRequest {
+    pub username: String,
+    pub password: String,
+    pub totp_code: Option<String>,
+}
+
+pub async fn login(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    UserAgentHeader(ua): UserAgentHeader,
+    jar: CookieJar,
+    Json(payload): Json<LoginRequest>,
+) -> AppResult<(CookieJar, Json<AuthUser>)> {
+    let rate_key = format!(
+        "{}:{}",
+        ip.as_deref().unwrap_or("local"),
+        payload.username.trim().to_lowercase()
+    );
+
+    if let Some(until) = db_rate_locked_until(&state, &rate_key).await? {
+        let secs = (until - Utc::now()).num_seconds().max(1);
+        return Err(AppError::TooManyRequests(format!(
+            "Cuenta bloqueada temporalmente por intentos fallidos. Reintenta en {} s.",
+            secs
+        )));
+    }
+
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: String,
+        username: String,
+        full_name: String,
+        email: Option<String>,
+        password_hash: String,
+        role: String,
+        is_active: i64,
+        totp_secret: Option<String>,
+        totp_enabled: i64,
+    }
+
+    let mut user = sqlx::query_as::<_, Row>(
+        r#"
+        SELECT id, username, full_name, email, password_hash, role, is_active,
+               totp_secret, totp_enabled
+        FROM users
+        WHERE username = ?
+        "#,
+    )
+    .bind(payload.username.trim())
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let mut valid = match &user {
+        Some(u) if u.is_active != 0 => verify_password(&payload.password, &u.password_hash),
+        _ => false,
+    };
+
+    // Si no hay usuario local y LDAP está activo, intenta bind y aprovisiona.
+    if !valid && state.config.ldap.enabled {
+        if ldap::ldap_simple_bind(
+            &state.config.ldap,
+            payload.username.trim(),
+            &payload.password,
+        )
+        .await
+        .is_ok()
+        {
+            provision_ldap_user(&state, payload.username.trim()).await?;
+            user = sqlx::query_as::<_, Row>(
+                r#"
+                SELECT id, username, full_name, email, password_hash, role, is_active,
+                       totp_secret, totp_enabled
+                FROM users WHERE username = ?
+                "#,
+            )
+            .bind(payload.username.trim())
+            .fetch_optional(&state.pool)
+            .await?;
+            valid = user.is_some();
+        }
+    }
+
+    if !valid {
+        register_login_failure(&state, &rate_key).await?;
+        record_audit(
+            &state.pool,
+            None,
+            payload.username.trim(),
+            "auth.login_failed",
+            "session",
+            None,
+            &format!("Intento fallido de inicio de sesión para '{}'", payload.username.trim()),
+            None,
+            ip.as_deref(),
+        )
+        .await?;
+        return Err(AppError::Unauthorized);
+    }
+
+    clear_login_failures(&state, &rate_key).await?;
+    let user = user.unwrap();
+
+    if user.totp_enabled != 0 {
+        let Some(secret) = user.totp_secret.as_deref().filter(|s| !s.is_empty()) else {
+            return Err(AppError::Internal("MFA activo sin secreto".into()));
+        };
+        let code = payload.totp_code.as_deref().unwrap_or("").trim();
+        if code.is_empty() {
+            return Err(AppError::BadRequest(
+                "Introduce el código MFA de 6 dígitos".into(),
+            ));
+        }
+        if !verify_totp(secret, code) {
+            register_login_failure(&state, &rate_key).await?;
+            return Err(AppError::Unauthorized);
+        }
+    }
+
+    let now = Utc::now().to_rfc3339();
+    let _ = sqlx::query("UPDATE users SET last_login_at = ? WHERE id = ?")
+        .bind(&now)
+        .bind(&user.id)
+        .execute(&state.pool)
+        .await;
+
+    record_audit(
+        &state.pool,
+        Some(&user.id),
+        &user.username,
+        "auth.login",
+        "session",
+        None,
+        &format!("Inicio de sesión de '{}'", user.username),
+        Some(json!({ "user_agent": ua })),
+        ip.as_deref(),
+    )
+    .await?;
+
+    let jar = create_session_cookie(&state, &user.id, ip.as_deref(), ua.as_deref(), jar).await?;
+    Ok((
+        jar,
+        Json(AuthUser {
+            id: user.id,
+            username: user.username,
+            full_name: user.full_name,
+            email: user.email,
+            role: user.role,
+            totp_enabled: user.totp_enabled != 0,
+        }),
+    ))
+}
+
+pub async fn logout(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> AppResult<(CookieJar, Json<serde_json::Value>)> {
+    if let Some(c) = jar.get(SESSION_COOKIE) {
+        let token_hash = hash_token(c.value());
+        let _ = sqlx::query("DELETE FROM sessions WHERE token_hash = ?")
+            .bind(token_hash)
+            .execute(&state.pool)
+            .await;
+    }
+
+    let mut cookie = Cookie::from(SESSION_COOKIE);
+    cookie.set_path("/");
+    Ok((jar.remove(cookie), Json(json!({ "ok": true }))))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ChangePasswordRequest {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+pub async fn change_my_password(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    jar: CookieJar,
+    Json(payload): Json<ChangePasswordRequest>,
+) -> AppResult<(CookieJar, Json<serde_json::Value>)> {
+    if payload.new_password.len() < 8 {
+        return Err(AppError::BadRequest(
+            "La nueva contraseña debe tener al menos 8 caracteres".into(),
+        ));
+    }
+    let (hash,): (String,) = sqlx::query_as("SELECT password_hash FROM users WHERE id = ?")
+        .bind(&actor.id)
+        .fetch_one(&state.pool)
+        .await?;
+    if !verify_password(&payload.current_password, &hash) {
+        return Err(AppError::BadRequest("La contraseña actual es incorrecta".into()));
+    }
+    let new_hash = hash_password(&payload.new_password)?;
+    let now = Utc::now().to_rfc3339();
+    sqlx::query("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
+        .bind(&new_hash)
+        .bind(&now)
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
+
+    sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
+
+    if let Err(err) = record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "auth.password_change",
+        "user",
+        Some(&actor.id),
+        "Cambió su propia contraseña y cerró las sesiones abiertas",
+        None,
+        ip.as_deref(),
+    )
+    .await
+    {
+        let _ = sqlx::query("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
+            .bind(hash)
+            .bind(&now)
+            .bind(&actor.id)
+            .execute(&state.pool)
+            .await;
+        return Err(err.into());
+    }
+
+    let mut cookie = Cookie::from(SESSION_COOKIE);
+    cookie.set_path("/");
+    cookie.set_http_only(true);
+    cookie.set_same_site(SameSite::Lax);
+    cookie.set_secure(state.config.effective_secure_cookies());
+    Ok((jar.remove(cookie), Json(json!({ "ok": true, "relogin": true }))))
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct SessionRow {
+    pub id: String,
+    pub client_ip: Option<String>,
+    pub user_agent: Option<String>,
+    pub created_at: String,
+    pub expires_at: String,
+}
+
+pub async fn list_my_sessions(
+    State(state): State<AppState>,
+    actor: AuthUser,
+) -> AppResult<Json<Vec<SessionRow>>> {
+    let rows = sqlx::query_as::<_, SessionRow>(
+        r#"
+        SELECT id, client_ip, user_agent, created_at, expires_at
+        FROM sessions
+        WHERE user_id = ? AND expires_at > ?
+        ORDER BY created_at DESC
+        "#,
+    )
+    .bind(&actor.id)
+    .bind(Utc::now().to_rfc3339())
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+pub async fn revoke_my_session(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    Path(session_id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    sqlx::query("DELETE FROM sessions WHERE id = ? AND user_id = ?")
+        .bind(&session_id)
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct UserRow {
+    pub id: String,
+    pub username: String,
+    pub full_name: String,
+    pub email: Option<String>,
+    pub role: String,
+    pub is_active: i64,
+    pub created_at: String,
+    pub last_login_at: Option<String>,
+}
+
+pub async fn list_users(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<Vec<UserRow>>> {
+    user.require_min_role(Role::Admin)?;
+    let rows = sqlx::query_as::<_, UserRow>(
+        r#"
+        SELECT id, username, full_name, email, role, is_active, created_at, last_login_at
+        FROM users
+        ORDER BY created_at ASC
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct OperatorRow {
+    pub id: String,
+    pub full_name: String,
+    pub role: String,
+}
+
+/// Técnicos y administradores activos, para asignar incidentes.
+pub async fn list_operators(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<Vec<OperatorRow>>> {
+    user.require_min_role(Role::Technician)?;
+    let rows = sqlx::query_as::<_, OperatorRow>(
+        r#"
+        SELECT id, full_name, role
+        FROM users
+        WHERE is_active = 1 AND role IN ('admin', 'technician')
+        ORDER BY full_name ASC
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateUserRequest {
+    pub username: String,
+    pub full_name: String,
+    pub email: Option<String>,
+    pub password: String,
+    pub role: String,
+}
+
+pub async fn create_user(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Json(payload): Json<CreateUserRequest>,
+) -> AppResult<Json<UserRow>> {
+    actor.require_min_role(Role::Admin)?;
+
+    if !matches!(
+        payload.role.as_str(),
+        "admin" | "technician" | "auditor" | "reporter"
+    ) {
+        return Err(AppError::BadRequest("Rol inválido".to_string()));
+    }
+    let username = payload.username.trim().to_string();
+    if username.len() < 3 || payload.password.len() < 8 {
+        return Err(AppError::BadRequest(
+            "Usuario (mín 3) y contraseña (mín 8) requeridos".to_string(),
+        ));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let now = Utc::now().to_rfc3339();
+    let pw_hash = hash_password(&payload.password)?;
+
+    let res = sqlx::query(
+        r#"
+        INSERT INTO users (id, username, full_name, email, password_hash, role, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+        "#,
+    )
+    .bind(&id)
+    .bind(&username)
+    .bind(payload.full_name.trim())
+    .bind(&payload.email)
+    .bind(pw_hash)
+    .bind(&payload.role)
+    .bind(&now)
+    .bind(&now)
+    .execute(&state.pool)
+    .await;
+
+    if let Err(sqlx::Error::Database(db_err)) = res {
+        if db_err.message().contains("UNIQUE") {
+            return Err(AppError::Conflict("El nombre de usuario ya existe".to_string()));
+        }
+        return Err(AppError::Database(sqlx::Error::Database(db_err)));
+    } else if let Err(e) = res {
+        return Err(AppError::Database(e));
+    }
+
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "user.create",
+        "user",
+        Some(&id),
+        &format!("Creó usuario '{}' con rol '{}'", username, payload.role),
+        Some(json!({ "role": payload.role })),
+        ip.as_deref(),
+    )
+    .await?;
+
+    let created = sqlx::query_as::<_, UserRow>(
+        "SELECT id, username, full_name, email, role, is_active, created_at, last_login_at FROM users WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(created))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateUserRequest {
+    pub full_name: Option<String>,
+    pub email: Option<String>,
+    pub role: Option<String>,
+    pub is_active: Option<bool>,
+    pub password: Option<String>,
+}
+
+pub async fn update_user(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<String>,
+    Json(payload): Json<UpdateUserRequest>,
+) -> AppResult<Json<UserRow>> {
+    actor.require_min_role(Role::Admin)?;
+
+    let existing = sqlx::query_as::<_, UserRow>(
+        "SELECT id, username, full_name, email, role, is_active, created_at, last_login_at FROM users WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Usuario no encontrado".to_string()))?;
+
+    let new_role = payload.role.unwrap_or(existing.role.clone());
+    if !matches!(
+        new_role.as_str(),
+        "admin" | "technician" | "auditor" | "reporter"
+    ) {
+        return Err(AppError::BadRequest("Rol inválido".to_string()));
+    }
+    let new_active = payload
+        .is_active
+        .map(|b| if b { 1 } else { 0 })
+        .unwrap_or(existing.is_active);
+
+    if actor.id == id && (new_active == 0 || new_role != "admin") {
+        return Err(AppError::BadRequest(
+            "No puedes desactivar tu propia cuenta ni quitarte el rol de administrador".to_string(),
+        ));
+    }
+
+    let now = Utc::now().to_rfc3339();
+    if let Some(pw) = payload.password.as_deref().filter(|s| !s.is_empty()) {
+        if pw.len() < 8 {
+            return Err(AppError::BadRequest(
+                "La nueva contraseña debe tener al menos 8 caracteres".to_string(),
+            ));
+        }
+        let hash = hash_password(pw)?;
+        sqlx::query("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
+            .bind(hash)
+            .bind(&now)
+            .bind(&id)
+            .execute(&state.pool)
+            .await?;
+        sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+            .bind(&id)
+            .execute(&state.pool)
+            .await?;
+    }
+
+    let new_full_name = payload.full_name.unwrap_or(existing.full_name.clone());
+    let new_email = payload.email.or(existing.email.clone());
+
+    sqlx::query(
+        r#"
+        UPDATE users
+        SET full_name = ?, email = ?, role = ?, is_active = ?, updated_at = ?
+        WHERE id = ?
+        "#,
+    )
+    .bind(&new_full_name)
+    .bind(&new_email)
+    .bind(&new_role)
+    .bind(new_active)
+    .bind(&now)
+    .bind(&id)
+    .execute(&state.pool)
+    .await?;
+
+    if new_active == 0 {
+        sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+            .bind(&id)
+            .execute(&state.pool)
+            .await?;
+    }
+
+    record_audit_with_diff(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "user.update",
+        "user",
+        Some(&id),
+        &format!(
+            "Actualizó usuario '{}' (rol: {}, activo: {})",
+            existing.username,
+            new_role,
+            new_active == 1
+        ),
+        None,
+        Some(json!({ "role": existing.role, "is_active": existing.is_active, "full_name": existing.full_name })),
+        Some(json!({ "role": new_role, "is_active": new_active, "full_name": new_full_name })),
+        ip.as_deref(),
+    )
+    .await?;
+
+    let updated = sqlx::query_as::<_, UserRow>(
+        "SELECT id, username, full_name, email, role, is_active, created_at, last_login_at FROM users WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+
+    Ok(Json(updated))
+}
+
+pub async fn delete_user(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<String>,
+) -> AppResult<Json<serde_json::Value>> {
+    actor.require_min_role(Role::Admin)?;
+    if actor.id == id {
+        return Err(AppError::BadRequest(
+            "No puedes eliminar tu propio usuario".to_string(),
+        ));
+    }
+
+    let existing = sqlx::query_as::<_, UserRow>(
+        "SELECT id, username, full_name, email, role, is_active, created_at, last_login_at FROM users WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Usuario no encontrado".to_string()))?;
+
+    sqlx::query("DELETE FROM users WHERE id = ?")
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "user.delete",
+        "user",
+        Some(&id),
+        &format!("Eliminó usuario '{}'", existing.username),
+        None,
+        ip.as_deref(),
+    )
+    .await?;
+
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn db_rate_locked_until(
+    state: &AppState,
+    rate_key: &str,
+) -> AppResult<Option<chrono::DateTime<Utc>>> {
+    let row: Option<(i64, String, Option<String>)> = sqlx::query_as(
+        "SELECT failures, window_start, locked_until FROM login_rate_limits WHERE rate_key = ?",
+    )
+    .bind(rate_key)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some((_failures, _window, locked)) = row else {
+        return Ok(None);
+    };
+    let Some(locked) = locked else {
+        return Ok(None);
+    };
+    let until = DateTime::parse_from_rfc3339(&locked)
+        .map(|t| t.with_timezone(&Utc))
+        .ok();
+    Ok(until.filter(|t| *t > Utc::now()))
+}
+
+async fn register_login_failure(state: &AppState, rate_key: &str) -> AppResult<()> {
+    let now = Utc::now();
+    let existing: Option<(i64, String)> =
+        sqlx::query_as("SELECT failures, window_start FROM login_rate_limits WHERE rate_key = ?")
+            .bind(rate_key)
+            .fetch_optional(&state.pool)
+            .await?;
+    let (failures, window_start) = if let Some((f, w)) = existing {
+        let start = DateTime::parse_from_rfc3339(&w)
+            .map(|t| t.with_timezone(&Utc))
+            .unwrap_or(now);
+        if now - start > Duration::seconds(600) {
+            (1, now)
+        } else {
+            (f + 1, start)
+        }
+    } else {
+        (1, now)
+    };
+    let locked = if failures >= 5 {
+        Some((now + Duration::seconds(300)).to_rfc3339())
+    } else {
+        None
+    };
+    sqlx::query(
+        r#"
+        INSERT INTO login_rate_limits (rate_key, failures, window_start, locked_until)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(rate_key) DO UPDATE SET
+            failures = excluded.failures,
+            window_start = excluded.window_start,
+            locked_until = excluded.locked_until
+        "#,
+    )
+    .bind(rate_key)
+    .bind(failures)
+    .bind(window_start.to_rfc3339())
+    .bind(&locked)
+    .execute(&state.pool)
+    .await?;
+
+    let mut guard = state.login_limiter.lock().await;
+    guard.insert(
+        rate_key.to_string(),
+        LoginRateEntry {
+            failures: failures as u32,
+            window_start: Instant::now(),
+            locked_until: locked.and_then(|s| {
+                DateTime::parse_from_rfc3339(&s).ok().map(|t| {
+                    let secs = (t.with_timezone(&Utc) - Utc::now()).num_seconds().max(0) as u64;
+                    Instant::now() + StdDuration::from_secs(secs)
+                })
+            }),
+        },
+    );
+    Ok(())
+}
+
+async fn clear_login_failures(state: &AppState, rate_key: &str) -> AppResult<()> {
+    sqlx::query("DELETE FROM login_rate_limits WHERE rate_key = ?")
+        .bind(rate_key)
+        .execute(&state.pool)
+        .await?;
+    state.login_limiter.lock().await.remove(rate_key);
+    Ok(())
+}
+
+async fn provision_ldap_user(state: &AppState, username: &str) -> AppResult<()> {
+    let role = match state.config.ldap.default_role.as_str() {
+        "admin" | "technician" | "auditor" | "reporter" => state.config.ldap.default_role.clone(),
+        _ => "technician".into(),
+    };
+    let existing: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE username = ?")
+        .bind(username)
+        .fetch_optional(&state.pool)
+        .await?;
+    if existing.is_none() {
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        let random_pw = format!("ldap-{}", generate_token());
+        let hash = hash_password(&random_pw)?;
+        sqlx::query(
+            r#"
+            INSERT INTO users (id, username, full_name, email, password_hash, role, is_active, created_at, updated_at)
+            VALUES (?, ?, ?, NULL, ?, ?, 1, ?, ?)
+            "#,
+        )
+        .bind(&id)
+        .bind(username)
+        .bind(username)
+        .bind(hash)
+        .bind(&role)
+        .bind(&now)
+        .bind(&now)
+        .execute(&state.pool)
+        .await?;
+    }
+    Ok(())
+}
+
+fn verify_totp(secret_b32: &str, code: &str) -> bool {
+    let Ok(secret) = Secret::try_from_base32(secret_b32) else {
+        return false;
+    };
+    let Ok(totp) = Builder::new()
+        .with_algorithm(Algorithm::SHA1)
+        .with_digits(6)
+        .with_skew(1)
+        .with_step_duration(30)
+        .with_secret(secret)
+        .with_issuer(Some("MON-RED"))
+        .build()
+    else {
+        return false;
+    };
+    totp.check_current(code).is_some()
+}
+
+#[derive(Debug, Serialize)]
+pub struct TotpSetupResponse {
+    pub secret: String,
+    pub otpauth_url: String,
+}
+
+pub async fn begin_totp_setup(
+    State(state): State<AppState>,
+    actor: AuthUser,
+) -> AppResult<Json<TotpSetupResponse>> {
+    let secret = Secret::generate();
+    let encoded = secret.to_base32();
+    let totp = Builder::new()
+        .with_algorithm(Algorithm::SHA1)
+        .with_digits(6)
+        .with_skew(1)
+        .with_step_duration(30)
+        .with_secret(secret)
+        .with_account_name(actor.username.clone())
+        .with_issuer(Some(state.config.server.organization_name.clone()))
+        .build()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let url = totp
+        .to_url()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    sqlx::query("UPDATE users SET totp_secret = ?, totp_enabled = 0, updated_at = ? WHERE id = ?")
+        .bind(&encoded)
+        .bind(Utc::now().to_rfc3339())
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
+    Ok(Json(TotpSetupResponse {
+        secret: encoded,
+        otpauth_url: url,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ConfirmTotpRequest {
+    pub code: String,
+}
+
+pub async fn confirm_totp_setup(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Json(payload): Json<ConfirmTotpRequest>,
+) -> AppResult<Json<serde_json::Value>> {
+    let secret: Option<String> = sqlx::query_scalar("SELECT totp_secret FROM users WHERE id = ?")
+        .bind(&actor.id)
+        .fetch_optional(&state.pool)
+        .await?
+        .flatten();
+    let Some(secret) = secret else {
+        return Err(AppError::BadRequest("Primero genera el secreto MFA".into()));
+    };
+    if !verify_totp(&secret, payload.code.trim()) {
+        return Err(AppError::BadRequest("Código MFA incorrecto".into()));
+    }
+    sqlx::query("UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?")
+        .bind(Utc::now().to_rfc3339())
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "auth.mfa_enable",
+        "user",
+        Some(&actor.id),
+        "Activó autenticación MFA (TOTP)",
+        None,
+        ip.as_deref(),
+    )
+    .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+pub async fn disable_totp(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Json(payload): Json<ConfirmTotpRequest>,
+) -> AppResult<Json<serde_json::Value>> {
+    let row: Option<(Option<String>, i64)> =
+        sqlx::query_as("SELECT totp_secret, totp_enabled FROM users WHERE id = ?")
+            .bind(&actor.id)
+            .fetch_optional(&state.pool)
+            .await?;
+    let Some((secret, enabled)) = row else {
+        return Err(AppError::NotFound("Usuario no encontrado".into()));
+    };
+    if enabled == 0 {
+        return Ok(Json(json!({ "ok": true })));
+    }
+    let secret = secret.ok_or_else(|| AppError::BadRequest("MFA sin secreto".into()))?;
+    if !verify_totp(&secret, payload.code.trim()) {
+        return Err(AppError::BadRequest("Código MFA incorrecto".into()));
+    }
+    sqlx::query("UPDATE users SET totp_enabled = 0, totp_secret = NULL, updated_at = ? WHERE id = ?")
+        .bind(Utc::now().to_rfc3339())
+        .bind(&actor.id)
+        .execute(&state.pool)
+        .await?;
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "auth.mfa_disable",
+        "user",
+        Some(&actor.id),
+        "Desactivó autenticación MFA",
+        None,
+        ip.as_deref(),
+    )
+    .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+

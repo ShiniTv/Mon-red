@@ -1,0 +1,77 @@
+-- Procedimientos de atención y constancia de pasos marcados en un incidente.
+
+CREATE TABLE IF NOT EXISTS runbooks (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    incident_type TEXT NOT NULL DEFAULT '',
+    device_type TEXT NOT NULL DEFAULT '',
+    steps_json TEXT NOT NULL,
+    is_builtin INTEGER NOT NULL DEFAULT 0,
+    is_enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_runbooks_match ON runbooks(incident_type, device_type);
+
+CREATE TABLE IF NOT EXISTS incident_runbook_checks (
+    incident_id TEXT NOT NULL,
+    step_index INTEGER NOT NULL,
+    runbook_id TEXT,
+    checked_by TEXT,
+    checked_at TEXT NOT NULL,
+    PRIMARY KEY (incident_id, step_index),
+    FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE,
+    FOREIGN KEY (runbook_id) REFERENCES runbooks(id) ON DELETE SET NULL,
+    FOREIGN KEY (checked_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+INSERT INTO runbooks (id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at) VALUES
+('rb-generic', 'Guía general de atención', '', '',
+ '[{"title":"Confirmar el síntoma","detail":"Lee el detalle del incidente, el último chequeo y el syslog del equipo antes de tocar nada."},{"title":"Ver si el corte es local o de la sede","detail":"Revisa la topología. Si el equipo padre está caído, atiende esa causa primero: los hijos quedan inalcanzables a propósito."},{"title":"Probar alcance","detail":"Lanza ping desde esta consola. Si no hay respuesta, usa traceroute para ver hasta dónde llega la red."},{"title":"Dejar constancia al cerrar","detail":"Marca los pasos que cumpliste y escribe en la nota de resolución qué se hizo."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down', 'Equipo sin respuesta', 'device_down', '',
+ '[{"title":"Descartar mantenimiento","detail":"Confirma que el equipo no está en ventana de mantenimiento ni pausado a mano."},{"title":"Ping y traceroute","detail":"Haz ping. Si no responde, lanza traceroute y anota el último salto que contesta."},{"title":"Energía y cable","detail":"Comprueba alimentación, UPS, cable y el puerto del switch de acceso."},{"title":"Aislar el fallo","detail":"Si otros equipos del mismo enlace responden, el fallo es de este host. Si no, escala al enlace o al equipo padre."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-server', 'Servidor sin respuesta', 'device_down', 'server',
+ '[{"title":"Distinguir host y servicio","detail":"Haz ping. Si el host responde, revisa los puertos de servicio (RDP, HTTP, base de datos) en la lista de servicios."},{"title":"Entrar si el host vive","detail":"Abre la sesión remota auditada y revisa el servicio caído. No reinicies el servidor completo si basta con un servicio."},{"title":"Mirar CPU, RAM y disco","detail":"Un disco lleno o CPU al límite tumba servicios aunque el ping responda. Usa la gráfica de esta consola."},{"title":"Leer el syslog de la hora del corte","detail":"Busca errores de disco, autenticación o apagado alrededor del inicio del incidente."},{"title":"Consola física o gestión fuera de banda","detail":"Si no hay ping ni energía lógica, revisa UPS, iLO, iDRAC o la consola del rack antes de forzar un reinicio."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-workstation', 'PC sin respuesta', 'device_down', 'workstation',
+ '[{"title":"Hablar con quien usa el equipo","detail":"Confirma con el usuario asignado si el PC está apagado, en suspensión o sin red."},{"title":"Ping al puesto","detail":"Si no responde, revisa cable, wifi y el switch del área. Si el switch padre está caído, atiende ese incidente."},{"title":"Escritorio remoto","detail":"Si hay ping pero no entra el escritorio, reinicia el servicio de escritorio remoto o el equipo con el usuario delante."},{"title":"Puesto crítico","detail":"Si es recepción o una caja de respaldo, ofrece un equipo de reemplazo mientras se recupera este."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-printer', 'Impresora sin respuesta', 'device_down', 'printer',
+ '[{"title":"Panel de la impresora","detail":"Mira si tiene energía y si el panel marca papel, atasco o tóner. Eso no siempre se ve por ping."},{"title":"Ping y puerto de impresión","detail":"Haz ping. Si responde, prueba el puerto de impresión (9100 o el que tenga el servicio). Si el ping falla, revisa cable y VLAN de impresoras."},{"title":"Consumible","detail":"Si la ficha muestra nivel de tóner, repón antes de escalar a un técnico de campo."},{"title":"Página de prueba","detail":"Con el host en línea, imprime una página de prueba desde el servidor de colas y resuelve solo si sale."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-fiscal', 'Impresora fiscal sin respuesta', 'device_down', 'fiscal_printer',
+ '[{"title":"No cerrar la caja a ciegas","detail":"Avisa al punto de venta que la fiscal no responde antes de reimprimir o anular documentos."},{"title":"Energía y papel fiscal","detail":"Revisa energía, papel y el estado del módulo fiscal en el panel."},{"title":"Ping y cable","detail":"Haz ping. Si no responde, revisa el cable USB o de red según cómo esté conectada a la caja."},{"title":"Reimprimir solo al volver","detail":"Cuando responda, confirma con caja que el último comprobante quedó bien antes de resolver el incidente."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-camera', 'Cámara sin respuesta', 'device_down', 'camera',
+ '[{"title":"Ping a la cámara","detail":"Si no responde, revisa PoE del switch y el puerto. Un puerto apagado deja la cámara muda."},{"title":"Mirar el DVR o NVR padre","detail":"Si el grabador está caído, esta cámara queda inalcanzable a propósito. Atiende el padre y no abras un caso por cada cámara."},{"title":"Video si el ping vive","detail":"Si hay ping pero no imagen, revisa el puerto de video (554, 80 o 443) en los servicios del equipo."},{"title":"Disco del grabador","detail":"Si la cámara reinició o el syslog del DVR habla de disco lleno, libera espacio o cambia disco antes de darla por recuperada."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-pos', 'Caja o POS sin respuesta', 'device_down', 'pos',
+ '[{"title":"Contingencia de venta","detail":"Confirma con la tienda si pueden vender en contingencia mientras se recupera esta caja."},{"title":"Servidor de caja primero","detail":"Si el servidor o el enlace de la sede está caído, atiende ese incidente. Esta caja no va a volver sola."},{"title":"Reinicio local","detail":"Si solo esta caja no responde, reinicia el equipo y el pinpad. Luego haz ping otra vez."},{"title":"Autorizador","detail":"Con la caja en línea, verifica hora del equipo y que llegue al autorizador antes de cerrar el incidente."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-switch', 'Switch sin respuesta', 'device_down', 'switch',
+ '[{"title":"Medir el alcance","detail":"Mira cuántos equipos hijos figuran como inalcanzables. Ese número es el impacto real."},{"title":"Ping al switch","detail":"Si no responde, revisa energía, uplink y el router o switch padre."},{"title":"Traceroute","detail":"Lanza traceroute para ver si el corte está antes de este equipo."},{"title":"No reiniciar a ciegas","detail":"Con muchos hijos caídos, confirma que no sea un corte de fibra o del router antes de reiniciar el switch."},{"title":"Cerrar cuando la rama vuelva","detail":"Espera a que los hijos recuperen y resuelve este incidente con la rama estable."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-down-router', 'Router sin respuesta', 'device_down', 'router',
+ '[{"title":"Confirmar el corte de sede","detail":"Si este router es padre de la sede, los hijos inalcanzables son consecuencia. Trabaja este incidente como causa raíz."},{"title":"Ping y traceroute","detail":"Haz ping desde el servidor de monitoreo. Traceroute muestra si el salto anterior sigue vivo."},{"title":"Energía y WAN","detail":"Revisa UPS, alimentación y el enlace del proveedor antes de reiniciar."},{"title":"Reinicio controlado","detail":"Reinicia solo cuando el impacto esté avisado. Al volver, confirma que los hijos pasen a online y entonces resuelve."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-device-degraded', 'Equipo degradado', 'device_degraded', '',
+ '[{"title":"Leer el motivo","detail":"El detalle trae latencia, pérdida de paquetes o puertos que no responden. No lo trates como caída total si el host sigue en línea."},{"title":"Comparar con la sede","detail":"Haz ping y traceroute. Si otro equipo de la misma sede va bien, el problema es local."},{"title":"Puertos distintos del host","detail":"Si solo fallan puertos, revisa ese servicio. El equipo no está caído."},{"title":"Intermitencia","detail":"Si el estado oscila, revisa cable, duplex del switch o saturación del enlace antes de cerrar."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-service-down', 'Servicio caído', 'service_down', '',
+ '[{"title":"Identificar el servicio","detail":"Anota nombre, tipo y puerto o URL en el detalle y en la lista de servicios."},{"title":"Ver si el host sigue arriba","detail":"Si el equipo está offline, sigue el procedimiento de equipo sin respuesta. No reinicies un servicio en un host apagado."},{"title":"Reiniciar solo ese servicio","detail":"Entra por acceso remoto y reinicia el servicio afectado. Luego pulsa Sondear ahora."},{"title":"Certificado si es HTTPS","detail":"Si el servicio es HTTPS o TLS, revisa también si el certificado está vencido o por vencer."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-ssl-expiring', 'Certificado por vencer', 'ssl_expiring', '',
+ '[{"title":"Anotar vencimiento","detail":"Copia la fecha y el nombre del certificado que aparecen en el detalle del servicio."},{"title":"Renovar antes de la fecha","detail":"Si faltan pocos días, trátalo como urgente: un certificado vencido corta el servicio aunque el host responda."},{"title":"Instalar y sondear","detail":"Después de instalar el certificado nuevo, pulsa Sondear ahora."},{"title":"Cerrar solo si quedó vigente","detail":"Resuelve cuando el chequeo muestre días restantes por encima del aviso."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-metric-threshold', 'Umbral de métrica', 'metric_threshold', '',
+ '[{"title":"Ver qué métrica se pasó","detail":"El detalle y la gráfica indican CPU, RAM, disco, tóner o batería. Atiende esa, no un reinicio genérico."},{"title":"Disco lleno","detail":"Libera espacio o amplía el volumen antes de que los servicios se detengan."},{"title":"CPU o RAM sostenidas","detail":"Entra por acceso remoto, identifica el proceso y actúa sobre ese proceso. Reinicia el servidor solo si no hay otro camino."},{"title":"Tóner o batería","detail":"Repón el consumible o revisa el UPS. Resuelve cuando la métrica baje del umbral."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-syslog-alert', 'Alerta de syslog', 'syslog_alert', '',
+ '[{"title":"Leer el mensaje","detail":"El detalle trae la regla, el texto y la hora. Revisa si el mismo aviso se repite en la lista de syslog de esta consola."},{"title":"Tratar la causa","detail":"Si habla de disco, autenticación o enlace, corrige eso. Cerrar el aviso sin corregir el origen lo vuelve a abrir."},{"title":"Dejarlo abierto si se repite","detail":"Mientras el mensaje siga entrando, el incidente debe seguir abierto."},{"title":"Anotar el cambio","detail":"Al resolver, escribe qué se cambió. Queda en la bitácora junto con los pasos marcados."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+('rb-agent-service', 'Servicio de Windows caído', 'agent_service_down', '',
+ '[{"title":"Identificar el servicio","detail":"Lee en el detalle el nombre del servicio de Windows que el agente reportó detenido."},{"title":"Reiniciarlo por acceso remoto","detail":"Entra a la sesión auditada y arranca solo ese servicio."},{"title":"Visor de eventos","detail":"Si no arranca, revisa el motivo. Si hay syslog de ese equipo, el mensaje aparece en esta misma consola."},{"title":"Confirmar con el agente","detail":"Espera el siguiente reporte o sondea. Resuelve cuando el servicio vuelva a figurar en ejecución."}]',
+ 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');

@@ -1,0 +1,18 @@
+[package]
+name = "mon-red-agent"
+version = "2.0.0"
+edition = "2021"
+description = "Agente ligero de telemetría de servidores y estaciones para MON-RED 2.0"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.33"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

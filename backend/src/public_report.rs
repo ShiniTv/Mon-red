@@ -1,0 +1,408 @@
+//! Portal público de reportes con PIN (sin cuenta de usuario).
+
+use crate::auth::{hash_password, verify_password, AuthUser, ClientIp, Role};
+use crate::error::{AppError, AppResult};
+use crate::service_records::{self, notify_ticket};
+use crate::sla;
+use crate::state::AppState;
+use axum::{
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    Json,
+};
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use uuid::Uuid;
+
+const KEY_ENABLED: &str = "public_report_enabled";
+const KEY_PIN_HASH: &str = "public_report_pin_hash";
+
+fn rate_map() -> &'static Mutex<HashMap<String, (u32, Instant)>> {
+    static MAP: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn check_rate(ip: &str) -> AppResult<()> {
+    let mut map = rate_map().lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    map.retain(|_, (_, t)| now.duration_since(*t) < Duration::from_secs(3600));
+    let entry = map.entry(ip.to_string()).or_insert((0, now));
+    if now.duration_since(entry.1) > Duration::from_secs(3600) {
+        *entry = (0, now);
+    }
+    if entry.0 >= 20 {
+        return Err(AppError::TooManyRequests(
+            "Demasiados reportes desde esta IP. Intenta más tarde.".into(),
+        ));
+    }
+    entry.0 += 1;
+    Ok(())
+}
+
+async fn setting_get(pool: &sqlx::SqlitePool, key: &str) -> Option<String> {
+    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = ?")
+        .bind(key)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+}
+
+async fn setting_set(pool: &sqlx::SqlitePool, key: &str, value: &str) -> AppResult<()> {
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        r#"
+        INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+        "#,
+    )
+    .bind(key)
+    .bind(value)
+    .bind(&now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct PublicReportConfig {
+    pub enabled: bool,
+    pub org_name: String,
+}
+
+#[derive(Serialize)]
+pub struct PublicReportAdminConfig {
+    pub enabled: bool,
+    pub pin_configured: bool,
+    pub report_path: String,
+}
+
+#[derive(Deserialize)]
+pub struct SetPublicReportAdmin {
+    pub enabled: bool,
+    pub pin: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct PublicTicketRequest {
+    pub pin: String,
+    pub requester_name: String,
+    pub title: String,
+    pub description: Option<String>,
+    pub category: Option<String>,
+    pub priority: Option<String>,
+    pub department: Option<String>,
+    pub location_text: Option<String>,
+    pub reported_hostname: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct PublicTicketResponse {
+    pub id: String,
+    pub title: String,
+    pub matched_device_name: Option<String>,
+    pub matched_mac: Option<String>,
+    pub client_ip: Option<String>,
+}
+
+pub async fn public_report_config(
+    State(state): State<AppState>,
+) -> AppResult<Json<PublicReportConfig>> {
+    let enabled = setting_get(&state.pool, KEY_ENABLED)
+        .await
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    Ok(Json(PublicReportConfig {
+        enabled,
+        org_name: state.config.server.organization_name.clone(),
+    }))
+}
+
+pub async fn get_public_report_admin(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<PublicReportAdminConfig>> {
+    user.require_min_role(Role::Admin)?;
+    let enabled = setting_get(&state.pool, KEY_ENABLED)
+        .await
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let pin_configured = setting_get(&state.pool, KEY_PIN_HASH)
+        .await
+        .map(|h| !h.is_empty())
+        .unwrap_or(false);
+    Ok(Json(PublicReportAdminConfig {
+        enabled,
+        pin_configured,
+        report_path: "/?mode=report".into(),
+    }))
+}
+
+pub async fn set_public_report_admin(
+    State(state): State<AppState>,
+    user: AuthUser,
+    ClientIp(ip): ClientIp,
+    Json(body): Json<SetPublicReportAdmin>,
+) -> AppResult<Json<PublicReportAdminConfig>> {
+    user.require_min_role(Role::Admin)?;
+    setting_set(
+        &state.pool,
+        KEY_ENABLED,
+        if body.enabled { "1" } else { "0" },
+    )
+    .await?;
+    if let Some(pin) = body.pin.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if pin.len() < 4 {
+            return Err(AppError::BadRequest(
+                "El PIN debe tener al menos 4 caracteres".into(),
+            ));
+        }
+        let hash = hash_password(pin)?;
+        setting_set(&state.pool, KEY_PIN_HASH, &hash).await?;
+    } else if body.enabled {
+        let has = setting_get(&state.pool, KEY_PIN_HASH)
+            .await
+            .map(|h| !h.is_empty())
+            .unwrap_or(false);
+        if !has {
+            return Err(AppError::BadRequest(
+                "Define un PIN antes de activar el portal público".into(),
+            ));
+        }
+    }
+
+    crate::audit::record_audit(
+        &state.pool,
+        Some(&user.id),
+        &user.username,
+        "system.public_report_config",
+        "system",
+        None,
+        &format!(
+            "Reportes públicos: enabled={}, pin_updated={}",
+            body.enabled,
+            body.pin.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false)
+        ),
+        None,
+        ip.as_deref(),
+    )
+    .await?;
+
+    let pin_configured = setting_get(&state.pool, KEY_PIN_HASH)
+        .await
+        .map(|h| !h.is_empty())
+        .unwrap_or(false);
+    Ok(Json(PublicReportAdminConfig {
+        enabled: body.enabled,
+        pin_configured,
+        report_path: "/?mode=report".into(),
+    }))
+}
+
+fn normalize_category(raw: Option<&str>) -> String {
+    match raw.unwrap_or("otro").trim().to_ascii_lowercase().as_str() {
+        "hardware" | "red" | "impresora" | "camara" | "facturacion" | "caja" | "software"
+        | "otro" => raw.unwrap_or("otro").trim().to_ascii_lowercase(),
+        _ => "otro".into(),
+    }
+}
+
+fn normalize_priority(raw: Option<&str>) -> String {
+    match raw.unwrap_or("medium").trim().to_ascii_lowercase().as_str() {
+        "low" | "medium" | "high" | "critical" => {
+            raw.unwrap_or("medium").trim().to_ascii_lowercase()
+        }
+        _ => "medium".into(),
+    }
+}
+
+pub async fn create_public_ticket(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Json(payload): Json<PublicTicketRequest>,
+) -> AppResult<(StatusCode, Json<PublicTicketResponse>)> {
+    let enabled = setting_get(&state.pool, KEY_ENABLED)
+        .await
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if !enabled {
+        return Err(AppError::Forbidden);
+    }
+    let pin_hash = setting_get(&state.pool, KEY_PIN_HASH)
+        .await
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| AppError::BadRequest("Portal mal configurado (sin PIN)".into()))?;
+    if !verify_password(payload.pin.trim(), &pin_hash) {
+        return Err(AppError::Forbidden);
+    }
+
+    let peer = ip.as_deref().unwrap_or("unknown");
+    check_rate(peer)?;
+
+    let requester_name = payload.requester_name.trim().chars().take(120).collect::<String>();
+    if requester_name.is_empty() {
+        return Err(AppError::BadRequest("Indica tu nombre".into()));
+    }
+    let title = payload.title.trim().chars().take(200).collect::<String>();
+    if title.is_empty() {
+        return Err(AppError::BadRequest("El título es obligatorio".into()));
+    }
+    let mut description = payload
+        .description
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(18_000)
+        .collect::<String>();
+    let department = payload
+        .department
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(120)
+        .collect::<String>();
+    let location_text = payload
+        .location_text
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(200)
+        .collect::<String>();
+    let reported_hostname = payload
+        .reported_hostname
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(120)
+        .collect::<String>();
+    let ua = headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .chars()
+        .take(400)
+        .collect::<String>();
+
+    let category = normalize_category(payload.category.as_deref());
+    let priority = normalize_priority(payload.priority.as_deref());
+
+    // Match inventario por IP del cliente
+    let matched: Option<(String, String, Option<String>)> = if peer != "unknown"
+        && peer != "127.0.0.1"
+        && peer != "::1"
+    {
+        sqlx::query_as::<_, (String, String, Option<String>)>(
+            r#"
+            SELECT id, display_name, mac_address
+            FROM devices
+            WHERE ip_address = ? AND is_enabled = 1
+            LIMIT 1
+            "#,
+        )
+        .bind(peer)
+        .fetch_optional(&state.pool)
+        .await
+        .ok()
+        .flatten()
+    } else {
+        None
+    };
+
+    let matched_device_id = matched.as_ref().map(|(id, _, _)| id.clone());
+    let matched_device_name = matched.as_ref().map(|(_, n, _)| n.clone());
+    let matched_mac = matched.as_ref().and_then(|(_, _, m)| m.clone());
+
+    let meta = format!(
+        "\n\n---\n[Portal público]\nIP: {}\nUser-Agent: {}\nEquipo indicado: {}\nMatch inventario: {}{}\n",
+        peer,
+        if ua.is_empty() { "—" } else { &ua },
+        if reported_hostname.is_empty() {
+            "—"
+        } else {
+            &reported_hostname
+        },
+        matched_device_name.as_deref().unwrap_or("ninguno"),
+        matched_mac
+            .as_ref()
+            .map(|m| format!(" · MAC {m}"))
+            .unwrap_or_default()
+    );
+    description.push_str(&meta);
+
+    let now = Utc::now().to_rfc3339();
+    let sla_targets = sla::load_service_targets(&state.pool).await;
+    let minutes = sla::service_minutes_for(&priority, &sla_targets);
+    let sla_due_at = Some(sla::due_at(&now, minutes));
+    let id = Uuid::new_v4().to_string();
+
+    sqlx::query(
+        r#"
+        INSERT INTO service_records (
+            id, device_id, title, description, service_type, status,
+            category, priority, department, location_text,
+            requester_name, requester_user_id, assigned_to_user_id,
+            performed_at, scheduled_at, performed_by_user_id, performed_by_name,
+            created_by, created_at, updated_at, closed_at, sla_due_at
+        ) VALUES (?, ?, ?, ?, 'other', 'open', ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, ?, NULL, ?, ?, NULL, ?)
+        "#,
+    )
+    .bind(&id)
+    .bind(matched_device_id.as_deref())
+    .bind(&title)
+    .bind(&description)
+    .bind(&category)
+    .bind(&priority)
+    .bind(&department)
+    .bind(&location_text)
+    .bind(&requester_name)
+    .bind(&now)
+    .bind(&requester_name)
+    .bind(&now)
+    .bind(&now)
+    .bind(sla_due_at.as_deref())
+    .execute(&state.pool)
+    .await?;
+
+    crate::audit::record_audit(
+        &state.pool,
+        None,
+        "public-report",
+        "service_record.create_public",
+        "service_record",
+        Some(&id),
+        &format!("Ticket público '{title}' desde {peer}"),
+        Some(json!({
+            "client_ip": peer,
+            "reported_hostname": reported_hostname,
+            "matched_device_id": matched_device_id,
+            "matched_mac": matched_mac,
+        })),
+        Some(peer),
+    )
+    .await
+    .ok();
+
+    if let Ok(record) = service_records::fetch_record(&state.pool, &id).await {
+        notify_ticket(&state, &record, "created").await;
+    }
+
+    Ok((
+        StatusCode::CREATED,
+        Json(PublicTicketResponse {
+            id,
+            title,
+            matched_device_name,
+            matched_mac,
+            client_ip: Some(peer.to_string()),
+        }),
+    ))
+}

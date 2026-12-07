@@ -1,0 +1,57 @@
+[package]
+name = "mon-red-server"
+version = "2.0.0"
+edition = "2021"
+description = "MON-RED 2.0: Plataforma integral de monitoreo, auditoría de red y alertas en tiempo real"
+
+[dependencies]
+aes = "0.8"
+aes-gcm = "0.10"
+anyhow = "1"
+argon2 = "0.5"
+axum = { version = "0.8", features = ["macros", "multipart"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+axum-extra = { version = "0.10", features = ["cookie"] }
+axum-server = { version = "0.9.2", features = ["tls-rustls-no-provider"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+csv = "1"
+des = "0.8"
+futures-util = "0.3"
+hex = "0.4"
+hmac = "0.12.1"
+ipnet = "2"
+lettre = { version = "0.11", default-features = false, features = ["tokio1-rustls-tls", "builder", "smtp-transport"] }
+md-5 = "0.10.6"
+mime_guess = "2"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rust-embed = { version = "8", features = ["interpolate-folder-path"] }
+rust_xlsxwriter = "0.82"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10.7"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "chrono", "uuid", "macros"] }
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+toml = "0.8"
+totp-rs = { version = "6.0.0", features = ["gen_secret", "otpauth"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+webp = "0.3"
+x509-parser = "0.16"
+webpki-roots = "0.26"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

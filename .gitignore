@@ -1,0 +1,42 @@
+# Rust build caches
+/backend/target/
+/agent/target/
+/target/
+
+# Database & runtime data
+*.db
+*.db-wal
+*.db-shm
+*.key
+/data/
+/backend/data/
+mon-red.toml
+**/preflight-last.json
+archive-pre-reset-*/
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/frontend/tsconfig.tsbuildinfo
+
+# Portable / release runtime (binaries + live DB). Rebuild with scripts/build-release.ps1
+/dist/
+/backups-manual/
+
+# Binaries
+*.exe
+
+# Local helper tools (sqlite CLI, etc.)
+/.tools/
+
+# Personal / scratch (do not version)
+Compilacion.txt
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.idea/
+.vscode/
