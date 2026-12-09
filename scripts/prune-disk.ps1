@@ -81,37 +81,12 @@ Write-Host $modeLabel -ForegroundColor Cyan
 
 if ($BuildArtifacts) {
     Write-Host "`n[BuildArtifacts]" -ForegroundColor Cyan
-    Push-Location (Join-Path $root "backend")
-    try {
-        $before = Get-DirSizeMB (Join-Path $root "backend\target")
-        if ($WhatIf) {
-            Write-Host "  [WhatIf] cargo clean backend ~${before} MB" -ForegroundColor Yellow
-            $total += $before
-        } else {
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = "Continue"
-            & cargo clean 2>&1 | Out-Null
-            $ErrorActionPreference = $prevEap
-            Write-Host "  OK backend\target (~${before} MB antes)" -ForegroundColor Green
-            $total += $before
-        }
-    } finally { Pop-Location }
-
-    Push-Location (Join-Path $root "agent")
-    try {
-        $before = Get-DirSizeMB (Join-Path $root "agent\target")
-        if ($WhatIf) {
-            Write-Host "  [WhatIf] cargo clean agent ~${before} MB" -ForegroundColor Yellow
-            $total += $before
-        } else {
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = "Continue"
-            & cargo clean 2>&1 | Out-Null
-            $ErrorActionPreference = $prevEap
-            Write-Host "  OK agent\target (~${before} MB antes)" -ForegroundColor Green
-            $total += $before
-        }
-    } finally { Pop-Location }
+    # Cache unificada (compilar.ps1 / build-release.ps1)
+    $total += Remove-DirSafe (Join-Path $root "build") "build\ (cache de compilacion)"
+    # Restos antiguos (antes de unificar en build\)
+    $total += Remove-DirSafe (Join-Path $root "backend\target") "backend\target (legado)"
+    $total += Remove-DirSafe (Join-Path $root "agent\target") "agent\target (legado)"
+    $total += Remove-DirSafe (Join-Path $root "frontend\dist") "frontend\dist (intermedio Vite)"
 }
 
 if ($NodeModules) {

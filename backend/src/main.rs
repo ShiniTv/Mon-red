@@ -5,6 +5,7 @@ mod alerts;
 mod api;
 mod audit;
 mod auth;
+mod branding;
 mod config;
 mod crypto;
 mod db;

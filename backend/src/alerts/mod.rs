@@ -12,9 +12,391 @@ use lettre::message::MultiPart;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 use std::time::Duration;
 use uuid::Uuid;
+
+/// Normaliza config WhatsApp: acepta alias legacy (`bearer_token`/`to`) y unifica a `api_key`/`phone`.
+fn normalize_whatsapp_config(config: Value) -> Value {
+    let mut obj: Map<String, Value> = match config {
+        Value::Object(m) => m,
+        other => {
+            let mut m = Map::new();
+            m.insert("_raw".into(), other);
+            m
+        }
+    };
+
+    let api_key = obj
+        .get("api_key")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .or_else(|| {
+            obj.get("bearer_token")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string())
+        });
+    if let Some(k) = api_key {
+        obj.insert("api_key".into(), Value::String(k));
+    }
+    obj.remove("bearer_token");
+
+    let phone = obj
+        .get("phone")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .or_else(|| {
+            obj.get("to")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string())
+        });
+    if let Some(p) = phone {
+        obj.insert("phone".into(), Value::String(p));
+    }
+    obj.remove("to");
+
+    if let Some(kind) = obj
+        .get("dest_kind")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let normalized = if kind.eq_ignore_ascii_case("group") {
+            "group"
+        } else {
+            "phone"
+        };
+        obj.insert("dest_kind".into(), Value::String(normalized.into()));
+    } else if obj.get("phone").and_then(|v| v.as_str()).is_some_and(|p| {
+        p.contains('@') || p.ends_with("-group") || p.len() > 15 && p.chars().all(|c| c.is_ascii_digit() || c == '-')
+    }) {
+        // Heurística: JID de grupo WhatsApp suele incluir @g.us
+        if obj
+            .get("phone")
+            .and_then(|v| v.as_str())
+            .is_some_and(|p| p.contains("@g.us"))
+        {
+            obj.insert("dest_kind".into(), Value::String("group".into()));
+        }
+    }
+
+    Value::Object(obj)
+}
+
+fn cfg_str<'a>(cfg: &'a Value, keys: &[&str]) -> Option<&'a str> {
+    for k in keys {
+        if let Some(s) = cfg.get(*k).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty())
+        {
+            return Some(s);
+        }
+    }
+    None
+}
+
+/// Sustituye `{{var}}` en plantillas de alerta.
+pub fn render_template(tpl: &str, vars: &HashMap<&str, String>) -> String {
+    let mut out = tpl.to_string();
+    for (k, v) in vars {
+        out = out.replace(&format!("{{{{{}}}}}", k), v);
+    }
+    out
+}
+
+/// Carga plantilla y aplica variables. Fallback a defaults de código.
+pub async fn render_alert_message(
+    pool: &sqlx::SqlitePool,
+    event_type: &str,
+    category: Option<&str>,
+    vars: &HashMap<&str, String>,
+) -> (String, String) {
+    let (subj_tpl, body_tpl) = load_message_template(pool, event_type, category).await;
+    (
+        render_template(&subj_tpl, vars),
+        render_template(&body_tpl, vars),
+    )
+}
+
+/// Eventos admitidos en plantillas (upsert API).
+pub const ALERT_TEMPLATE_EVENT_TYPES: &[&str] = &[
+    "service_ticket",
+    "maintenance_start",
+    "maintenance_end",
+    "device_down",
+    "device_degraded",
+    "recovery",
+    "interface_down",
+    "service_down",
+    "ssl_expiring",
+    "agent_stale",
+    "metric_threshold",
+    "snmp_alert",
+    "syslog_alert",
+    "rogue_host",
+    "mac_change",
+    "port_drift",
+];
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct AlertMessageTemplateRow {
+    pub id: String,
+    pub event_type: String,
+    pub category: String,
+    pub subject_template: String,
+    pub body_template: String,
+    pub is_enabled: i64,
+    pub updated_at: String,
+}
+
+/// Carga plantilla por evento (+ categoría opcional). Fallback a categoría vacía y luego defaults.
+pub async fn load_message_template(
+    pool: &sqlx::SqlitePool,
+    event_type: &str,
+    category: Option<&str>,
+) -> (String, String) {
+    let cat = category.unwrap_or("").trim();
+    if !cat.is_empty() {
+        if let Ok(Some(row)) = sqlx::query_as::<_, AlertMessageTemplateRow>(
+            r#"
+            SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
+            FROM alert_message_templates
+            WHERE event_type = ? AND category = ? AND is_enabled = 1
+            "#,
+        )
+        .bind(event_type)
+        .bind(cat)
+        .fetch_optional(pool)
+        .await
+        {
+            return (row.subject_template, row.body_template);
+        }
+    }
+    if let Ok(Some(row)) = sqlx::query_as::<_, AlertMessageTemplateRow>(
+        r#"
+        SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
+        FROM alert_message_templates
+        WHERE event_type = ? AND category = '' AND is_enabled = 1
+        "#,
+    )
+    .bind(event_type)
+    .fetch_optional(pool)
+    .await
+    {
+        return (row.subject_template, row.body_template);
+    }
+    default_message_template(event_type)
+}
+
+fn default_message_template(event_type: &str) -> (String, String) {
+    match event_type {
+        "maintenance_start" => (
+            "Inicio mantenimiento: {{title}}".into(),
+            "Alcance: {{scope}}\nRecurrencia: {{recurrence}}\nHorario: {{window}}\nAcción: esperar silencio de sondas en este alcance.".into(),
+        ),
+        "maintenance_end" => (
+            "Fin mantenimiento: {{title}}".into(),
+            "Alcance: {{scope}}\nRecurrencia: {{recurrence}}\nHorario: {{window}}\nAcción: el monitoreo vuelve a alertar con normalidad.".into(),
+        ),
+        "device_down" => (
+            "Caída: {{device}}".into(),
+            "IP: {{ip}} | Tipo: {{type}} | Criticidad: {{criticality}}\nIntentos: {{failures}}\nDetalle: {{detail}}\nAcción: verificar energía, enlace y reachability.".into(),
+        ),
+        "device_degraded" => (
+            "Degradación: {{device}}".into(),
+            "IP: {{ip}}\nMotivo: {{detail}}\nLatencia: {{latency}} ms | Pérdida: {{loss}}%\nAcción: revisar carga del enlace y servicios del equipo.".into(),
+        ),
+        "recovery" => (
+            "Recuperado: {{device}}".into(),
+            "IP: {{ip}}\nMétodo: {{method}} | Latencia: {{latency}} ms | Pérdida: {{loss}}%\nAcción: confirmar cierre del incidente en MON-RED.".into(),
+        ),
+        "interface_down" => (
+            "Interfaz caída: {{device}} / {{interface}}".into(),
+            "IP: {{ip}}\nPuerto: {{interface}}\nAcción: revisar cableado, SFP y estado admin/oper del puerto.".into(),
+        ),
+        "service_down" => (
+            "Servicio: {{service}} en {{device}}".into(),
+            "IP: {{ip}} | {{svc_type}} → {{target}}\nDetalle: {{detail}}\nAcción: verificar proceso/app y reinicio controlado si aplica.".into(),
+        ),
+        "ssl_expiring" => (
+            "SSL por vencer ({{days}}d): {{target}}".into(),
+            "Equipo: {{device}} ({{ip}})\nDestino: {{target}}\nAcción: renovar certificado antes del vencimiento.".into(),
+        ),
+        "agent_stale" => (
+            "Agente sin reportar: {{device}}".into(),
+            "IP: {{ip}}\nSin heartbeat > {{minutes}} min\nAcción: revisar servicio del agente y conectividad del host.".into(),
+        ),
+        "metric_threshold" => (
+            "Umbral: {{metric}} en {{device}}".into(),
+            "IP: {{ip}}\n{{metric}} = {{value}} (alerta {{warn}} / crítico {{crit}})\nAcción: revisar recurso y procesos del equipo.".into(),
+        ),
+        "snmp_alert" => (
+            "UPS/SNMP crítico: {{device}}".into(),
+            "IP: {{ip}}\nDetalle: {{detail}}\nAcción: atender corte eléctrico / autonomía de UPS de inmediato.".into(),
+        ),
+        "syslog_alert" => (
+            "Syslog: {{device}}".into(),
+            "Origen: {{ip}}\nRegla: {{rule}}\n{{detail}}\nAcción: validar severidad y aplicar runbook asociado.".into(),
+        ),
+        "rogue_host" => (
+            "Host no autorizado: {{ip}}".into(),
+            "MAC: {{mac}}\n{{detail}}\nAcción: validar en inventario o aislar el puerto.".into(),
+        ),
+        "mac_change" => (
+            "Cambio MAC: {{ip}}".into(),
+            "Equipo: {{device}}\n{{detail}}\nAcción: confirmar reemplazo legítimo del equipo.".into(),
+        ),
+        "port_drift" => (
+            "Puertos cambiaron: {{ip}}".into(),
+            "{{detail}}\nAcción: contrastar con baseline y política de seguridad.".into(),
+        ),
+        _ => (
+            "[{{priority}}] Ticket: {{title}}".into(),
+            "{{event}} · {{category}} · {{status}}\n{{requester}} · {{department}} · {{location}}\n\n{{description}}\nAcción: tomar o asignar en helpdesk.".into(),
+        ),
+    }
+}
+
+pub async fn list_alert_templates(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<Vec<AlertMessageTemplateRow>>> {
+    user.require_min_role(Role::Technician)?;
+    let rows = sqlx::query_as::<_, AlertMessageTemplateRow>(
+        r#"
+        SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
+        FROM alert_message_templates
+        ORDER BY event_type ASC, category ASC
+        "#,
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpsertTemplateRequest {
+    pub event_type: String,
+    pub category: Option<String>,
+    pub subject_template: String,
+    pub body_template: String,
+    pub is_enabled: Option<bool>,
+}
+
+pub async fn upsert_alert_template(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Json(payload): Json<UpsertTemplateRequest>,
+) -> AppResult<Json<AlertMessageTemplateRow>> {
+    actor.require_min_role(Role::Admin)?;
+    let event_type = payload.event_type.trim();
+    if event_type.is_empty() {
+        return Err(AppError::BadRequest("event_type obligatorio".into()));
+    }
+    if !ALERT_TEMPLATE_EVENT_TYPES.contains(&event_type) {
+        return Err(AppError::BadRequest(format!(
+            "event_type no soportado: {event_type}"
+        )));
+    }
+    let category = payload
+        .category
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(64)
+        .collect::<String>();
+    let subject = payload.subject_template.trim();
+    let body = payload.body_template.trim();
+    if subject.is_empty() || body.is_empty() {
+        return Err(AppError::BadRequest(
+            "subject_template y body_template son obligatorios".into(),
+        ));
+    }
+    let enabled = if payload.is_enabled.unwrap_or(true) {
+        1
+    } else {
+        0
+    };
+    let now = Utc::now().to_rfc3339();
+
+    let existing_id: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM alert_message_templates WHERE event_type = ? AND category = ?",
+    )
+    .bind(event_type)
+    .bind(&category)
+    .fetch_optional(&state.pool)
+    .await?;
+
+    let id = if let Some(id) = existing_id {
+        sqlx::query(
+            r#"
+            UPDATE alert_message_templates
+            SET subject_template = ?, body_template = ?, is_enabled = ?, updated_at = ?
+            WHERE id = ?
+            "#,
+        )
+        .bind(subject)
+        .bind(body)
+        .bind(enabled)
+        .bind(&now)
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
+        id
+    } else {
+        let id = Uuid::new_v4().to_string();
+        sqlx::query(
+            r#"
+            INSERT INTO alert_message_templates
+              (id, event_type, category, subject_template, body_template, is_enabled, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            "#,
+        )
+        .bind(&id)
+        .bind(event_type)
+        .bind(&category)
+        .bind(subject)
+        .bind(body)
+        .bind(enabled)
+        .bind(&now)
+        .execute(&state.pool)
+        .await?;
+        id
+    };
+
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "alert_template.upsert",
+        "alert_message_template",
+        Some(&id),
+        &format!("Actualizó plantilla {event_type}/{}", if category.is_empty() { "*" } else { &category }),
+        None,
+        ip.as_deref(),
+    )
+    .await?;
+
+    let row = sqlx::query_as::<_, AlertMessageTemplateRow>(
+        r#"
+        SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
+        FROM alert_message_templates WHERE id = ?
+        "#,
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    Ok(Json(row))
+}
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct IncidentDto {
@@ -417,11 +799,23 @@ pub async fn create_alert_channel(
     if !matches!(min_crit.as_str(), "critical" | "high" | "warning" | "normal") {
         return Err(AppError::BadRequest("Criticidad mínima inválida".into()));
     }
-    validate_channel_destination(&payload.channel_type, &payload.config)?;
+    let config = if payload.channel_type == "whatsapp" {
+        normalize_whatsapp_config(payload.config)
+    } else {
+        payload.config
+    };
+    validate_channel_destination(&payload.channel_type, &config)?;
+    if payload.channel_type == "whatsapp"
+        && cfg_str(&config, &["phone"]).is_none()
+    {
+        return Err(AppError::BadRequest(
+            "Indica el teléfono o el ID de grupo WhatsApp (phone)".into(),
+        ));
+    }
 
     let enc_cfg = state
         .secret_box
-        .encrypt_json_secrets(payload.config)
+        .encrypt_json_secrets(config)
         .map_err(|e| AppError::Internal(format!("Error cifrando credenciales: {}", e)))?;
 
     let id = Uuid::new_v4().to_string();
@@ -525,9 +919,34 @@ pub async fn update_alert_channel(
                         }
                     }
                 }
+                // Si editan WhatsApp y omiten api_key vacío/máscara, conservar el cifrado previo
+                if existing.channel_type == "whatsapp" {
+                    for key in ["api_key", "bearer_token"] {
+                        let missing_or_mask = new_obj.get(key).map(|v| {
+                            v.as_str()
+                                .map(|s| s.is_empty() || s.starts_with("••••"))
+                                .unwrap_or(true)
+                        }).unwrap_or(true);
+                        if missing_or_mask {
+                            if let Some(prev) = old_obj.get(key) {
+                                new_obj.insert(key.to_string(), prev.clone());
+                            }
+                        }
+                    }
+                }
             }
         }
+        let incoming = if existing.channel_type == "whatsapp" {
+            normalize_whatsapp_config(incoming)
+        } else {
+            incoming
+        };
         validate_channel_destination(&existing.channel_type, &incoming)?;
+        if existing.channel_type == "whatsapp" && cfg_str(&incoming, &["phone"]).is_none() {
+            return Err(AppError::BadRequest(
+                "Indica el teléfono o el ID de grupo WhatsApp (phone)".into(),
+            ));
+        }
         state
             .secret_box
             .encrypt_json_secrets(incoming)
@@ -618,10 +1037,9 @@ pub async fn test_alert_channel(
     .await?
     .ok_or_else(|| AppError::NotFound("Canal no encontrado".into()))?;
 
-    let subject = format!(
-        "[MON-RED] Alerta de prueba — {}",
-        state.config.server.organization_name
-    );
+    let org =
+        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
+    let subject = format!("[MON-RED] Alerta de prueba — {org}");
     let body = format!(
         "Prueba de notificación enviada por {} a las {} UTC.\nSi recibes este mensaje, el canal '{}' está operativo.",
         actor.full_name,
@@ -634,6 +1052,171 @@ pub async fn test_alert_channel(
         .map_err(|e| AppError::BadRequest(format!("Falló el envío de prueba: {}", e)))?;
 
     Ok(Json(json!({ "ok": true })))
+}
+
+// --- Políticas de relevancia (P1–P4) ---
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct AlertPolicyRow {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    pub description: String,
+    pub relevance_rank: i64,
+    pub event_types_json: String,
+    pub device_types_json: String,
+    pub min_severity: String,
+    pub require_device_criticality: Option<String>,
+    pub channel_id: Option<String>,
+    pub renotify_interval_min: i64,
+    pub is_enabled: i64,
+    pub sort_order: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+const POLICY_SELECT: &str = r#"
+    SELECT id, code, name, description, relevance_rank,
+           event_types_json, device_types_json, min_severity, require_device_criticality,
+           channel_id, renotify_interval_min, is_enabled, sort_order, created_at, updated_at
+    FROM alert_policies
+"#;
+
+pub async fn list_alert_policies(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<Vec<AlertPolicyRow>>> {
+    user.require_min_role(Role::Technician)?;
+    let rows = sqlx::query_as::<_, AlertPolicyRow>(&format!(
+        "{POLICY_SELECT} ORDER BY relevance_rank ASC, sort_order ASC"
+    ))
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PatchAlertPolicyRequest {
+    pub is_enabled: Option<bool>,
+    pub renotify_interval_min: Option<i64>,
+    pub channel_id: Option<String>,
+}
+
+pub async fn patch_alert_policy(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<String>,
+    Json(payload): Json<PatchAlertPolicyRequest>,
+) -> AppResult<Json<AlertPolicyRow>> {
+    actor.require_min_role(Role::Admin)?;
+    let existing = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = ?"))
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Política no encontrada".into()))?;
+
+    let enabled = payload
+        .is_enabled
+        .map(|v| if v { 1 } else { 0 })
+        .unwrap_or(existing.is_enabled);
+    let renotify = payload
+        .renotify_interval_min
+        .unwrap_or(existing.renotify_interval_min)
+        .clamp(0, 24 * 60);
+    let channel_id = match payload.channel_id {
+        Some(ref s) if s.trim().is_empty() => None,
+        Some(s) => Some(s),
+        None => existing.channel_id.clone(),
+    };
+    if let Some(ref cid) = channel_id {
+        let exists: Option<String> =
+            sqlx::query_scalar("SELECT id FROM alert_channels WHERE id = ?")
+                .bind(cid)
+                .fetch_optional(&state.pool)
+                .await?;
+        if exists.is_none() {
+            return Err(AppError::BadRequest("channel_id inválido".into()));
+        }
+    }
+
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        r#"
+        UPDATE alert_policies
+        SET is_enabled = ?, renotify_interval_min = ?, channel_id = ?, updated_at = ?
+        WHERE id = ?
+        "#,
+    )
+    .bind(enabled)
+    .bind(renotify)
+    .bind(&channel_id)
+    .bind(&now)
+    .bind(&id)
+    .execute(&state.pool)
+    .await?;
+
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "alert_policy.update",
+        "alert_policy",
+        Some(&id),
+        &format!(
+            "Actualizó política '{}' (activa: {})",
+            existing.code,
+            enabled == 1
+        ),
+        Some(json!({ "is_enabled": enabled == 1, "renotify_interval_min": renotify })),
+        ip.as_deref(),
+    )
+    .await?;
+
+    let updated = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = ?"))
+        .bind(&id)
+        .fetch_one(&state.pool)
+        .await?;
+    Ok(Json(updated))
+}
+
+fn policy_applies_to_channel(policy: &AlertPolicyRow, channel: &AlertChannelRow) -> bool {
+    match policy.channel_id.as_deref() {
+        Some(cid) => cid == channel.id,
+        None => channel.channel_type == "whatsapp",
+    }
+}
+
+fn policy_matches_event(
+    policy: &AlertPolicyRow,
+    event_type: &str,
+    device_type: Option<&str>,
+    severity: &str,
+) -> bool {
+    let ev_ok = serde_json::from_str::<Vec<String>>(&policy.event_types_json)
+        .map(|list| list.is_empty() || list.iter().any(|e| e == event_type))
+        .unwrap_or(false);
+    if !ev_ok {
+        return false;
+    }
+    if criticality_rank(severity) < criticality_rank(&policy.min_severity) {
+        return false;
+    }
+    let types: Vec<String> =
+        serde_json::from_str(&policy.device_types_json).unwrap_or_default();
+    let type_ok = types.is_empty()
+        || device_type
+            .map(|dt| types.iter().any(|t| t == dt))
+            .unwrap_or(false);
+    let crit_ok = match policy.require_device_criticality.as_deref() {
+        Some(req) => criticality_rank(severity) >= criticality_rank(req),
+        None => true,
+    };
+    // Si hay lista de tipos: basta coincidir tipo O (si hay require) criticidad.
+    if !types.is_empty() {
+        return type_ok || (policy.require_device_criticality.is_some() && crit_ok);
+    }
+    crit_ok
 }
 
 // --- Reglas de enrutamiento y escalamiento ---
@@ -698,6 +1281,8 @@ pub async fn create_alert_rule(
                 "rogue_host".into(),
                 "mac_change".into(),
                 "service_ticket".into(),
+                "maintenance_start".into(),
+                "maintenance_end".into(),
             ]
         }),
     )
@@ -820,7 +1405,10 @@ pub struct MaintenanceWindowRow {
     pub is_enabled: i64,
     pub created_by: Option<String>,
     pub created_at: String,
+    pub notify_on_transition: i64,
 }
+
+const MW_SELECT: &str = "SELECT id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at, COALESCE(notify_on_transition, 1) as notify_on_transition FROM maintenance_windows";
 
 #[derive(Debug, Deserialize)]
 pub struct CreateMaintenanceWindowRequest {
@@ -832,15 +1420,16 @@ pub struct CreateMaintenanceWindowRequest {
     pub weekday: Option<i64>,
     pub start_time: Option<String>,
     pub end_time: Option<String>,
+    pub notify_on_transition: Option<bool>,
 }
 
 pub async fn list_maintenance_windows(
     State(state): State<AppState>,
     _user: AuthUser,
 ) -> AppResult<Json<Vec<MaintenanceWindowRow>>> {
-    let rows = sqlx::query_as::<_, MaintenanceWindowRow>(
-        "SELECT id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at FROM maintenance_windows ORDER BY created_at DESC",
-    )
+    let rows = sqlx::query_as::<_, MaintenanceWindowRow>(&format!(
+        "{MW_SELECT} ORDER BY created_at DESC"
+    ))
     .fetch_all(&state.pool)
     .await?;
     Ok(Json(rows))
@@ -860,11 +1449,16 @@ pub async fn create_maintenance_window(
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let dev_id = payload.device_id.filter(|s| !s.trim().is_empty());
+    let notify = if payload.notify_on_transition.unwrap_or(true) {
+        1
+    } else {
+        0
+    };
 
     sqlx::query(
         r#"
-        INSERT INTO maintenance_windows (id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        INSERT INTO maintenance_windows (id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at, notify_on_transition)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
         "#,
     )
     .bind(&id)
@@ -878,6 +1472,7 @@ pub async fn create_maintenance_window(
     .bind(&payload.end_time)
     .bind(&actor.username)
     .bind(&now)
+    .bind(notify)
     .execute(&state.pool)
     .await?;
 
@@ -894,12 +1489,10 @@ pub async fn create_maintenance_window(
     )
     .await?;
 
-    let row = sqlx::query_as::<_, MaintenanceWindowRow>(
-        "SELECT id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at FROM maintenance_windows WHERE id = ?",
-    )
-    .bind(&id)
-    .fetch_one(&state.pool)
-    .await?;
+    let row = sqlx::query_as::<_, MaintenanceWindowRow>(&format!("{MW_SELECT} WHERE id = ?"))
+        .bind(&id)
+        .fetch_one(&state.pool)
+        .await?;
     Ok(Json(row))
 }
 
@@ -909,6 +1502,10 @@ pub async fn delete_maintenance_window(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_min_role(Role::Technician)?;
+    let _ = sqlx::query("DELETE FROM maintenance_notify_state WHERE window_id = ?")
+        .bind(&id)
+        .execute(&state.pool)
+        .await;
     sqlx::query("DELETE FROM maintenance_windows WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -931,60 +1528,161 @@ pub async fn is_in_maintenance_window(
         }
     }
 
-    let windows = sqlx::query_as::<_, MaintenanceWindowRow>(
-        "SELECT id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at FROM maintenance_windows WHERE is_enabled = 1 AND (device_id IS NULL OR device_id = ?)",
-    )
+    let windows = sqlx::query_as::<_, MaintenanceWindowRow>(&format!(
+        "{MW_SELECT} WHERE is_enabled = 1 AND (device_id IS NULL OR device_id = ?)"
+    ))
     .bind(device_id)
     .fetch_all(pool)
     .await
     .unwrap_or_default();
 
+    windows.iter().any(|w| window_is_active_now(w, now))
+}
+
+fn window_is_active_now(w: &MaintenanceWindowRow, now: chrono::DateTime<Utc>) -> bool {
+    if w.is_enabled == 0 {
+        return false;
+    }
     let cur_time = now.time();
     let cur_wd = now.weekday().num_days_from_sunday() as i64;
-
-    for w in windows {
-        match w.recurrence.as_str() {
-            "once" => {
-                if let (Ok(s), Ok(e)) = (
-                    chrono::DateTime::parse_from_rfc3339(&w.start_at),
-                    chrono::DateTime::parse_from_rfc3339(&w.end_at),
-                ) {
-                    if now >= s.with_timezone(&Utc) && now <= e.with_timezone(&Utc) {
-                        return true;
-                    }
-                }
+    match w.recurrence.as_str() {
+        "once" => {
+            if let (Ok(s), Ok(e)) = (
+                chrono::DateTime::parse_from_rfc3339(&w.start_at),
+                chrono::DateTime::parse_from_rfc3339(&w.end_at),
+            ) {
+                now >= s.with_timezone(&Utc) && now <= e.with_timezone(&Utc)
+            } else {
+                false
             }
-            "daily" => {
+        }
+        "daily" => {
+            if let (Some(st), Some(et)) = (&w.start_time, &w.end_time) {
+                if let (Ok(s), Ok(e)) = (
+                    NaiveTime::parse_from_str(st, "%H:%M"),
+                    NaiveTime::parse_from_str(et, "%H:%M"),
+                ) {
+                    time_in_range(cur_time, s, e)
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        }
+        "weekly" => {
+            if w.weekday == Some(cur_wd) {
                 if let (Some(st), Some(et)) = (&w.start_time, &w.end_time) {
                     if let (Ok(s), Ok(e)) = (
                         NaiveTime::parse_from_str(st, "%H:%M"),
                         NaiveTime::parse_from_str(et, "%H:%M"),
                     ) {
-                        if time_in_range(cur_time, s, e) {
-                            return true;
-                        }
+                        time_in_range(cur_time, s, e)
+                    } else {
+                        false
                     }
+                } else {
+                    false
                 }
+            } else {
+                false
             }
-            "weekly" => {
-                if w.weekday == Some(cur_wd) {
-                    if let (Some(st), Some(et)) = (&w.start_time, &w.end_time) {
-                        if let (Ok(s), Ok(e)) = (
-                            NaiveTime::parse_from_str(st, "%H:%M"),
-                            NaiveTime::parse_from_str(et, "%H:%M"),
-                        ) {
-                            if time_in_range(cur_time, s, e) {
-                                return true;
-                            }
-                        }
-                    }
-                }
-            }
-            _ => {}
         }
+        _ => false,
     }
+}
 
-    false
+fn maintenance_window_label(w: &MaintenanceWindowRow) -> String {
+    match w.recurrence.as_str() {
+        "daily" => format!(
+            "diario {}–{}",
+            w.start_time.as_deref().unwrap_or("?"),
+            w.end_time.as_deref().unwrap_or("?")
+        ),
+        "weekly" => format!(
+            "semanal wd={} {}–{}",
+            w.weekday.map(|n| n.to_string()).unwrap_or_else(|| "?".into()),
+            w.start_time.as_deref().unwrap_or("?"),
+            w.end_time.as_deref().unwrap_or("?")
+        ),
+        _ => format!("{} → {}", w.start_at, w.end_at),
+    }
+}
+
+async fn notify_maintenance_transition(state: &AppState, w: &MaintenanceWindowRow, starting: bool) {
+    let event = if starting {
+        "maintenance_start"
+    } else {
+        "maintenance_end"
+    };
+    let scope = if w.device_id.as_deref().filter(|s| !s.is_empty()).is_some() {
+        format!("Equipo {}", w.device_id.as_deref().unwrap_or(""))
+    } else {
+        "Toda la red (global)".into()
+    };
+    let window = maintenance_window_label(w);
+    let mut vars: HashMap<&str, String> = HashMap::new();
+    vars.insert("title", w.name.clone());
+    vars.insert("scope", scope);
+    vars.insert("recurrence", w.recurrence.clone());
+    vars.insert("window", window);
+    vars.insert("event", event.to_string());
+    let (subject, body) = render_alert_message(&state.pool, event, None, &vars).await;
+    dispatch_incident_notifications(
+        state,
+        Some(&w.id),
+        event,
+        None,
+        None,
+        "warning",
+        &subject,
+        &body,
+    )
+    .await;
+}
+
+async fn process_maintenance_transitions(state: &AppState) {
+    let now = Utc::now();
+    let windows = sqlx::query_as::<_, MaintenanceWindowRow>(&format!(
+        "{MW_SELECT} WHERE is_enabled = 1 AND COALESCE(notify_on_transition, 1) = 1"
+    ))
+    .fetch_all(&state.pool)
+    .await
+    .unwrap_or_default();
+
+    for w in windows {
+        let active = window_is_active_now(&w, now);
+        let prev: i64 = sqlx::query_scalar(
+            "SELECT was_active FROM maintenance_notify_state WHERE window_id = ?",
+        )
+        .bind(&w.id)
+        .fetch_optional(&state.pool)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(0);
+
+        let was_active = prev != 0;
+        if active == was_active {
+            continue;
+        }
+
+        notify_maintenance_transition(state, &w, active).await;
+
+        let now_str = Utc::now().to_rfc3339();
+        let _ = sqlx::query(
+            r#"
+            INSERT INTO maintenance_notify_state (window_id, was_active, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(window_id) DO UPDATE SET was_active = excluded.was_active, updated_at = excluded.updated_at
+            "#,
+        )
+        .bind(&w.id)
+        .bind(if active { 1 } else { 0 })
+        .bind(&now_str)
+        .execute(&state.pool)
+        .await;
+    }
 }
 
 fn time_in_range(cur: NaiveTime, start: NaiveTime, end: NaiveTime) -> bool {
@@ -1004,7 +1702,84 @@ fn criticality_rank(c: &str) -> u8 {
     }
 }
 
-/// Encola notificaciones en `alert_deliveries` aplicando reglas de enrutamiento por canal.
+fn rule_matches_event(
+    rule: &AlertRuleRow,
+    event_type: &str,
+    device_type: Option<&str>,
+    department: Option<&str>,
+    sev_rank: u8,
+) -> bool {
+    let ev_ok = serde_json::from_str::<Vec<String>>(&rule.event_types_json)
+        .map(|list| list.is_empty() || list.iter().any(|e| e == event_type))
+        .unwrap_or(true);
+    let dt_ok = serde_json::from_str::<Vec<String>>(&rule.device_types_json)
+        .map(|list| {
+            list.is_empty()
+                || device_type
+                    .map(|dt| list.iter().any(|x| x == dt))
+                    .unwrap_or(true)
+        })
+        .unwrap_or(true);
+    let dep_ok = serde_json::from_str::<Vec<String>>(&rule.departments_json)
+        .map(|list| {
+            list.is_empty()
+                || department
+                    .map(|dep| list.iter().any(|x| x.eq_ignore_ascii_case(dep)))
+                    .unwrap_or(false)
+        })
+        .unwrap_or(true);
+    ev_ok && dt_ok && dep_ok && sev_rank >= criticality_rank(&rule.min_criticality)
+}
+
+/// Evita reavisar el mismo incidente/asunto al mismo canal dentro del cooldown.
+async fn recently_notified(
+    pool: &sqlx::SqlitePool,
+    incident_id: Option<&str>,
+    channel_id: &str,
+    subject: &str,
+    renotify_min: i64,
+) -> bool {
+    if renotify_min <= 0 {
+        return false;
+    }
+    let cutoff = (Utc::now() - ChronoDuration::minutes(renotify_min)).to_rfc3339();
+    if let Some(inc) = incident_id.filter(|s| !s.is_empty()) {
+        let count: i64 = sqlx::query_scalar(
+            r#"
+            SELECT COUNT(*) FROM alert_deliveries
+            WHERE channel_id = ? AND incident_id = ?
+              AND status IN ('sent', 'pending')
+              AND created_at >= ?
+            "#,
+        )
+        .bind(channel_id)
+        .bind(inc)
+        .bind(&cutoff)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(0);
+        return count > 0;
+    }
+    let count: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*) FROM alert_deliveries
+        WHERE channel_id = ? AND subject = ?
+          AND status IN ('sent', 'pending')
+          AND created_at >= ?
+        "#,
+    )
+    .bind(channel_id)
+    .bind(subject)
+    .bind(&cutoff)
+    .fetch_one(pool)
+    .await
+    .unwrap_or(0);
+    count > 0
+}
+
+/// Encola notificaciones en `alert_deliveries`.
+/// Si el canal tiene políticas P1–P4 (WhatsApp), solo mandan las habilitadas.
+/// Si no hay políticas para el canal, se usan reglas clásicas / umbral del canal.
 #[allow(clippy::too_many_arguments)]
 pub async fn dispatch_incident_notifications(
     state: &AppState,
@@ -1023,6 +1798,11 @@ pub async fn dispatch_incident_notifications(
     .await
     .unwrap_or_default();
 
+    let policies = sqlx::query_as::<_, AlertPolicyRow>(POLICY_SELECT)
+        .fetch_all(&state.pool)
+        .await
+        .unwrap_or_default();
+
     let rules = sqlx::query_as::<_, AlertRuleRow>(
         "SELECT id, name, channel_id, event_types_json, device_types_json, departments_json, min_criticality, escalation_after_min, renotify_interval_min, is_enabled, created_at, updated_at FROM alert_rules WHERE is_enabled = 1 AND escalation_after_min = 0",
     )
@@ -1032,60 +1812,103 @@ pub async fn dispatch_incident_notifications(
 
     let sev_rank = criticality_rank(severity);
     let now = Utc::now().to_rfc3339();
-    let html_body = build_html_alert(subject, body, severity, &state.config.server.organization_name);
+    let org =
+        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
+    let html_body = build_html_alert(subject, body, severity, &org);
 
     for ch in channels {
-        let ch_rules: Vec<&AlertRuleRow> = rules.iter().filter(|r| r.channel_id == ch.id).collect();
-        let should_send = if ch_rules.is_empty() {
-            sev_rank >= criticality_rank(&ch.min_criticality)
+        let ch_policies: Vec<&AlertPolicyRow> = policies
+            .iter()
+            .filter(|p| policy_applies_to_channel(p, &ch))
+            .collect();
+
+        let (should_send, renotify_min) = if !ch_policies.is_empty() {
+            // Políticas definidas para este canal (p. ej. WhatsApp): solo las enabled que matchean.
+            let matching: Vec<&AlertPolicyRow> = ch_policies
+                .iter()
+                .copied()
+                .filter(|p| {
+                    p.is_enabled == 1
+                        && policy_matches_event(p, event_type, device_type, severity)
+                })
+                .collect();
+            if matching.is_empty() {
+                (false, 0)
+            } else {
+                let cool = matching
+                    .iter()
+                    .map(|p| p.renotify_interval_min)
+                    .max()
+                    .unwrap_or(60);
+                (true, cool)
+            }
         } else {
-            ch_rules.iter().any(|r| {
-                let ev_ok = serde_json::from_str::<Vec<String>>(&r.event_types_json)
-                    .map(|list| list.is_empty() || list.iter().any(|e| e == event_type))
-                    .unwrap_or(true);
-                let dt_ok = serde_json::from_str::<Vec<String>>(&r.device_types_json)
-                    .map(|list| {
-                        list.is_empty()
-                            || device_type
-                                .map(|dt| list.iter().any(|x| x == dt))
-                                .unwrap_or(true)
+            let ch_rules: Vec<&AlertRuleRow> =
+                rules.iter().filter(|r| r.channel_id == ch.id).collect();
+            if ch_rules.is_empty() {
+                let ok = sev_rank >= criticality_rank(&ch.min_criticality);
+                let cool = if ok && ch.channel_type == "whatsapp" {
+                    15
+                } else {
+                    0
+                };
+                (ok, cool)
+            } else {
+                let matching: Vec<&AlertRuleRow> = ch_rules
+                    .iter()
+                    .copied()
+                    .filter(|r| {
+                        rule_matches_event(r, event_type, device_type, department, sev_rank)
                     })
-                    .unwrap_or(true);
-                let dep_ok = serde_json::from_str::<Vec<String>>(&r.departments_json)
-                    .map(|list| {
-                        list.is_empty()
-                            || department
-                                .map(|dep| list.iter().any(|x| x.eq_ignore_ascii_case(dep)))
-                                .unwrap_or(false)
-                    })
-                    .unwrap_or(true);
-                ev_ok && dt_ok && dep_ok && sev_rank >= criticality_rank(&r.min_criticality)
-            })
+                    .collect();
+                if matching.is_empty() {
+                    (false, 0)
+                } else {
+                    let cool = matching
+                        .iter()
+                        .map(|r| r.renotify_interval_min)
+                        .max()
+                        .unwrap_or(0);
+                    (true, cool)
+                }
+            }
         };
 
-        if should_send {
-            let deliv_id = Uuid::new_v4().to_string();
-            let _ = sqlx::query(
-                r#"
-                INSERT INTO alert_deliveries (
-                    id, incident_id, channel_id, channel_name, channel_type,
-                    subject, body, html_body, status, attempts, max_attempts, next_retry_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, 4, ?, ?)
-                "#,
-            )
-            .bind(&deliv_id)
-            .bind(incident_id)
-            .bind(&ch.id)
-            .bind(&ch.name)
-            .bind(&ch.channel_type)
-            .bind(subject)
-            .bind(body)
-            .bind(&html_body)
-            .bind(&now)
-            .bind(&now)
-            .execute(&state.pool)
-            .await;
+        if !should_send {
+            continue;
         }
+
+        if recently_notified(&state.pool, incident_id, &ch.id, subject, renotify_min).await {
+            tracing::debug!(
+                channel = %ch.name,
+                event_type,
+                renotify_min,
+                "Alerta suprimida por cooldown anti-reaviso"
+            );
+            continue;
+        }
+
+        let deliv_id = Uuid::new_v4().to_string();
+        let _ = sqlx::query(
+            r#"
+            INSERT INTO alert_deliveries (
+                id, incident_id, channel_id, channel_name, channel_type,
+                subject, body, html_body, status, attempts, max_attempts, next_retry_at, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, 4, ?, ?)
+            "#,
+        )
+        .bind(&deliv_id)
+        .bind(incident_id)
+        .bind(&ch.id)
+        .bind(&ch.name)
+        .bind(&ch.channel_type)
+        .bind(subject)
+        .bind(body)
+        .bind(&html_body)
+        .bind(&now)
+        .bind(&now)
+        .execute(&state.pool)
+        .await;
     }
 }
 
@@ -1103,6 +1926,7 @@ pub fn spawn_alert_delivery_worker(state: AppState) {
                 }
                 _ = esc_tick.tick() => {
                     process_escalations(&state).await;
+                    process_maintenance_transitions(&state).await;
                 }
             }
         }
@@ -1263,7 +2087,12 @@ async fn process_escalations(state: &AppState) {
                 "El incidente en '{}' ({}) lleva {} minutos ABIERTO sin acuse de recibo.\nSeveridad: {}\nRequiere atención inmediata.",
                 inc.device_name, inc.device_ip, elapsed_min, inc.severity
             );
-            let html = build_html_alert(&subject, &body, "critical", &state.config.server.organization_name);
+            let org = crate::branding::resolve_org_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await;
+            let html = build_html_alert(&subject, &body, "critical", &org);
 
             for ch in &esc_channels {
                 if criticality_rank(&inc.severity) >= criticality_rank(&ch.min_criticality) {
@@ -1370,15 +2199,14 @@ pub async fn send_to_channel(
             }
         }
         "whatsapp" => {
-            // Compatible con Evolution API (/message/sendText/{instance}) o endpoint genérico JSON
-            let api_url = cfg["api_url"]
-                .as_str()
-                .ok_or_else(|| anyhow::anyhow!("Falta api_url de WhatsApp"))?;
+            // whatsapp-web.js: POST JSON { number, text } a /message/sendText/{instance}
+            let api_url = cfg_str(&cfg, &["api_url"])
+                .ok_or_else(|| anyhow::anyhow!("Falta api_url de WhatsApp (whatsapp-web.js)"))?;
             let api_url = ensure_outbound_url(api_url).await?;
-            let api_key = cfg["api_key"].as_str().unwrap_or("");
-            let phone = cfg["phone"]
-                .as_str()
-                .ok_or_else(|| anyhow::anyhow!("Falta número destino 'phone'"))?;
+            let api_key = cfg_str(&cfg, &["api_key", "bearer_token"]).unwrap_or("");
+            let phone = cfg_str(&cfg, &["phone", "to"]).ok_or_else(|| {
+                anyhow::anyhow!("Falta destino WhatsApp (teléfono E.164 o JID de grupo)")
+            })?;
             let text = format!("*{}*\n\n{}", subject, body);
 
             let mut req = http.post(api_url).json(&json!({
@@ -1392,7 +2220,13 @@ pub async fn send_to_channel(
             }
             let resp = req.send().await?;
             if !resp.status().is_success() {
-                anyhow::bail!("WhatsApp API HTTP {}", resp.status());
+                let status = resp.status();
+                let detail = resp.text().await.unwrap_or_default();
+                let detail = detail.chars().take(200).collect::<String>();
+                if detail.is_empty() {
+                    anyhow::bail!("WhatsApp API HTTP {status}");
+                }
+                anyhow::bail!("WhatsApp API HTTP {status}: {detail}");
             }
         }
         "webhook" => {
@@ -1503,11 +2337,9 @@ fn host_is_blocked(host: &str) -> bool {
     let h = host
         .trim_matches(|c| c == '[' || c == ']')
         .to_ascii_lowercase();
-    if h == "localhost"
-        || h.ends_with(".localhost")
-        || h == "metadata.google.internal"
-        || h == "metadata"
-    {
+    // localhost / 127.0.0.1 se permiten: el puente whatsapp-web.js corre en el mismo PC.
+    // Seguimos bloqueando metadatos cloud y hosts numéricos ambiguos sin puntos.
+    if h == "metadata.google.internal" || h == "metadata" {
         return true;
     }
     if h.chars().all(|c| c.is_ascii_digit()) && !h.is_empty() {
@@ -1522,8 +2354,9 @@ fn host_is_blocked(host: &str) -> bool {
 fn ip_is_blocked(ip: &std::net::IpAddr) -> bool {
     match ip {
         std::net::IpAddr::V4(v4) => {
-            v4.is_loopback()
-                || v4.is_unspecified()
+            // Permitir loopback (127.0.0.1) para gateways WhatsApp locales.
+            // Bloquear metadata AWS/GCP (169.254.169.254 = link-local) y especiales.
+            v4.is_unspecified()
                 || v4.is_broadcast()
                 || v4.is_multicast()
                 || v4.is_link_local()
@@ -1533,8 +2366,8 @@ fn ip_is_blocked(ip: &std::net::IpAddr) -> bool {
             if let Some(v4) = v6.to_ipv4_mapped() {
                 return ip_is_blocked(&std::net::IpAddr::V4(v4));
             }
-            v6.is_loopback()
-                || v6.is_unspecified()
+            // Permitir ::1 (loopback local); bloquear link-local / multicast / unspecified
+            v6.is_unspecified()
                 || v6.is_multicast()
                 || (v6.segments()[0] & 0xffc0) == 0xfe80
         }
@@ -1570,11 +2403,11 @@ mod url_tests {
     use super::validate_outbound_url_syntax;
 
     #[test]
-    fn rejects_loopback_and_metadata() {
-        assert!(validate_outbound_url_syntax("http://127.0.0.1/hook").is_err());
-        assert!(validate_outbound_url_syntax("http://localhost:8080/hook").is_err());
+    fn rejects_metadata_allows_local_whatsapp_bridge() {
+        assert!(validate_outbound_url_syntax("http://127.0.0.1:3001/message/sendText/monred").is_ok());
+        assert!(validate_outbound_url_syntax("http://localhost:3001/message/sendText/monred").is_ok());
+        assert!(validate_outbound_url_syntax("http://[::1]:3001/hook").is_ok());
         assert!(validate_outbound_url_syntax("http://169.254.169.254/latest").is_err());
-        assert!(validate_outbound_url_syntax("http://[::1]/hook").is_err());
         assert!(validate_outbound_url_syntax("file:///etc/passwd").is_err());
         assert!(validate_outbound_url_syntax("http://user:pass@example.com/hook").is_err());
     }
@@ -1582,6 +2415,6 @@ mod url_tests {
     #[test]
     fn allows_public_and_lan() {
         assert!(validate_outbound_url_syntax("https://hooks.example.com/mon-red").is_ok());
-        assert!(validate_outbound_url_syntax("http://192.168.1.20:8080/message/sendText/noc").is_ok());
+        assert!(validate_outbound_url_syntax("http://192.168.1.20:3001/message/sendText/monred").is_ok());
     }
 }

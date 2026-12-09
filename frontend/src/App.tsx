@@ -60,6 +60,7 @@ import {
 import { ScannerPage } from './features/scanner/ScannerPage';
 import { IncidentsPage } from './features/incidents/IncidentsPage';
 import { IncidentDrawer } from './features/incidents/IncidentDrawer';
+import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { SyslogPage } from './features/syslog/SyslogPage';
 import { KnowledgePage } from './features/knowledge/KnowledgePage';
 import { ServicesPage } from './features/services/ServicesPage';
@@ -76,6 +77,7 @@ const HASH_SECTIONS: NavSection[] = [
   'topology',
   'scanner',
   'incidents',
+  'notifications',
   'handoff',
   'syslog',
   'ticketsDashboard',
@@ -181,6 +183,9 @@ export function App() {
 
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+  const [incidentsInitialSubTab, setIncidentsInitialSubTab] = useState<
+    'channels' | 'templates' | 'deliveries' | 'rules' | undefined
+  >(undefined);
   const [formOpen, setFormOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<DeviceDto | null>(null);
   const [prefill, setPrefill] = useState<DeviceFormPrefill | null>(null);
@@ -605,6 +610,7 @@ export function App() {
       icon: AlertTriangle,
       badge: openIncidentsCount || undefined,
     },
+    { id: 'notifications', label: 'Notificaciones', icon: Bell },
     { id: 'handoff', label: 'Turno', icon: UserCheck },
     { id: 'syslog', label: 'Syslog', icon: Terminal },
     {
@@ -1145,10 +1151,26 @@ export function App() {
                 canOperate={canOperate}
                 isAdmin={isAdmin}
                 currentUserId={user.id}
+                initialSubTab={incidentsInitialSubTab}
                 onRefreshIncidents={refreshData}
                 onSelectDevice={setSelectedDeviceId}
                 onSelectIncident={setSelectedIncidentId}
                 onToast={pushToast}
+              />
+            </div>
+          )}
+
+          {section === 'notifications' && (
+            <div className="h-full min-h-0 flex flex-col">
+              <NotificationsPage
+                devices={devices}
+                canOperate={canOperate}
+                isAdmin={isAdmin}
+                onToast={pushToast}
+                onOpenIncidentsTab={(tab) => {
+                  setIncidentsInitialSubTab(tab);
+                  navigateSection('incidents');
+                }}
               />
             </div>
           )}

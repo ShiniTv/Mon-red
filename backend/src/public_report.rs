@@ -6,7 +6,8 @@ use crate::service_records::{self, notify_ticket};
 use crate::sla;
 use crate::state::AppState;
 use axum::{
-    extract::State,
+    body::Bytes,
+    extract::{Multipart, State},
     http::{HeaderMap, StatusCode},
     Json,
 };
@@ -72,6 +73,10 @@ async fn setting_set(pool: &sqlx::SqlitePool, key: &str, value: &str) -> AppResu
 pub struct PublicReportConfig {
     pub enabled: bool,
     pub org_name: String,
+    pub logo_url: Option<String>,
+    pub mark_url: Option<String>,
+    pub favicon_url: Option<String>,
+    pub apple_touch_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -85,19 +90,6 @@ pub struct PublicReportAdminConfig {
 pub struct SetPublicReportAdmin {
     pub enabled: bool,
     pub pin: Option<String>,
-}
-
-#[derive(Deserialize)]
-pub struct PublicTicketRequest {
-    pub pin: String,
-    pub requester_name: String,
-    pub title: String,
-    pub description: Option<String>,
-    pub category: Option<String>,
-    pub priority: Option<String>,
-    pub department: Option<String>,
-    pub location_text: Option<String>,
-    pub reported_hostname: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -116,9 +108,14 @@ pub async fn public_report_config(
         .await
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    let branding = crate::branding::resolve_branding(&state).await;
     Ok(Json(PublicReportConfig {
         enabled,
-        org_name: state.config.server.organization_name.clone(),
+        org_name: branding.display_name,
+        logo_url: branding.logo_url,
+        mark_url: branding.mark_url,
+        favicon_url: branding.favicon_url,
+        apple_touch_url: branding.apple_touch_url,
     }))
 }
 
@@ -212,37 +209,138 @@ fn normalize_category(raw: Option<&str>) -> String {
 }
 
 fn normalize_priority(raw: Option<&str>) -> String {
-    match raw.unwrap_or("medium").trim().to_ascii_lowercase().as_str() {
-        "low" | "medium" | "high" | "critical" => {
-            raw.unwrap_or("medium").trim().to_ascii_lowercase()
-        }
+    let v = raw.unwrap_or("medium").trim().to_ascii_lowercase();
+    match v.as_str() {
+        "low" | "medium" | "high" | "critical" => v,
+        "normal" | "baja" => "medium".into(),
+        "alta" => "high".into(),
+        "critica" | "crítica" | "urgente" => "critical".into(),
         _ => "medium".into(),
     }
+}
+
+fn normalize_category_input(raw: Option<&str>) -> String {
+    let v = raw.unwrap_or("otro").trim().to_ascii_lowercase();
+    match v.as_str() {
+        "impresoras" => "impresora".into(),
+        "telefonia" | "telefonía" => "otro".into(),
+        other => normalize_category(Some(other)),
+    }
+}
+
+struct ParsedPublicTicket {
+    pin: String,
+    requester_name: String,
+    title: String,
+    description: Option<String>,
+    category: Option<String>,
+    priority: Option<String>,
+    department: Option<String>,
+    location_text: Option<String>,
+    reported_hostname: Option<String>,
+    file_bytes: Option<Bytes>,
+    file_name: Option<String>,
+}
+
+async fn parse_public_ticket_multipart(mut multipart: Multipart) -> AppResult<ParsedPublicTicket> {
+    let mut parsed = ParsedPublicTicket {
+        pin: String::new(),
+        requester_name: String::new(),
+        title: String::new(),
+        description: None,
+        category: None,
+        priority: None,
+        department: None,
+        location_text: None,
+        reported_hostname: None,
+        file_bytes: None,
+        file_name: None,
+    };
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| AppError::BadRequest(format!("Multipart inválido: {e}")))?
+    {
+        let name = field.name().unwrap_or("").to_string();
+        match name.as_str() {
+            "file" | "image" => {
+                let fname = field
+                    .file_name()
+                    .unwrap_or("captura.jpg")
+                    .chars()
+                    .take(200)
+                    .collect::<String>();
+                let data = field
+                    .bytes()
+                    .await
+                    .map_err(|e| AppError::BadRequest(format!("Error leyendo archivo: {e}")))?;
+                if !data.is_empty() {
+                    parsed.file_name = Some(fname);
+                    parsed.file_bytes = Some(data);
+                }
+            }
+            other => {
+                let text = field
+                    .text()
+                    .await
+                    .map_err(|e| AppError::BadRequest(e.to_string()))?;
+                match other {
+                    "pin" => parsed.pin = text,
+                    "requester_name" => parsed.requester_name = text,
+                    "title" => parsed.title = text,
+                    "description" => parsed.description = Some(text),
+                    "category" => parsed.category = Some(text),
+                    "priority" => parsed.priority = Some(text),
+                    "department" => parsed.department = Some(text),
+                    "location_text" => parsed.location_text = Some(text),
+                    "reported_hostname" => parsed.reported_hostname = Some(text),
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(parsed)
 }
 
 pub async fn create_public_ticket(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
     headers: HeaderMap,
-    Json(payload): Json<PublicTicketRequest>,
+    multipart: Multipart,
 ) -> AppResult<(StatusCode, Json<PublicTicketResponse>)> {
+    let payload = parse_public_ticket_multipart(multipart).await?;
+
     let enabled = setting_get(&state.pool, KEY_ENABLED)
         .await
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
     if !enabled {
-        return Err(AppError::Forbidden);
+        return Err(AppError::BadRequest(
+            "El portal de reportes públicos está desactivado. Contacta a TI.".into(),
+        ));
     }
     let pin_hash = setting_get(&state.pool, KEY_PIN_HASH)
         .await
         .filter(|h| !h.is_empty())
         .ok_or_else(|| AppError::BadRequest("Portal mal configurado (sin PIN)".into()))?;
     if !verify_password(payload.pin.trim(), &pin_hash) {
-        return Err(AppError::Forbidden);
+        return Err(AppError::BadRequest(
+            "PIN incorrecto. Verifica el PIN con TI e inténtalo de nuevo.".into(),
+        ));
     }
 
     let peer = ip.as_deref().unwrap_or("unknown");
     check_rate(peer)?;
+
+    if let Some(ref bytes) = payload.file_bytes {
+        if bytes.len() as u64 > state.config.media.max_upload_bytes {
+            return Err(AppError::BadRequest(format!(
+                "La imagen supera el límite de {} MB",
+                state.config.media.max_upload_bytes / (1024 * 1024)
+            )));
+        }
+    }
 
     let requester_name = payload.requester_name.trim().chars().take(120).collect::<String>();
     if requester_name.is_empty() {
@@ -292,10 +390,9 @@ pub async fn create_public_ticket(
         .take(400)
         .collect::<String>();
 
-    let category = normalize_category(payload.category.as_deref());
+    let category = normalize_category_input(payload.category.as_deref());
     let priority = normalize_priority(payload.priority.as_deref());
 
-    // Match inventario por IP del cliente
     let matched: Option<(String, String, Option<String>)> = if peer != "unknown"
         && peer != "127.0.0.1"
         && peer != "::1"
@@ -372,6 +469,30 @@ pub async fn create_public_ticket(
     .execute(&state.pool)
     .await?;
 
+    let mut has_media = false;
+    if let Some(bytes) = payload.file_bytes.as_ref() {
+        let fname = payload
+            .file_name
+            .as_deref()
+            .unwrap_or("captura.jpg");
+        match service_records::attach_ticket_image(
+            &state,
+            &id,
+            bytes,
+            fname,
+            "public-report",
+            "other",
+            "Captura portal público",
+        )
+        .await
+        {
+            Ok(_) => has_media = true,
+            Err(e) => {
+                tracing::warn!(error = %e, ticket_id = %id, "No se pudo adjuntar captura del portal público");
+            }
+        }
+    }
+
     crate::audit::record_audit(
         &state.pool,
         None,
@@ -385,6 +506,7 @@ pub async fn create_public_ticket(
             "reported_hostname": reported_hostname,
             "matched_device_id": matched_device_id,
             "matched_mac": matched_mac,
+            "has_media": has_media,
         })),
         Some(peer),
     )

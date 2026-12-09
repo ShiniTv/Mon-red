@@ -3,6 +3,7 @@ import { Command } from 'cmdk';
 import {
   Activity,
   AlertTriangle,
+  Bell,
   BookOpen,
   ClipboardList,
   FileText,
@@ -27,6 +28,7 @@ export type NavSection =
   | 'topology'
   | 'scanner'
   | 'incidents'
+  | 'notifications'
   | 'handoff'
   | 'syslog'
   | 'ticketsDashboard'
@@ -44,6 +46,7 @@ export const NETWORK_SECTIONS: NavSection[] = [
   'topology',
   'scanner',
   'incidents',
+  'notifications',
   'handoff',
   'syslog',
   'knowledge',
@@ -54,6 +57,7 @@ export const NETWORK_SECTIONS: NavSection[] = [
 export const TICKETS_SECTIONS: NavSection[] = [
   'ticketsDashboard',
   'services',
+  'notifications',
   'knowledge',
   'audit',
   'settings',
@@ -233,6 +237,19 @@ export function CommandPalette({
                   <span className="flex items-center gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-[var(--text-muted)]" />
                     Incidentes, Alertas y Mantenimiento
+                  </span>
+                </Command.Item>
+              )}
+              {allowed.has('notifications') && (
+                <Command.Item
+                  onSelect={() => {
+                    onNavigate('notifications');
+                    onOpenChange(false);
+                  }}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Bell className="w-4 h-4 text-[var(--text-muted)]" />
+                    Notificaciones (P1–P4 WhatsApp)
                   </span>
                 </Command.Item>
               )}

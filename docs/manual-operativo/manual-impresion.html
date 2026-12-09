@@ -102,7 +102,7 @@ th{background:var(--soft)}
 <h2>2. Instalación y arranque</h2>
 <h3>2.1 Compilar / empaquetar</h3>
 <ol>
-  <li>En el repositorio, ejecutar <span class="k">.\scripts\build-release.ps1</span>.</li>
+  <li>En el repositorio, ejecutar <span class="k">.\compilar.ps1</span> y luego <span class="k">.\probar.ps1</span>.</li>
   <li>Resultado en <span class="k">dist\mon-red.exe</span> (+ <span class="k">mon-red.toml</span>). Si Inno Setup 6 está instalado, también <span class="k">MON-RED-Setup.exe</span>.</li>
 </ol>
 <h3>2.2 Instalador Windows (recomendado)</h3>
@@ -322,7 +322,7 @@ th{background:var(--soft)}
 
 <section id="c17b">
 <h2>17b. Mantenimiento de disco y comandos</h2>
-<p>Tras compilar, <span class="k">backend\target</span> y <span class="k">agent\target</span> pueden sumar varios GB. Use el script de poda; en Windows prefiera siempre <strong>Bypass</strong> si la política bloquea scripts.</p>
+<p>Tras compilar, <span class="k">build\</span> puede sumar varios GB. Use el script de poda; en Windows prefiera siempre <strong>Bypass</strong> si la política bloquea scripts.</p>
 <div class="box tip"><strong>Documentación detallada:</strong> en el repo, abra <span class="k">docs/COMANDOS-Y-OPERACION.md</span> y <span class="k">docs/MANTENIMIENTO-DISCO.md</span>.</div>
 <h3>PC de desarrollo (proyecto completo)</h3>
 <ol>

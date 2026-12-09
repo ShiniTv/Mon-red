@@ -308,9 +308,11 @@ pub async fn auth_status(
         None
     };
 
+    let organization_name =
+        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
     Ok(Json(AuthStatusResponse {
         needs_setup: count == 0,
-        organization_name: state.config.server.organization_name.clone(),
+        organization_name,
         user,
     }))
 }
@@ -1143,7 +1145,13 @@ pub async fn begin_totp_setup(
         .with_step_duration(30)
         .with_secret(secret)
         .with_account_name(actor.username.clone())
-        .with_issuer(Some(state.config.server.organization_name.clone()))
+        .with_issuer(Some(
+            crate::branding::resolve_org_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await,
+        ))
         .build()
         .map_err(|e| AppError::Internal(e.to_string()))?;
     let url = totp

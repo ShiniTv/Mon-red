@@ -17,7 +17,7 @@ use chrono::{Duration as ChronoDuration, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{Cursor, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
@@ -535,11 +535,17 @@ pub async fn export_incident(
                 .as_bytes(),
         )
         .map_err(|e| AppError::Internal(e.to_string()))?;
+        let org_name = crate::branding::resolve_org_name(
+            &state.pool,
+            &state.config.server.organization_name,
+        )
+        .await;
         zip.start_file("readme.txt", opts)
             .map_err(|e| AppError::Internal(e.to_string()))?;
         zip.write_all(
             format!(
-                "Export forense MON-RED\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
+                "Export forense MON-RED\nEmpresa: {}\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
+                org_name,
                 ctx.incident.title,
                 ctx.incident.device_name,
                 ctx.incident.device_ip,
@@ -615,10 +621,12 @@ pub async fn build_scheduled_report_body(
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
-            let subject = format!(
-                "[MON-RED] Seguridad — {}",
-                state.config.server.organization_name
-            );
+            let org = crate::branding::resolve_org_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await;
+            let subject = format!("[MON-RED] Seguridad — {org}");
             let body = format!(
                 "Informe de seguridad ({days} días):\n• Hallazgos abiertos: {open_findings}\n• Hosts no inventariados (rogue): {rogues}\n• Cambios de MAC: {mac_changes}\n• Drift de puertos: {port_drift}\n\nRevisa Auditoría de Red → Hallazgos en MON-RED."
             );
@@ -639,10 +647,12 @@ pub async fn build_scheduled_report_body(
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
-            let subject = format!(
-                "[MON-RED] Accesos remotos — {}",
-                state.config.server.organization_name
-            );
+            let org = crate::branding::resolve_org_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await;
+            let subject = format!("[MON-RED] Accesos remotos — {org}");
             let body = format!(
                 "Informe de accesos remotos y diagnósticos ({days} días):\n• Sesiones remotas auditadas: {remotes}\n• Diagnósticos ejecutados: {diagnoses}\n\nDetalle en Reportes → Bitácora."
             );
@@ -659,7 +669,7 @@ pub async fn build_scheduled_report_body(
             .await?;
             let subject = format!(
                 "[MON-RED] Ejecutivo — {}",
-                state.config.server.organization_name
+                summary.organization_name
             );
             let body = format!(
                 "Resumen automático ({} días):\n• Total equipos: {} (Online: {}, Degradados: {}, Offline: {}, Inalcanzables: {})\n• SLA promedio flota: {}\n• MTTR promedio: {}\n• Incidentes abiertos: {}\n• Hallazgos de seguridad abiertos: {}\n• Certificados SSL por vencer: {}",
@@ -716,10 +726,10 @@ fn walkdir_or_manual(root: &std::path::Path) -> Vec<PathBuf> {
 }
 
 fn data_parent(db_path: &str) -> PathBuf {
-    Path::new(db_path)
+    std::path::Path::new(db_path)
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .map(Path::to_path_buf)
+        .map(std::path::Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
@@ -828,7 +838,7 @@ pub async fn system_prune(
     let mut auto_bytes = 0u64;
     if body.prune_auto_backups.unwrap_or(true) {
         let keep = state.config.backup.keep_count.max(1);
-        let (r, b) = prune_dir_keep_newest(Path::new(&state.config.backup.directory), keep);
+        let (r, b) = prune_dir_keep_newest(std::path::Path::new(&state.config.backup.directory), keep);
         auto_removed = r;
         auto_bytes = b;
     }

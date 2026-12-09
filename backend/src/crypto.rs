@@ -13,6 +13,7 @@ const SECRET_KEYS: &[&str] = &[
     "bot_token",
     "smtp_pass",
     "api_key",
+    "bearer_token",
     "token",
     "password",
     "secret",

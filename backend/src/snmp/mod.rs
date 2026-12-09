@@ -3,7 +3,7 @@ pub mod v3;
 
 use crate::agent::evaluate_metric_thresholds;
 use crate::snmp::v3::{AuthProto, PrivProto, SnmpV3Creds};
-use crate::alerts::dispatch_incident_notifications;
+use crate::alerts::{dispatch_incident_notifications, render_alert_message};
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp, Role};
 use crate::error::{AppError, AppResult};
@@ -912,6 +912,13 @@ async fn sync_interface_incident(
                 title: title.clone(),
                 started_at: now_str.to_string(),
             });
+            let mut vars: HashMap<&str, String> = HashMap::new();
+            vars.insert("device", target.display_name.clone());
+            vars.insert("ip", target.ip_address.clone());
+            vars.insert("interface", short_name.to_string());
+            vars.insert("detail", format!("Puerto {short_name} oper=down"));
+            let (subject, body) =
+                render_alert_message(&state.pool, "interface_down", None, &vars).await;
             dispatch_incident_notifications(
                 state,
                 Some(&inc_id),
@@ -919,11 +926,8 @@ async fn sync_interface_incident(
                 Some(target.device_type.as_str()),
                 target.department.as_deref(),
                 severity,
-                &format!("[MON-RED] ENLACE CAÍDO: {} en {}", short_name, target.display_name),
-                &format!(
-                    "El puerto '{short_name}' de '{}' ({}) pasó de operativo a caído.\nEl equipo sigue respondiendo; el corte es de este enlace.",
-                    target.display_name, target.ip_address
-                ),
+                &subject,
+                &body,
             )
             .await;
             if let Err(err) = record_audit(

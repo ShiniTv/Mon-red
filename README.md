@@ -64,21 +64,24 @@ Luego vuelve a arrancar desde `dist\` y crea el administrador en `http://127.0.0
 ## Compilación (solo desarrolladores)
 
 ```powershell
-.\scripts\build-release.ps1
+powershell -ExecutionPolicy Bypass -File .\compilar.ps1
+powershell -ExecutionPolicy Bypass -File .\probar.ps1
 ```
 
-Genera `dist\mon-red.exe` y `dist\mon-red-agent.exe`. **No se genera instalador**: el uso oficial es la carpeta `dist`.
+- **`compilar.ps1`** → genera/actualiza `dist\mon-red.exe` y `dist\mon-red-agent.exe` (cache en `build\`).
+- **`probar.ps1`** → arranca el portable. Panel: `http://127.0.0.1:8440`.
+- **No se genera instalador**: el uso oficial es la carpeta `dist`.
 
 ### Liberar espacio de compilación
 
-`backend\target` y `agent\target` pueden ocupar varios GB. Cuando ya no compiles (en Windows usa **Bypass** si los scripts están bloqueados):
+`build\` puede ocupar varios GB. Cuando ya no compiles:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
 powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia
 ```
 
-Más detalle: [docs/MANTENIMIENTO-DISCO.md](docs/MANTENIMIENTO-DISCO.md) · [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md) · [manual operativo](docs/manual-operativo/index.html).
+Más detalle: [docs/ESTRUCTURA.md](docs/ESTRUCTURA.md) · [docs/MANTENIMIENTO-DISCO.md](docs/MANTENIMIENTO-DISCO.md) · [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md).
 
 ## Servicio 24/7 (opcional, solo servidor)
 
@@ -100,7 +103,7 @@ Respaldos:
 - **Reporteros**: al iniciar sesión ven el **Centro de ayuda** para reportar fallas y seguir sus tickets.
 - **Reportes públicos (PIN)**: en **Sistema** activa el portal `/?mode=report` para que el personal reporte **sin crear usuario**; se registra IP y cruce con inventario. Ver [COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md).
 - **SLA de tickets**: configurable en **Sistema → Umbrales**.
-- **Notificaciones**: en **Incidentes → Reglas**, evento `service_ticket` hacia Telegram/email/WhatsApp.
+- **Notificaciones**: WhatsApp vía **whatsapp-web.js** (puente local; grupos o número), Telegram, email; plantillas y reglas `service_ticket` / `maintenance_*`. Guía: [docs/WHATSAPP-WEBJS.md](docs/WHATSAPP-WEBJS.md).
 - Acceso previsto en **LAN/VPN** (`host = 0.0.0.0` en `mon-red.toml`). No expongas el panel a Internet en esta etapa.
 
 ## Desarrollo Local

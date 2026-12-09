@@ -2,7 +2,7 @@ pub mod probes;
 
 pub use probes::{probe_device, probe_icmp, probe_service, probe_tcp_ports};
 
-use crate::alerts::{dispatch_incident_notifications, is_in_maintenance_window};
+use crate::alerts::{dispatch_incident_notifications, is_in_maintenance_window, render_alert_message};
 use crate::state::{AppState, MonitorCommand, RealtimeEvent};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde_json::json;
@@ -588,6 +588,21 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
             });
 
             if !is_flapping {
+                let mut vars: HashMap<&str, String> = HashMap::new();
+                vars.insert("device", dev.display_name.clone());
+                vars.insert("ip", dev.ip_address.clone());
+                vars.insert("type", dev.device_type.clone());
+                vars.insert("criticality", dev.criticality.clone());
+                vars.insert("failures", new_failures.to_string());
+                vars.insert(
+                    "detail",
+                    outcome
+                        .error_detail
+                        .clone()
+                        .unwrap_or_else(|| "Sin respuesta".into()),
+                );
+                let (subject, body) =
+                    render_alert_message(&state.pool, "device_down", None, &vars).await;
                 dispatch_incident_notifications(
                     state,
                     Some(&inc_id),
@@ -595,16 +610,8 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
                     Some(&dev.device_type),
                     dev.department.as_deref(),
                     &dev.criticality,
-                    &format!("[MON-RED] ALERTA CAÍDA: {}", dev.display_name),
-                    &format!(
-                        "El equipo '{}' (IP: {}, Tipo: {}, Criticidad: {}) no responde tras {} intentos consecutivos.\nDetalle: {}",
-                        dev.display_name,
-                        dev.ip_address,
-                        dev.device_type,
-                        dev.criticality,
-                        new_failures,
-                        outcome.error_detail.as_deref().unwrap_or("Sin respuesta")
-                    ),
+                    &subject,
+                    &body,
                 )
                 .await;
             }
@@ -663,6 +670,22 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
                 started_at: now_str.clone(),
             });
 
+            let mut vars: HashMap<&str, String> = HashMap::new();
+            vars.insert("device", dev.display_name.clone());
+            vars.insert("ip", dev.ip_address.clone());
+            vars.insert("type", dev.device_type.clone());
+            vars.insert("criticality", sev.to_string());
+            vars.insert("detail", reason_txt.to_string());
+            vars.insert(
+                "latency",
+                format!("{:.1}", outcome.latency_ms.unwrap_or(0.0)),
+            );
+            vars.insert(
+                "loss",
+                format!("{:.0}", outcome.packet_loss_pct.unwrap_or(0.0)),
+            );
+            let (subject, body) =
+                render_alert_message(&state.pool, "device_degraded", None, &vars).await;
             dispatch_incident_notifications(
                 state,
                 Some(&inc_id),
@@ -670,15 +693,8 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
                 Some(&dev.device_type),
                 dev.department.as_deref(),
                 sev,
-                &format!("[MON-RED] ALERTA DEGRADACIÓN: {}", dev.display_name),
-                &format!(
-                    "Se detectó un problema de rendimiento/servicio en '{}' ({}).\nMotivo: {}\nLatencia: {:.1} ms | Pérdida: {:.0}%",
-                    dev.display_name,
-                    dev.ip_address,
-                    reason_txt,
-                    outcome.latency_ms.unwrap_or(0.0),
-                    outcome.packet_loss_pct.unwrap_or(0.0)
-                ),
+                &subject,
+                &body,
             )
             .await;
         }
@@ -717,6 +733,22 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
                     status: "resolved".into(),
                 });
 
+                let mut vars: HashMap<&str, String> = HashMap::new();
+                vars.insert("device", dev.display_name.clone());
+                vars.insert("ip", dev.ip_address.clone());
+                vars.insert("type", dev.device_type.clone());
+                vars.insert("criticality", dev.criticality.clone());
+                vars.insert("method", outcome.method_used.clone());
+                vars.insert(
+                    "latency",
+                    format!("{:.1}", outcome.latency_ms.unwrap_or(0.0)),
+                );
+                vars.insert(
+                    "loss",
+                    format!("{:.0}", outcome.packet_loss_pct.unwrap_or(0.0)),
+                );
+                let (subject, body) =
+                    render_alert_message(&state.pool, "recovery", None, &vars).await;
                 dispatch_incident_notifications(
                     state,
                     Some(&inc_id),
@@ -724,15 +756,8 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
                     Some(&dev.device_type),
                     dev.department.as_deref(),
                     &dev.criticality,
-                    &format!("[MON-RED] RECUPERADO: {}", dev.display_name),
-                    &format!(
-                        "El equipo '{}' (IP: {}) volvió a operar normalmente ({} / {:.1} ms, pérdida {:.0}%).",
-                        dev.display_name,
-                        dev.ip_address,
-                        outcome.method_used,
-                        outcome.latency_ms.unwrap_or(0.0),
-                        outcome.packet_loss_pct.unwrap_or(0.0)
-                    ),
+                    &subject,
+                    &body,
                 )
                 .await;
             }
@@ -879,6 +904,26 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
                     started_at: now_str.clone(),
                 });
 
+                let mut vars: HashMap<&str, String> = HashMap::new();
+                vars.insert("device", dev.display_name.clone());
+                vars.insert("ip", dev.ip_address.clone());
+                vars.insert("service", svc.name.clone());
+                vars.insert("svc_type", svc.service_type.to_uppercase());
+                vars.insert("target", svc.target.clone());
+                vars.insert(
+                    "detail",
+                    res.error_detail
+                        .clone()
+                        .unwrap_or_else(|| "Sin respuesta".into()),
+                );
+                vars.insert(
+                    "days",
+                    res.ssl_days_remaining
+                        .map(|d| d.to_string())
+                        .unwrap_or_else(|| "n/d".into()),
+                );
+                let (subject, body) =
+                    render_alert_message(&state.pool, inc_type, None, &vars).await;
                 dispatch_incident_notifications(
                     state,
                     Some(&inc_id),
@@ -886,16 +931,8 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
                     Some(&dev.device_type),
                     dev.department.as_deref(),
                     sev,
-                    &format!("[MON-RED] ALERTA SERVICIO: {} ({})", svc.name, dev.display_name),
-                    &format!(
-                        "Falla detectada en el servicio '{}' ({} -> {}) del equipo '{}' ({}).\nDetalle: {}",
-                        svc.name,
-                        svc.service_type.to_uppercase(),
-                        svc.target,
-                        dev.display_name,
-                        dev.ip_address,
-                        res.error_detail.as_deref().unwrap_or("Sin respuesta")
-                    ),
+                    &subject,
+                    &body,
                 )
                 .await;
             }
@@ -1017,6 +1054,13 @@ async fn check_stale_agents(state: &AppState) {
             title: title.clone(),
             started_at: now_str.clone(),
         });
+        let mut vars: HashMap<&str, String> = HashMap::new();
+        vars.insert("device", dev.display_name.clone());
+        vars.insert("ip", dev.ip_address.clone());
+        vars.insert("minutes", stale_minutes.to_string());
+        vars.insert("criticality", dev.criticality.clone());
+        let (subject, body) =
+            render_alert_message(&state.pool, "agent_stale", None, &vars).await;
         dispatch_incident_notifications(
             state,
             Some(&inc_id),
@@ -1024,11 +1068,8 @@ async fn check_stale_agents(state: &AppState) {
             None,
             None,
             &dev.criticality,
-            &format!("[MON-RED] {title}"),
-            &format!(
-                "El agente de {} no reporta desde hace más de {} minutos.",
-                dev.display_name, stale_minutes
-            ),
+            &subject,
+            &body,
         )
         .await;
     }

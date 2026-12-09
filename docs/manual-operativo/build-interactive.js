@@ -171,7 +171,7 @@ ${shot('13-sistema.png', 'Sistema → Instancia: salud, BD, preflight y respaldo
     <summary>A · Instalador Windows (recomendado)</summary>
     <div class="body">
       <ol class="steps">
-        <li><strong>Compilar release:</strong> <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\build-release.ps1</span>. Genera <span class="k">dist\\mon-red.exe</span> y <span class="k">mon-red.toml</span>. Luego libere espacio con el capítulo Disco y comandos.</li>
+        <li><strong>Compilar:</strong> <span class="k">powershell -ExecutionPolicy Bypass -File .\\compilar.ps1</span>. Genera <span class="k">dist\\mon-red.exe</span>. Probar: <span class="k">.\\probar.ps1</span>. Cache en <span class="k">build\\</span> (se puede podar).</li>
         <li><strong>Instalar:</strong> ejecutar el Setup como Administrador. Aceptar tarea de arranque y regla de firewall TCP 8440.</li>
         <li><strong>Abrir panel:</strong> <span class="k">http://localhost:8440</span> o <span class="k">http://IP-DEL-SERVIDOR:8440</span> desde la LAN/VPN.</li>
         <li><strong>Setup admin:</strong> crear el primer administrador (≥3 caracteres usuario, ≥8 contraseña).</li>
@@ -445,7 +445,7 @@ ${sec('disk', '18b', 'Mantenimiento de disco y comandos', `
 <div class="card tip"><h3>Documentación en el repo</h3><p>Cheatsheet: <span class="k">docs/COMANDOS-Y-OPERACION.md</span> · Disco: <span class="k">docs/MANTENIMIENTO-DISCO.md</span> · Instalación: <span class="k">docs/GUIA-INSTALACION.md</span>.</p></div>
 <article class="card">
   <h3>Por qué crece la carpeta</h3>
-  <p>Tras compilar, <span class="k">backend\\target</span> y <span class="k">agent\\target</span> pueden sumar 1–7+ GB. También crecen backups en <span class="k">dist\\data\\backups</span>.</p>
+  <p>Tras compilar, <span class="k">build\\</span> puede sumar 1–7+ GB. También crecen backups en <span class="k">dist\\data\\backups</span>.</p>
 </article>
 <article class="card">
   <h3>PC de desarrollo — comandos exactos</h3>

@@ -9,6 +9,8 @@ import {
   KeyRound,
   Monitor,
   Network,
+  Building2,
+  ImagePlus,
   Plus,
   ShieldAlert,
   ShieldCheck,
@@ -69,6 +71,12 @@ export function SettingsPage({
   const [publicReportPin, setPublicReportPin] = useState('');
   const [publicReportConfigured, setPublicReportConfigured] = useState(false);
   const [publicReportSaving, setPublicReportSaving] = useState(false);
+  const [brandingName, setBrandingName] = useState('');
+  const [brandingHasLogo, setBrandingHasLogo] = useState(false);
+  const [brandingLogoUrl, setBrandingLogoUrl] = useState<string | null>(null);
+  const [brandingMarkUrl, setBrandingMarkUrl] = useState<string | null>(null);
+  const [brandingSaving, setBrandingSaving] = useState(false);
+  const [brandingLogoBusy, setBrandingLogoBusy] = useState(false);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [snmpProfiles, setSnmpProfiles] = useState<SnmpProfileRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -219,6 +227,15 @@ export function SettingsPage({
           const pr = await api.getPublicReportAdmin();
           setPublicReportEnabled(pr.enabled);
           setPublicReportConfigured(pr.pin_configured);
+        } catch {
+          /* ignore */
+        }
+        try {
+          const br = await api.getBranding();
+          setBrandingName(br.display_name);
+          setBrandingHasLogo(br.has_logo);
+          setBrandingLogoUrl(br.logo_url ?? null);
+          setBrandingMarkUrl(br.mark_url ?? br.logo_url ?? null);
         } catch {
           /* ignore */
         }
@@ -832,23 +849,174 @@ export function SettingsPage({
         {isAdmin && (
           <div className="rounded-xl border border-[var(--border-hairline)] p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold">
+              <Building2 className="w-4 h-4 text-amber-500" />
+              Empresa / marca
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Nombre y logo de la empresa que usa esta instancia. Se muestran en el portal
+              público de tickets, reportes e impresión. No cambia el nombre del producto{' '}
+              <span className="font-medium text-[var(--text-secondary)]">MON-RED</span>.
+              Referencia Ferrebloquera:{' '}
+              <span className="font-mono-num">/branding/ferrebloquera-san-juan.jpg</span>
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <div className="w-16 h-16 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-center overflow-hidden shrink-0">
+                {brandingHasLogo && (brandingMarkUrl || brandingLogoUrl) ? (
+                  <img
+                    src={`${brandingMarkUrl || brandingLogoUrl}?t=${Date.now()}`}
+                    alt="Logo empresa"
+                    className="w-full h-full object-contain p-1.5"
+                  />
+                ) : (
+                  <ImagePlus className="w-5 h-5 text-[var(--text-muted)]" />
+                )}
+              </div>
+              <div className="flex-1 space-y-2 w-full min-w-0">
+                <label className="block text-[11px] text-[var(--text-muted)]">
+                  Nombre comercial
+                </label>
+                <input
+                  value={brandingName}
+                  onChange={(e) => setBrandingName(e.target.value)}
+                  placeholder="Ej. FERREBLOQUERA SAN JUAN C.A."
+                  className="h-9 w-full px-3 rounded-lg text-xs input-field"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={brandingSaving || !brandingName.trim()}
+                    onClick={async () => {
+                      setBrandingSaving(true);
+                      try {
+                        const br = await api.setBranding({
+                          display_name: brandingName.trim(),
+                        });
+                        setBrandingName(br.display_name);
+                        setBrandingHasLogo(br.has_logo);
+                        setBrandingLogoUrl(br.logo_url ?? null);
+                        setBrandingMarkUrl(br.mark_url ?? br.logo_url ?? null);
+                        if (info) {
+                          setInfo({ ...info, organization_name: br.display_name });
+                        }
+                        onToast('Marca de empresa guardada', 'success');
+                      } catch (err) {
+                        onToast(
+                          err instanceof Error ? err.message : 'No se pudo guardar',
+                          'error'
+                        );
+                      } finally {
+                        setBrandingSaving(false);
+                      }
+                    }}
+                    className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer disabled:opacity-50"
+                  >
+                    {brandingSaving ? 'Guardando…' : 'Guardar nombre'}
+                  </button>
+                  <label className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    {brandingLogoBusy ? 'Subiendo…' : 'Subir logo'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      disabled={brandingLogoBusy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setBrandingLogoBusy(true);
+                        try {
+                          const br = await api.uploadBrandingLogo(file);
+                          setBrandingName(br.display_name);
+                          setBrandingHasLogo(br.has_logo);
+                          setBrandingLogoUrl(br.logo_url ?? null);
+                          setBrandingMarkUrl(br.mark_url ?? br.logo_url ?? null);
+                          onToast('Logo actualizado (mark + favicon generados)', 'success');
+                        } catch (err) {
+                          onToast(
+                            err instanceof Error ? err.message : 'No se pudo subir el logo',
+                            'error'
+                          );
+                        } finally {
+                          setBrandingLogoBusy(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {brandingHasLogo && (
+                    <button
+                      type="button"
+                      disabled={brandingLogoBusy}
+                      onClick={async () => {
+                        setBrandingLogoBusy(true);
+                        try {
+                          const br = await api.deleteBrandingLogo();
+                          setBrandingHasLogo(br.has_logo);
+                          setBrandingLogoUrl(br.logo_url ?? null);
+                          setBrandingMarkUrl(br.mark_url ?? null);
+                          onToast('Logo eliminado', 'success');
+                        } catch (err) {
+                          onToast(
+                            err instanceof Error ? err.message : 'No se pudo eliminar',
+                            'error'
+                          );
+                        } finally {
+                          setBrandingLogoBusy(false);
+                        }
+                      }}
+                      className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer text-rose-500"
+                    >
+                      Quitar logo
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isAdmin && (
+          <div className="rounded-xl border border-[var(--border-hairline)] p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold">
               <Users className="w-4 h-4 text-emerald-500" />
               Reportes públicos (sin usuario)
             </div>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Comparte{' '}
+              URL del personal:{' '}
               <span className="font-mono-num">
                 {typeof window !== 'undefined'
                   ? `${window.location.origin}/?mode=report`
                   : 'http://IP:8440/?mode=report'}
-              </span>{' '}
-              + PIN. Se registra IP y cruce con inventario (MAC si hay match).
+              </span>
+              . Entra con PIN compartido (sin cuenta). Se registra IP y cruce con inventario si la IP
+              coincide. Para historial y fotos usa rol Reportero.
             </p>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span
+                className={`px-2 py-0.5 rounded-md ${
+                  publicReportEnabled
+                    ? 'bg-emerald-500/10 text-emerald-500'
+                    : 'bg-zinc-500/10 text-[var(--text-muted)]'
+                }`}
+              >
+                {publicReportEnabled ? 'Portal activo' : 'Portal apagado'}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-md ${
+                  publicReportConfigured
+                    ? 'bg-emerald-500/10 text-emerald-500'
+                    : 'bg-amber-500/10 text-amber-500'
+                }`}
+              >
+                {publicReportConfigured ? 'PIN configurado' : 'Falta definir PIN'}
+              </span>
+            </div>
             <label className="flex items-center gap-2 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={publicReportEnabled}
                 onChange={(e) => setPublicReportEnabled(e.target.checked)}
+                disabled={!publicReportConfigured && !publicReportPin.trim()}
               />
               Portal público activo
             </label>

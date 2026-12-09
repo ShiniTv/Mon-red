@@ -6,9 +6,11 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  FileText,
   GitFork,
   ListChecks,
   Pause,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -20,6 +22,7 @@ import { api } from '../../api/client';
 import type {
   AlertChannelRow,
   AlertDeliveryRow,
+  AlertMessageTemplateRow,
   AlertRuleRow,
   Criticality,
   DeviceDto,
@@ -42,10 +45,20 @@ type SubTab =
   | 'incidents'
   | 'channels'
   | 'rules'
+  | 'templates'
   | 'deliveries'
   | 'maintenance'
   | 'shifts'
   | 'runbooks';
+
+function parseChannelConfig(raw: string): Record<string, unknown> {
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
 
 export function IncidentsPage({
   incidents,
@@ -53,6 +66,7 @@ export function IncidentsPage({
   canOperate,
   isAdmin,
   currentUserId,
+  initialSubTab,
   onRefreshIncidents,
   onSelectDevice,
   onSelectIncident,
@@ -63,18 +77,24 @@ export function IncidentsPage({
   canOperate: boolean;
   isAdmin: boolean;
   currentUserId: string;
+  initialSubTab?: SubTab;
   onRefreshIncidents: () => void;
   onSelectDevice: (id: string) => void;
   onSelectIncident: (id: string) => void;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }) {
-  const [subTab, setSubTab] = useState<SubTab>('incidents');
+  const [subTab, setSubTab] = useState<SubTab>(initialSubTab ?? 'incidents');
+
+  useEffect(() => {
+    if (initialSubTab) setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const [filter, setFilter] = useState<'active' | 'all' | 'resolved'>('active');
   const [ownerFilter, setOwnerFilter] = useState<'all' | 'mine' | 'unassigned'>('all');
   const slaTargets = useSlaTargets();
 
   const [channels, setChannels] = useState<AlertChannelRow[]>([]);
   const [rules, setRules] = useState<AlertRuleRow[]>([]);
+  const [templates, setTemplates] = useState<AlertMessageTemplateRow[]>([]);
   const [deliveries, setDeliveries] = useState<AlertDeliveryRow[]>([]);
   const [windows, setWindows] = useState<MaintenanceWindowRow[]>([]);
   const [shifts, setShifts] = useState<DutyShiftRow[]>([]);
@@ -82,7 +102,9 @@ export function IncidentsPage({
   const [operators, setOperators] = useState<OperatorRow[]>([]);
 
   const [channelModal, setChannelModal] = useState(false);
+  const [editingChannelId, setEditingChannelId] = useState<string | null>(null);
   const [ruleModal, setRuleModal] = useState(false);
+  const [templateModal, setTemplateModal] = useState(false);
   const [mwModal, setMwModal] = useState(false);
   const [shiftModal, setShiftModal] = useState(false);
   const [shLabel, setShLabel] = useState('');
@@ -105,6 +127,7 @@ export function IncidentsPage({
   const [waApiUrl, setWaApiUrl] = useState('');
   const [waToken, setWaToken] = useState('');
   const [waTo, setWaTo] = useState('');
+  const [waDestKind, setWaDestKind] = useState<'phone' | 'group'>('phone');
   const [smtpHost, setSmtpHost] = useState('');
   const [smtpPort, setSmtpPort] = useState(587);
   const [smtpTls, setSmtpTls] = useState<'starttls' | 'tls' | 'none'>('starttls');
@@ -129,12 +152,82 @@ export function IncidentsPage({
   const [mwRecurrence, setMwRecurrence] = useState<'once' | 'daily' | 'weekly'>('once');
   const [mwStart, setMwStart] = useState('');
   const [mwEnd, setMwEnd] = useState('');
+  const [mwNotify, setMwNotify] = useState(true);
+
+  // Template form
+  const [tplEvent, setTplEvent] = useState('service_ticket');
+  const [tplCategory, setTplCategory] = useState('');
+  const [tplSubject, setTplSubject] = useState('');
+  const [tplBody, setTplBody] = useState('');
+  const [tplEnabled, setTplEnabled] = useState(true);
+  const [savingTpl, setSavingTpl] = useState(false);
+
+  function resetChannelForm() {
+    setEditingChannelId(null);
+    setChName('');
+    setChType('telegram');
+    setChCrit('high');
+    setChEsc(1);
+    setBotToken('');
+    setChatId('');
+    setWebhookUrl('');
+    setWaApiUrl('');
+    setWaToken('');
+    setWaTo('');
+    setWaDestKind('phone');
+    setSmtpHost('');
+    setSmtpPort(587);
+    setSmtpTls('starttls');
+    setSmtpUser('');
+    setSmtpPass('');
+    setEmailFrom('');
+    setEmailTo('');
+  }
+
+  function openCreateChannel() {
+    resetChannelForm();
+    setChannelModal(true);
+  }
+
+  function openEditChannel(ch: AlertChannelRow) {
+    const cfg = parseChannelConfig(ch.config_json);
+    setEditingChannelId(ch.id);
+    setChName(ch.name);
+    setChType(ch.channel_type);
+    setChCrit(ch.min_criticality);
+    setChEsc(ch.escalation_level);
+    setBotToken(String(cfg.bot_token ?? ''));
+    setChatId(String(cfg.chat_id ?? ''));
+    setWebhookUrl(String(cfg.url ?? ''));
+    setWaApiUrl(String(cfg.api_url ?? ''));
+    setWaToken(String(cfg.api_key ?? cfg.bearer_token ?? ''));
+    setWaTo(String(cfg.phone ?? cfg.to ?? ''));
+    setWaDestKind(cfg.dest_kind === 'group' ? 'group' : 'phone');
+    setSmtpHost(String(cfg.smtp_host ?? ''));
+    setSmtpPort(Number(cfg.smtp_port) || 587);
+    setSmtpTls((cfg.tls_mode as 'starttls' | 'tls' | 'none') || 'starttls');
+    setSmtpUser(String(cfg.smtp_user ?? ''));
+    setSmtpPass(String(cfg.smtp_pass ?? ''));
+    setEmailFrom(String(cfg.from ?? ''));
+    setEmailTo(String(cfg.to ?? ''));
+    setChannelModal(true);
+  }
+
+  function openEditTemplate(t: AlertMessageTemplateRow) {
+    setTplEvent(t.event_type);
+    setTplCategory(t.category || '');
+    setTplSubject(t.subject_template);
+    setTplBody(t.body_template);
+    setTplEnabled(t.is_enabled === 1);
+    setTemplateModal(true);
+  }
 
   async function loadExtras() {
     try {
-      const [chs, rls, dels, mws, sh, duty, ops] = await Promise.all([
+      const [chs, rls, tpls, dels, mws, sh, duty, ops] = await Promise.all([
         canOperate ? api.listAlertChannels() : Promise.resolve([]),
         canOperate ? api.listAlertRules() : Promise.resolve([]),
+        canOperate ? api.listAlertTemplates() : Promise.resolve([]),
         canOperate ? api.listAlertDeliveries() : Promise.resolve([]),
         canOperate ? api.listMaintenanceWindows() : Promise.resolve([]),
         api.listDutyShifts(),
@@ -143,6 +236,7 @@ export function IncidentsPage({
       ]);
       setChannels(chs);
       setRules(rls);
+      setTemplates(tpls);
       setDeliveries(dels);
       setWindows(mws);
       setShifts(sh);
@@ -188,7 +282,7 @@ export function IncidentsPage({
     }
   }
 
-  async function handleCreateChannel(e: React.FormEvent) {
+  async function handleSaveChannel(e: React.FormEvent) {
     e.preventDefault();
     setSavingCh(true);
     try {
@@ -196,36 +290,47 @@ export function IncidentsPage({
         chType === 'telegram'
           ? { bot_token: botToken.trim(), chat_id: chatId.trim() }
           : chType === 'webhook'
-          ? { url: webhookUrl.trim() }
-          : chType === 'whatsapp'
-          ? { api_url: waApiUrl.trim(), bearer_token: waToken.trim(), to: waTo.trim() }
-          : {
-              smtp_host: smtpHost.trim(),
-              smtp_port: Number(smtpPort) || 587,
-              tls_mode: smtpTls,
-              smtp_user: smtpUser.trim(),
-              smtp_pass: smtpPass,
-              from: emailFrom.trim(),
-              to: emailTo.trim(),
-            };
-      await api.createAlertChannel({
-        name: chName.trim(),
-        channel_type: chType,
-        config,
-        min_criticality: chCrit,
-        escalation_level: chEsc,
-        is_enabled: true,
-      });
-      onToast('Canal de alertas creado y credenciales cifradas', 'success');
+            ? { url: webhookUrl.trim() }
+            : chType === 'whatsapp'
+              ? {
+                  api_url: waApiUrl.trim(),
+                  api_key: waToken.trim(),
+                  phone: waTo.trim(),
+                  dest_kind: waDestKind,
+                }
+              : {
+                  smtp_host: smtpHost.trim(),
+                  smtp_port: Number(smtpPort) || 587,
+                  tls_mode: smtpTls,
+                  smtp_user: smtpUser.trim(),
+                  smtp_pass: smtpPass,
+                  from: emailFrom.trim(),
+                  to: emailTo.trim(),
+                };
+      if (editingChannelId) {
+        await api.updateAlertChannel(editingChannelId, {
+          name: chName.trim(),
+          config,
+          min_criticality: chCrit,
+          escalation_level: chEsc,
+        });
+        onToast('Canal actualizado', 'success');
+      } else {
+        await api.createAlertChannel({
+          name: chName.trim(),
+          channel_type: chType,
+          config,
+          min_criticality: chCrit,
+          escalation_level: chEsc,
+          is_enabled: true,
+        });
+        onToast('Canal de alertas creado y credenciales cifradas', 'success');
+      }
       setChannelModal(false);
-      setChName('');
-      setBotToken('');
-      setChatId('');
-      setWebhookUrl('');
-      setWaToken('');
+      resetChannelForm();
       loadExtras();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Error creando canal', 'error');
+      onToast(err instanceof Error ? err.message : 'Error guardando canal', 'error');
     } finally {
       setSavingCh(false);
     }
@@ -300,13 +405,36 @@ export function IncidentsPage({
         start_at: new Date(mwStart).toISOString(),
         end_at: new Date(mwEnd).toISOString(),
         recurrence: mwRecurrence,
+        notify_on_transition: mwNotify,
       });
       onToast('Ventana de mantenimiento programada', 'success');
       setMwModal(false);
       setMwName('');
+      setMwNotify(true);
       loadExtras();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Error programando mantenimiento', 'error');
+    }
+  }
+
+  async function handleSaveTemplate(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingTpl(true);
+    try {
+      await api.upsertAlertTemplate({
+        event_type: tplEvent,
+        category: tplCategory.trim() || undefined,
+        subject_template: tplSubject,
+        body_template: tplBody,
+        is_enabled: tplEnabled,
+      });
+      onToast('Plantilla guardada', 'success');
+      setTemplateModal(false);
+      loadExtras();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Error guardando plantilla', 'error');
+    } finally {
+      setSavingTpl(false);
     }
   }
 
@@ -342,6 +470,7 @@ export function IncidentsPage({
                   { id: 'runbooks', label: 'Procedimientos', icon: BookOpen },
                   { id: 'channels', label: `Canales (${channels.length})`, icon: Bell },
                   { id: 'rules', label: `Reglas (${rules.length})`, icon: GitFork },
+                  { id: 'templates', label: `Plantillas (${templates.length})`, icon: FileText },
                   { id: 'deliveries', label: 'Cola / Envíos', icon: ListChecks },
                   { id: 'maintenance', label: `Mantenimiento (${windows.length})`, icon: CalendarClock },
                 ]
@@ -543,11 +672,11 @@ export function IncidentsPage({
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex items-center justify-between">
             <p className="text-xs text-[var(--text-muted)]">
-              Credenciales almacenadas con cifrado AES-256-GCM. Soporta Telegram, WhatsApp Cloud/Evolution API, Webhooks (Slack/Teams/Discord) y SMTP HTML.
+              Credenciales cifradas AES-256-GCM. WhatsApp vía whatsapp-web.js (puente local), Telegram, webhooks y SMTP HTML.
             </p>
             {isAdmin && (
               <button
-                onClick={() => setChannelModal(true)}
+                onClick={openCreateChannel}
                 className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -561,44 +690,143 @@ export function IncidentsPage({
                 Sin canales externos configurados.
               </div>
             ) : (
-              channels.map((ch) => (
-                <div key={ch.id} className="surface-card rounded-2xl p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-medium">{ch.name}</div>
-                      <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] mt-0.5">
-                        {ch.channel_type} · Min: {ch.min_criticality} · L{ch.escalation_level}
+              channels.map((ch) => {
+                const cfg = parseChannelConfig(ch.config_json);
+                const dest =
+                  ch.channel_type === 'whatsapp'
+                    ? String(cfg.phone ?? cfg.to ?? '')
+                    : ch.channel_type === 'telegram'
+                      ? String(cfg.chat_id ?? '')
+                      : '';
+                const destKind =
+                  ch.channel_type === 'whatsapp' && cfg.dest_kind === 'group' ? 'grupo' : null;
+                return (
+                  <div key={ch.id} className="surface-card rounded-2xl p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-medium">{ch.name}</div>
+                        <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] mt-0.5">
+                          {ch.channel_type} · Min: {ch.min_criticality} · L{ch.escalation_level}
+                          {destKind ? ` · ${destKind}` : ''}
+                        </div>
+                        {dest && (
+                          <div className="text-[10px] font-mono-num text-[var(--text-muted)] mt-1 truncate">
+                            {dest}
+                          </div>
+                        )}
                       </div>
+                      <span
+                        className={`w-2 h-2 rounded-full mt-1.5 ${
+                          ch.is_enabled ? 'bg-emerald-500' : 'bg-zinc-400'
+                        }`}
+                      />
                     </div>
-                    <span
-                      className={`w-2 h-2 rounded-full mt-1.5 ${
-                        ch.is_enabled ? 'bg-emerald-500' : 'bg-zinc-400'
-                      }`}
-                    />
+                    {isAdmin && (
+                      <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
+                        <button
+                          onClick={() => openEditChannel(ch)}
+                          className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          Editar
+                        </button>
+                        <button
+                          onClick={() => handleToggleChannel(ch)}
+                          className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {ch.is_enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                          {ch.is_enabled ? 'Pausar' : 'Activar'}
+                        </button>
+                        <button
+                          onClick={() => handleTestChannel(ch.id)}
+                          className="h-7 px-2.5 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Send className="w-3 h-3" />
+                          Probar
+                        </button>
+                        <button
+                          onClick={() => handleDeleteChannel(ch.id)}
+                          className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: TEMPLATES */}
+      {subTab === 'templates' && canOperate && (
+        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between gap-3">
+            <p className="text-xs text-[var(--text-muted)]">
+              Plantillas cortas y accionables. WhatsApp solo envía lo cubierto por reglas (anti-abuso).
+              Variables ticket:{' '}
+              <span className="font-mono-num">
+                {'{{title}} {{priority}} {{status}} {{requester}} {{department}} {{location}} {{category}} {{event}} {{description}}'}
+              </span>
+              {' · '}monitoreo:{' '}
+              <span className="font-mono-num">
+                {'{{device}} {{ip}} {{type}} {{criticality}} {{detail}} {{service}} {{target}} {{interface}} {{metric}} …'}
+              </span>
+            </p>
+            {isAdmin && (
+              <button
+                onClick={() => {
+                  setTplEvent('service_ticket');
+                  setTplCategory('');
+                  setTplSubject('[{{priority}}] Ticket: {{title}}');
+                  setTplBody(
+                    'Evento: {{event}}\nCategoría: {{category}}\nPrioridad: {{priority}}\nEstado: {{status}}\nSolicitante: {{requester}}\nÁrea: {{department}}\nUbicación: {{location}}\n\n{{description}}'
+                  );
+                  setTplEnabled(true);
+                  setTemplateModal(true);
+                }}
+                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Nueva / editar
+              </button>
+            )}
+          </div>
+          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+            {templates.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+                Sin plantillas (se usarán textos por defecto).
+              </div>
+            ) : (
+              templates.map((t) => (
+                <div key={t.id} className="px-4 py-3 flex items-start justify-between gap-3 text-xs">
+                  <div className="min-w-0 space-y-1">
+                    <div className="font-medium">
+                      {t.event_type}
+                      {t.category ? (
+                        <span className="text-[var(--text-muted)]"> · cat. {t.category}</span>
+                      ) : (
+                        <span className="text-[var(--text-muted)]"> · genérica</span>
+                      )}
+                      {t.is_enabled !== 1 && (
+                        <span className="ml-2 text-amber-500">pausada</span>
+                      )}
+                    </div>
+                    <div className="text-[var(--text-secondary)] truncate">{t.subject_template}</div>
+                    <pre className="text-[10px] text-[var(--text-muted)] whitespace-pre-wrap max-h-24 overflow-auto font-mono-num">
+                      {t.body_template}
+                    </pre>
                   </div>
                   {isAdmin && (
-                    <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
-                      <button
-                        onClick={() => handleToggleChannel(ch)}
-                        className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        {ch.is_enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                        {ch.is_enabled ? 'Pausar' : 'Activar'}
-                      </button>
-                      <button
-                        onClick={() => handleTestChannel(ch.id)}
-                        className="h-7 px-2.5 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Send className="w-3 h-3" />
-                        Probar
-                      </button>
-                      <button
-                        onClick={() => handleDeleteChannel(ch.id)}
-                        className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => openEditTemplate(t)}
+                      className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Editar
+                    </button>
                   )}
                 </div>
               ))
@@ -612,7 +840,7 @@ export function IncidentsPage({
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex items-center justify-between">
             <p className="text-xs text-[var(--text-muted)]">
-              Enruta tipos específicos de incidentes o sedes hacia canales dedicados (ej. incidentes de routers a guardia de red).
+              Base anti-abuso: fallas high+, seguridad high+, tickets/mantenimiento. WhatsApp = canal de acción, no espejo de toda la UI.
             </p>
             {isAdmin && (
               <button
@@ -787,7 +1015,7 @@ export function IncidentsPage({
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex items-center justify-between">
             <p className="text-xs text-[var(--text-muted)]">
-              Silencia alertas e incidentes automáticamente durante mantenimientos programados (global, por sede o por equipo).
+              Silencia sondas durante la ventana y, si está activado, avisa a los canales al iniciar y al terminar.
             </p>
             <button
               onClick={() => setMwModal(true)}
@@ -810,6 +1038,7 @@ export function IncidentsPage({
                     <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
                       {formatDateTime(w.start_at)} → {formatDateTime(w.end_at)} · {w.recurrence} · Alcance:{' '}
                       {w.device_id ? 'Equipo específico' : 'Global'}
+                      {(w.notify_on_transition ?? 1) === 1 ? ' · notifica canales' : ' · sin aviso'}
                     </div>
                   </div>
                   <button onClick={() => handleDeleteMw(w.id)} className="p-1.5 text-rose-500 cursor-pointer">
@@ -822,19 +1051,32 @@ export function IncidentsPage({
         </div>
       )}
 
-      {/* MODAL: NEW CHANNEL */}
-      <Modal open={channelModal} onClose={() => setChannelModal(false)} title="Nuevo canal de notificaciones" maxWidth="max-w-lg">
-        <form onSubmit={handleCreateChannel} className="space-y-4">
+      {/* MODAL: CHANNEL CREATE / EDIT */}
+      <Modal
+        open={channelModal}
+        onClose={() => {
+          setChannelModal(false);
+          resetChannelForm();
+        }}
+        title={editingChannelId ? 'Editar canal de notificaciones' : 'Nuevo canal de notificaciones'}
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleSaveChannel} className="space-y-4">
           <div>
             <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Nombre del canal</label>
-            <input required value={chName} onChange={(e) => setChName(e.target.value)} placeholder="Ej. Guardia TI WhatsApp / Telegram" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
+            <input required value={chName} onChange={(e) => setChName(e.target.value)} placeholder="Ej. Grupo TI WhatsApp / Guardia Telegram" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
-              <select value={chType} onChange={(e) => setChType(e.target.value as typeof chType)} className="w-full h-9 px-2 rounded-lg text-xs input-field">
+              <select
+                value={chType}
+                disabled={!!editingChannelId}
+                onChange={(e) => setChType(e.target.value as typeof chType)}
+                className="w-full h-9 px-2 rounded-lg text-xs input-field disabled:opacity-60"
+              >
                 <option value="telegram">Telegram Bot</option>
-                <option value="whatsapp">WhatsApp API</option>
+                <option value="whatsapp">WhatsApp (whatsapp-web.js)</option>
                 <option value="webhook">Webhook (Teams/Slack)</option>
                 <option value="email">Correo SMTP HTML</option>
               </select>
@@ -866,9 +1108,46 @@ export function IncidentsPage({
 
           {chType === 'whatsapp' && (
             <div className="space-y-3">
-              <input required value={waApiUrl} onChange={(e) => setWaApiUrl(e.target.value)} placeholder="URL API (Meta Cloud / Evolution / WAHA)" className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
-              <input required value={waToken} onChange={(e) => setWaToken(e.target.value)} placeholder="Bearer Token / API Key" className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
-              <input required value={waTo} onChange={(e) => setWaTo(e.target.value)} placeholder="Teléfono destino (ej. 584141234567)" className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
+              <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                Usa el puente <span className="font-mono-num">integrations/whatsapp-webjs</span>. URL típica:{' '}
+                <span className="font-mono-num">http://127.0.0.1:3001/message/sendText/monred</span>.
+                Un canal por grupo (ej. «TI Guardia»).
+              </p>
+              <input
+                required
+                value={waApiUrl}
+                onChange={(e) => setWaApiUrl(e.target.value)}
+                placeholder="http://127.0.0.1:3001/message/sendText/monred"
+                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+              />
+              <input
+                required={!editingChannelId}
+                value={waToken}
+                onChange={(e) => setWaToken(e.target.value)}
+                placeholder={editingChannelId ? 'API Key (dejar •••• para no cambiar)' : 'API Key del puente (.env)'}
+                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  value={waDestKind}
+                  onChange={(e) => setWaDestKind(e.target.value as 'phone' | 'group')}
+                  className="h-9 px-2 rounded-lg text-xs input-field"
+                >
+                  <option value="phone">Número</option>
+                  <option value="group">Grupo</option>
+                </select>
+                <input
+                  required
+                  value={waTo}
+                  onChange={(e) => setWaTo(e.target.value)}
+                  placeholder={
+                    waDestKind === 'group'
+                      ? 'JID grupo (ej. 120363...@g.us)'
+                      : 'Teléfono E.164 (ej. 584141234567)'
+                  }
+                  className="sm:col-span-2 h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                />
+              </div>
             </div>
           )}
 
@@ -895,8 +1174,19 @@ export function IncidentsPage({
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setChannelModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" disabled={savingCh} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">{savingCh ? 'Guardando...' : 'Guardar canal'}</button>
+            <button
+              type="button"
+              onClick={() => {
+                setChannelModal(false);
+                resetChannelForm();
+              }}
+              className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={savingCh} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+              {savingCh ? 'Guardando...' : editingChannelId ? 'Guardar cambios' : 'Guardar canal'}
+            </button>
           </div>
         </form>
       </Modal>
@@ -921,18 +1211,27 @@ export function IncidentsPage({
             <input value={rSite} onChange={(e) => setRSite(e.target.value)} placeholder="Sede / área (opcional)" className="h-9 px-3 rounded-lg text-xs input-field" />
             <select value={rIncType} onChange={(e) => setRIncType(e.target.value)} className="h-9 px-2 rounded-lg text-xs input-field">
               <option value="">Todos los eventos</option>
-              <option value="service_ticket">Tickets de servicio (helpdesk)</option>
+              <option value="service_ticket">Tickets de servicio</option>
+              <option value="maintenance_start">Inicio de mantenimiento</option>
+              <option value="maintenance_end">Fin de mantenimiento</option>
               <option value="device_down">Equipo caído</option>
+              <option value="device_degraded">Equipo degradado</option>
+              <option value="recovery">Recuperación</option>
               <option value="interface_down">Interfaz caída</option>
               <option value="service_down">Servicio caído</option>
+              <option value="snmp_alert">UPS / SNMP crítico</option>
               <option value="metric_threshold">Umbral de métrica</option>
+              <option value="agent_stale">Agente sin reportar</option>
+              <option value="ssl_expiring">SSL por vencer</option>
               <option value="rogue_host">Host desconocido</option>
               <option value="mac_change">Cambio de MAC</option>
-              <option value="ssl_expiring">SSL por vencer</option>
+              <option value="port_drift">Drift de puertos</option>
+              <option value="syslog_alert">Alerta syslog</option>
             </select>
           </div>
           <p className="text-[10px] text-[var(--text-muted)]">
-            Para avisar a técnicos de nuevos tickets, elige el evento «Tickets de servicio» y un canal Telegram/email.
+            Recomendado WhatsApp: fallas operativas (high+) · seguridad (high+) · tickets+mantenimiento (todos).
+            Usa renotify vía API/script base; evita reglas que dupliquen los mismos eventos.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setRuleModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
@@ -970,9 +1269,80 @@ export function IncidentsPage({
             <option value="daily">Recurrente diario</option>
             <option value="weekly">Recurrente semanal</option>
           </select>
+          <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <input type="checkbox" checked={mwNotify} onChange={(e) => setMwNotify(e.target.checked)} />
+            Avisar a canales al iniciar y al terminar (WhatsApp/Telegram/email según reglas)
+          </label>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setMwModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
             <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">Programar</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={templateModal}
+        onClose={() => setTemplateModal(false)}
+        title="Plantilla de mensaje"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleSaveTemplate} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select
+              value={tplEvent}
+              onChange={(e) => setTplEvent(e.target.value)}
+              className="h-9 px-2 rounded-lg text-xs input-field"
+            >
+              <option value="service_ticket">Tickets de servicio</option>
+              <option value="maintenance_start">Inicio mantenimiento</option>
+              <option value="maintenance_end">Fin mantenimiento</option>
+              <option value="device_down">Equipo caído</option>
+              <option value="device_degraded">Equipo degradado</option>
+              <option value="recovery">Recuperación</option>
+              <option value="interface_down">Interfaz caída</option>
+              <option value="service_down">Servicio caído</option>
+              <option value="snmp_alert">UPS / SNMP crítico</option>
+              <option value="metric_threshold">Umbral de métrica</option>
+              <option value="agent_stale">Agente sin reportar</option>
+              <option value="ssl_expiring">SSL por vencer</option>
+              <option value="rogue_host">Host desconocido</option>
+              <option value="mac_change">Cambio de MAC</option>
+              <option value="port_drift">Drift de puertos</option>
+              <option value="syslog_alert">Alerta syslog</option>
+            </select>
+            <input
+              value={tplCategory}
+              onChange={(e) => setTplCategory(e.target.value)}
+              placeholder="Categoría ticket (opcional, ej. caja)"
+              className="h-9 px-3 rounded-lg text-xs input-field"
+            />
+          </div>
+          <input
+            required
+            value={tplSubject}
+            onChange={(e) => setTplSubject(e.target.value)}
+            placeholder="Asunto / título"
+            className="w-full h-9 px-3 rounded-lg text-xs input-field"
+          />
+          <textarea
+            required
+            value={tplBody}
+            onChange={(e) => setTplBody(e.target.value)}
+            rows={8}
+            className="w-full px-3 py-2 rounded-lg text-xs font-mono-num input-field resize-y"
+            placeholder="Cuerpo con {{variables}}"
+          />
+          <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <input type="checkbox" checked={tplEnabled} onChange={(e) => setTplEnabled(e.target.checked)} />
+            Plantilla activa
+          </label>
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setTemplateModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">
+              Cancelar
+            </button>
+            <button type="submit" disabled={savingTpl} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+              {savingTpl ? 'Guardando…' : 'Guardar'}
+            </button>
           </div>
         </form>
       </Modal>

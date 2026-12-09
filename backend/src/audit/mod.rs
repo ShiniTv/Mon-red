@@ -757,8 +757,10 @@ pub async fn build_executive_report(
     .fetch_all(&state.pool)
     .await?;
 
+    let organization_name =
+        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
     Ok(AuditSummaryReport {
-        organization_name: state.config.server.organization_name.clone(),
+        organization_name,
         generated_at: Utc::now().to_rfc3339(),
         generated_by: generated_by.to_string(),
         period_days,
@@ -808,7 +810,25 @@ pub async fn export_executive_xlsx(
     let mut wb = Workbook::new();
     let header_fmt = Format::new().set_bold();
 
-    // Hoja 1: Inventario y SLA
+    // Portada con marca de empresa + producto
+    let cover = wb.add_worksheet();
+    let _ = cover.set_name("Portada");
+    let _ = cover.write_string_with_format(0, 0, "Empresa", &header_fmt);
+    let _ = cover.write_string(0, 1, &report.organization_name);
+    let _ = cover.write_string_with_format(1, 0, "Sistema", &header_fmt);
+    let _ = cover.write_string(1, 1, "MON-RED");
+    let _ = cover.write_string_with_format(2, 0, "Reporte", &header_fmt);
+    let _ = cover.write_string(
+        2,
+        1,
+        &format!("Ejecutivo de auditoría y SLA ({} días)", report.period_days),
+    );
+    let _ = cover.write_string_with_format(3, 0, "Generado", &header_fmt);
+    let _ = cover.write_string(3, 1, &report.generated_at);
+    let _ = cover.write_string_with_format(4, 0, "Emitido por", &header_fmt);
+    let _ = cover.write_string(4, 1, &report.generated_by);
+
+    // Hoja: Inventario y SLA
     let ws1 = wb.add_worksheet();
     let _ = ws1.set_name("Inventario y SLA");
     let cols1 = [

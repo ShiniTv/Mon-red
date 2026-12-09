@@ -208,7 +208,16 @@ pub fn build_router(state: AppState) -> Router {
             get(alerts::list_alert_rules).post(alerts::create_alert_rule),
         )
         .route("/alert-rules/{id}", delete(alerts::delete_alert_rule))
+        .route("/alert-policies", get(alerts::list_alert_policies))
+        .route(
+            "/alert-policies/{id}",
+            patch(alerts::patch_alert_policy),
+        )
         .route("/alert-deliveries", get(alerts::list_alert_deliveries))
+        .route(
+            "/alert-templates",
+            get(alerts::list_alert_templates).put(alerts::upsert_alert_template),
+        )
         .route(
             "/maintenance-windows",
             get(alerts::list_maintenance_windows).post(alerts::create_maintenance_window),
@@ -256,6 +265,22 @@ pub fn build_router(state: AppState) -> Router {
             get(crate::public_report::public_report_config),
         )
         .route(
+            "/public/branding/logo",
+            get(crate::branding::get_public_logo),
+        )
+        .route(
+            "/public/branding/mark",
+            get(crate::branding::get_public_mark),
+        )
+        .route(
+            "/public/branding/favicon",
+            get(crate::branding::get_public_favicon),
+        )
+        .route(
+            "/public/branding/apple-touch",
+            get(crate::branding::get_public_apple_touch),
+        )
+        .route(
             "/public/tickets",
             post(crate::public_report::create_public_ticket),
         )
@@ -263,6 +288,14 @@ pub fn build_router(state: AppState) -> Router {
             "/system/public-report",
             get(crate::public_report::get_public_report_admin)
                 .put(crate::public_report::set_public_report_admin),
+        )
+        .route(
+            "/system/branding",
+            get(crate::branding::get_branding_admin).put(crate::branding::set_branding_admin),
+        )
+        .route(
+            "/system/branding/logo",
+            post(crate::branding::upload_branding_logo).delete(crate::branding::delete_branding_logo),
         );
 
     // El panel embebido es mismo origen y no necesita CORS.
@@ -456,9 +489,11 @@ async fn system_info(
     let db_size_bytes = std::fs::metadata(&state.config.database.path)
         .map(|m| m.len())
         .unwrap_or(0);
+    let organization_name =
+        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
     Ok(Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
-        "organization_name": state.config.server.organization_name,
+        "organization_name": organization_name,
         "db_path": state.config.database.path,
         "db_size_bytes": db_size_bytes,
         "monitoring": state.config.monitoring,

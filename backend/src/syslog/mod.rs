@@ -1,4 +1,5 @@
-use crate::alerts::dispatch_incident_notifications;
+use crate::alerts::{dispatch_incident_notifications, render_alert_message};
+use std::collections::HashMap;
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp, Role};
 use crate::error::AppResult;
@@ -241,6 +242,16 @@ async fn handle_syslog_message(state: &AppState, source_ip: &str, raw: &str) {
                 None
             };
 
+            let mut vars: HashMap<&str, String> = HashMap::new();
+            vars.insert("device", label_host.clone());
+            vars.insert("ip", source_ip.to_string());
+            vars.insert("rule", rule.name.clone());
+            vars.insert(
+                "detail",
+                format!("Severidad {sev_label} ({severity}): {message}"),
+            );
+            let (subject, body) =
+                render_alert_message(&state.pool, "syslog_alert", None, &vars).await;
             dispatch_incident_notifications(
                 state,
                 incident_id.as_deref(),
@@ -248,11 +259,8 @@ async fn handle_syslog_message(state: &AppState, source_ip: &str, raw: &str) {
                 dev_match.as_ref().map(|d| d.2.as_str()),
                 dev_match.as_ref().and_then(|d| d.3.as_deref()),
                 &rule.alert_criticality,
-                &format!("[MON-RED SYSLOG] {} — {}", rule.name, label_host),
-                &format!(
-                    "Regla Syslog '{}' activada.\nOrigen: {}\nSeveridad Syslog: {} ({})\nMensaje: {}",
-                    rule.name, label_host, sev_label, severity, message
-                ),
+                &subject,
+                &body,
             )
             .await;
             break;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   AlertChannelRow,
   AlertDeliveryRow,
+  AlertPolicyRow,
   AlertRuleRow,
   AuditChainVerification,
   AuditLogEntry,
@@ -22,6 +23,7 @@ import type {
   IncidentDto,
   KnowledgeArticle,
   MaintenanceWindowRow,
+  AlertMessageTemplateRow,
   NetworkFindingRow,
   OnDutyOperator,
   RealtimeEvent,
@@ -462,7 +464,14 @@ export const api = {
       body: JSON.stringify(payload ?? { backups_manual_keep: 3, run_retention: true }),
     }),
   publicReportConfig: () =>
-    request<{ enabled: boolean; org_name: string }>('/api/public/report-config'),
+    request<{
+      enabled: boolean;
+      org_name: string;
+      logo_url?: string | null;
+      mark_url?: string | null;
+      favicon_url?: string | null;
+      apple_touch_url?: string | null;
+    }>('/api/public/report-config'),
   getPublicReportAdmin: () =>
     request<{ enabled: boolean; pin_configured: boolean; report_path: string }>(
       '/api/system/public-report'
@@ -472,6 +481,52 @@ export const api = {
       '/api/system/public-report',
       { method: 'PUT', body: JSON.stringify(payload) }
     ),
+  getBranding: () =>
+    request<{
+      display_name: string;
+      has_logo: boolean;
+      logo_url?: string | null;
+      mark_url?: string | null;
+      favicon_url?: string | null;
+      apple_touch_url?: string | null;
+      product_name: string;
+    }>('/api/system/branding'),
+  setBranding: (payload: { display_name: string }) =>
+    request<{
+      display_name: string;
+      has_logo: boolean;
+      logo_url?: string | null;
+      mark_url?: string | null;
+      favicon_url?: string | null;
+      apple_touch_url?: string | null;
+      product_name: string;
+    }>('/api/system/branding', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  uploadBrandingLogo: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestForm<{
+      display_name: string;
+      has_logo: boolean;
+      logo_url?: string | null;
+      mark_url?: string | null;
+      favicon_url?: string | null;
+      apple_touch_url?: string | null;
+      product_name: string;
+    }>('/api/system/branding/logo', form);
+  },
+  deleteBrandingLogo: () =>
+    request<{
+      display_name: string;
+      has_logo: boolean;
+      logo_url?: string | null;
+      mark_url?: string | null;
+      favicon_url?: string | null;
+      apple_touch_url?: string | null;
+      product_name: string;
+    }>('/api/system/branding/logo', { method: 'DELETE' }),
   createPublicTicket: (payload: {
     pin: string;
     requester_name: string;
@@ -482,17 +537,27 @@ export const api = {
     department?: string;
     location_text?: string;
     reported_hostname?: string;
-  }) =>
-    request<{
+    file?: File | null;
+  }) => {
+    const form = new FormData();
+    form.append('pin', payload.pin);
+    form.append('requester_name', payload.requester_name);
+    form.append('title', payload.title);
+    if (payload.description) form.append('description', payload.description);
+    if (payload.category) form.append('category', payload.category);
+    if (payload.priority) form.append('priority', payload.priority);
+    if (payload.department) form.append('department', payload.department);
+    if (payload.location_text) form.append('location_text', payload.location_text);
+    if (payload.reported_hostname) form.append('reported_hostname', payload.reported_hostname);
+    if (payload.file) form.append('file', payload.file);
+    return requestForm<{
       id: string;
       title: string;
       matched_device_name?: string | null;
       matched_mac?: string | null;
       client_ip?: string | null;
-    }>('/api/public/tickets', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    }>('/api/public/tickets', form);
+  },
   listDeviceTemplates: () => request<DeviceTemplate[]>('/api/devices/templates'),
   getSnapshotDiff: (id: string, otherId: string) =>
     request<SnapshotDiff>(
@@ -519,6 +584,7 @@ export const api = {
     id: string,
     payload: {
       name?: string;
+      config?: Record<string, unknown>;
       min_criticality?: string;
       escalation_level?: number;
       is_enabled?: boolean;
@@ -532,6 +598,18 @@ export const api = {
     request<{ ok: boolean }>(`/api/alert-channels/${id}`, { method: 'DELETE' }),
   testAlertChannel: (id: string) =>
     request<{ ok: boolean }>(`/api/alert-channels/${id}/test`, { method: 'POST' }),
+  listAlertTemplates: () => request<AlertMessageTemplateRow[]>('/api/alert-templates'),
+  upsertAlertTemplate: (payload: {
+    event_type: string;
+    category?: string;
+    subject_template: string;
+    body_template: string;
+    is_enabled?: boolean;
+  }) =>
+    request<AlertMessageTemplateRow>('/api/alert-templates', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
   listAlertRules: () => request<AlertRuleRow[]>('/api/alert-rules'),
   createAlertRule: (payload: {
     name: string;
@@ -540,6 +618,8 @@ export const api = {
     device_types?: string[];
     departments?: string[];
     min_criticality?: string;
+    escalation_after_min?: number;
+    renotify_interval_min?: number;
   }) =>
     request<AlertRuleRow>('/api/alert-rules', {
       method: 'POST',
@@ -547,6 +627,19 @@ export const api = {
     }),
   deleteAlertRule: (id: string) =>
     request<{ ok: boolean }>(`/api/alert-rules/${id}`, { method: 'DELETE' }),
+  listAlertPolicies: () => request<AlertPolicyRow[]>('/api/alert-policies'),
+  patchAlertPolicy: (
+    id: string,
+    payload: {
+      is_enabled?: boolean;
+      renotify_interval_min?: number;
+      channel_id?: string | null;
+    }
+  ) =>
+    request<AlertPolicyRow>(`/api/alert-policies/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   listAlertDeliveries: () => request<AlertDeliveryRow[]>('/api/alert-deliveries'),
   listMaintenanceWindows: () => request<MaintenanceWindowRow[]>('/api/maintenance-windows'),
   createMaintenanceWindow: (payload: {
@@ -558,6 +651,7 @@ export const api = {
     weekday?: number | null;
     start_time?: string | null;
     end_time?: string | null;
+    notify_on_transition?: boolean;
   }) =>
     request<MaintenanceWindowRow>('/api/maintenance-windows', {
       method: 'POST',

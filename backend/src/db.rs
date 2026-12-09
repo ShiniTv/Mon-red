@@ -4,8 +4,8 @@ use sqlx::SqlitePool;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-/// Debe coincidir con el número de la última migración en `migrations/` (0016 → 16).
-pub const EXPECTED_MIGRATION_VERSION: i64 = 16;
+/// Debe coincidir con el número de la última migración en `migrations/` (0019 → 19).
+pub const EXPECTED_MIGRATION_VERSION: i64 = 19;
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct PreflightCheck {

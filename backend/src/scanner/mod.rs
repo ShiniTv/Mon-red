@@ -1,4 +1,4 @@
-use crate::alerts::dispatch_incident_notifications;
+use crate::alerts::{dispatch_incident_notifications, render_alert_message};
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp, Role};
 use crate::error::{AppError, AppResult};
@@ -483,15 +483,23 @@ async fn record_finding(
         summary: summary.to_string(),
     });
 
+    let mut vars: HashMap<&str, String> = HashMap::new();
+    vars.insert("ip", ip.to_string());
+    vars.insert("mac", mac.unwrap_or("").to_string());
+    vars.insert("device", hostname.unwrap_or("").to_string());
+    vars.insert("detail", summary.to_string());
+    vars.insert("finding", finding_type.to_string());
+    let (subject, body) =
+        render_alert_message(&state.pool, finding_type, None, &vars).await;
     dispatch_incident_notifications(
         state,
-        None,
+        Some(&id),
         finding_type,
         None,
         None,
         severity,
-        &format!("[MON-RED AUDITORÍA] {}", finding_type.to_uppercase()),
-        summary,
+        &subject,
+        &body,
     )
     .await;
 }

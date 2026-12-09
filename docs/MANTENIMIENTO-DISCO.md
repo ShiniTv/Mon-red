@@ -7,8 +7,8 @@ Guía de instalación: [GUIA-INSTALACION.md](GUIA-INSTALACION.md).
 
 | Ruta | Contenido | Acción |
 |------|-----------|--------|
-| `backend\target\` | Caché de compilación Rust | `-BuildArtifacts` |
-| `agent\target\` | Caché del agente | `-BuildArtifacts` |
+| `build\` | Cache unificada de compilación Rust | `-BuildArtifacts` |
+| `backend\target\` / `agent\target\` | Restos antiguos (antes de `build\`) | `-BuildArtifacts` |
 | `frontend\node_modules\` | Dependencias de desarrollo | `-NodeModules` |
 | `dist\data\backups\` | Respaldos cifrados automáticos | `-OldBackups` / `keep_count` en toml |
 | `dist\data\backups-manual\` | Copias de reset/admin | `-OldBackups` |

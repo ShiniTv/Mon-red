@@ -404,21 +404,33 @@ fn priority_to_severity(priority: &str) -> &'static str {
 }
 
 pub(crate) async fn notify_ticket(state: &AppState, record: &ServiceRecordRow, event: &str) {
-    let subject = format!(
-        "[{}] Ticket: {}",
-        record.priority.to_uppercase(),
-        record.title
-    );
-    let body = format!(
-        "Evento: {event}\nCategoría: {}\nPrioridad: {}\nEstado: {}\nSolicitante: {}\nÁrea: {}\nUbicación: {}\n\n{}",
-        record.category,
-        record.priority,
-        record.status,
-        record.requester_name,
-        record.department,
-        record.location_text,
-        record.description
-    );
+    use crate::alerts::render_alert_message;
+    use std::collections::HashMap;
+
+    // Anti-abuso WhatsApp: created siempre (según reglas); updates solo high/critical.
+    let allow = match event {
+        "created" => true,
+        "assigned" | "status_changed" | "priority_changed" => {
+            matches!(record.priority.as_str(), "high" | "critical")
+        }
+        _ => false,
+    };
+    if !allow {
+        return;
+    }
+
+    let mut vars: HashMap<&str, String> = HashMap::new();
+    vars.insert("title", record.title.clone());
+    vars.insert("priority", record.priority.to_uppercase());
+    vars.insert("status", record.status.clone());
+    vars.insert("requester", record.requester_name.clone());
+    vars.insert("department", record.department.clone());
+    vars.insert("location", record.location_text.clone());
+    vars.insert("category", record.category.clone());
+    vars.insert("event", event.to_string());
+    vars.insert("description", record.description.clone());
+    let (subject, body) =
+        render_alert_message(&state.pool, "service_ticket", Some(&record.category), &vars).await;
     dispatch_incident_notifications(
         state,
         Some(&record.id),
@@ -1172,6 +1184,100 @@ fn process_image(
     })
 }
 
+/// Adjunta una imagen a un ticket sin sesión (portal público / internos).
+pub async fn attach_ticket_image(
+    state: &AppState,
+    service_id: &str,
+    bytes: &[u8],
+    original_filename: &str,
+    uploaded_by: &str,
+    kind: &str,
+    caption: &str,
+) -> AppResult<ServiceMediaRow> {
+    let record = fetch_record(&state.pool, service_id).await?;
+    if bytes.len() as u64 > state.config.media.max_upload_bytes {
+        return Err(AppError::BadRequest(format!(
+            "La imagen supera el límite de {} MB",
+            state.config.media.max_upload_bytes / (1024 * 1024)
+        )));
+    }
+    let kind = normalize_kind(Some(kind))?;
+    let caption: String = caption.chars().take(500).collect();
+    let original_filename: String = original_filename.chars().take(200).collect();
+
+    let processed = process_image(
+        bytes,
+        state.config.media.max_edge_px,
+        state.config.media.thumb_edge_px,
+        state.config.media.webp_quality,
+    )?;
+
+    let media_id = Uuid::new_v4().to_string();
+    let bucket = storage_bucket(record.device_id.as_deref());
+    let rel_full = format!("{bucket}/{service_id}/{media_id}.webp");
+    let rel_thumb = format!("{bucket}/{service_id}/{media_id}_thumb.webp");
+
+    let root = media_root(state);
+    let full_path = resolve_under_media(&root, &rel_full)?;
+    let thumb_path = resolve_under_media(&root, &rel_thumb)?;
+    if let Some(parent) = full_path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| AppError::Internal(format!("No se pudo crear carpeta media: {e}")))?;
+    }
+    std::fs::write(&full_path, &processed.full_bytes)
+        .map_err(|e| AppError::Internal(format!("No se pudo guardar imagen: {e}")))?;
+    std::fs::write(&thumb_path, &processed.thumb_bytes)
+        .map_err(|e| AppError::Internal(format!("No se pudo guardar miniatura: {e}")))?;
+
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        r#"
+        INSERT INTO service_media (
+            id, service_record_id, device_id, kind, caption, original_filename, content_type,
+            storage_path, thumb_path, byte_size, width, height, sha256,
+            uploaded_by, captured_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        "#,
+    )
+    .bind(&media_id)
+    .bind(service_id)
+    .bind(record.device_id.as_deref())
+    .bind(&kind)
+    .bind(&caption)
+    .bind(&original_filename)
+    .bind("image/webp")
+    .bind(&rel_full)
+    .bind(&rel_thumb)
+    .bind(processed.full_bytes.len() as i64)
+    .bind(processed.width as i64)
+    .bind(processed.height as i64)
+    .bind(&processed.sha256)
+    .bind(uploaded_by)
+    .bind(Option::<String>::None)
+    .bind(&now)
+    .execute(&state.pool)
+    .await?;
+
+    sqlx::query("UPDATE service_records SET updated_at = ? WHERE id = ?")
+        .bind(&now)
+        .bind(service_id)
+        .execute(&state.pool)
+        .await?;
+
+    sqlx::query_as::<_, ServiceMediaRow>(
+        r#"
+        SELECT id, service_record_id, device_id, kind, caption, original_filename, content_type,
+               storage_path, thumb_path, byte_size, width, height, sha256,
+               uploaded_by, captured_at, created_at
+        FROM service_media WHERE id = ?
+        "#,
+    )
+    .bind(&media_id)
+    .fetch_one(&state.pool)
+    .await
+    .map_err(Into::into)
+}
+
 pub async fn upload_service_media(
     State(state): State<AppState>,
     actor: AuthUser,
@@ -1239,64 +1345,16 @@ pub async fn upload_service_media(
         ));
     };
 
-    let processed = process_image(
+    let row = attach_ticket_image(
+        &state,
+        &service_id,
         &bytes,
-        state.config.media.max_edge_px,
-        state.config.media.thumb_edge_px,
-        state.config.media.webp_quality,
-    )?;
-
-    let media_id = Uuid::new_v4().to_string();
-    let bucket = storage_bucket(record.device_id.as_deref());
-    let rel_full = format!("{bucket}/{service_id}/{media_id}.webp");
-    let rel_thumb = format!("{bucket}/{service_id}/{media_id}_thumb.webp");
-
-    let root = media_root(&state);
-    let full_path = resolve_under_media(&root, &rel_full)?;
-    let thumb_path = resolve_under_media(&root, &rel_thumb)?;
-    if let Some(parent) = full_path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| AppError::Internal(format!("No se pudo crear carpeta media: {e}")))?;
-    }
-    std::fs::write(&full_path, &processed.full_bytes)
-        .map_err(|e| AppError::Internal(format!("No se pudo guardar imagen: {e}")))?;
-    std::fs::write(&thumb_path, &processed.thumb_bytes)
-        .map_err(|e| AppError::Internal(format!("No se pudo guardar miniatura: {e}")))?;
-
-    let now = Utc::now().to_rfc3339();
-    sqlx::query(
-        r#"
-        INSERT INTO service_media (
-            id, service_record_id, device_id, kind, caption, original_filename, content_type,
-            storage_path, thumb_path, byte_size, width, height, sha256,
-            uploaded_by, captured_at, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        "#,
+        &original_filename,
+        &actor.id,
+        &kind,
+        &caption,
     )
-    .bind(&media_id)
-    .bind(&service_id)
-    .bind(record.device_id.as_deref())
-    .bind(&kind)
-    .bind(&caption)
-    .bind(&original_filename)
-    .bind("image/webp")
-    .bind(&rel_full)
-    .bind(&rel_thumb)
-    .bind(processed.full_bytes.len() as i64)
-    .bind(processed.width as i64)
-    .bind(processed.height as i64)
-    .bind(&processed.sha256)
-    .bind(&actor.id)
-    .bind(Option::<String>::None)
-    .bind(&now)
-    .execute(&state.pool)
     .await?;
-
-    sqlx::query("UPDATE service_records SET updated_at = ? WHERE id = ?")
-        .bind(&now)
-        .bind(&service_id)
-        .execute(&state.pool)
-        .await?;
 
     record_audit(
         &state.pool,
@@ -1304,7 +1362,7 @@ pub async fn upload_service_media(
         &actor.username,
         "service_media.upload",
         "service_media",
-        Some(&media_id),
+        Some(&row.id),
         &format!(
             "Subió evidencia '{original_filename}' al ticket '{}'",
             record.title
@@ -1312,23 +1370,11 @@ pub async fn upload_service_media(
         Some(json!({
             "service_record_id": service_id,
             "kind": kind,
-            "bytes": processed.full_bytes.len(),
-            "sha256": processed.sha256,
+            "bytes": row.byte_size,
+            "sha256": row.sha256,
         })),
         ip.as_deref(),
     )
-    .await?;
-
-    let row = sqlx::query_as::<_, ServiceMediaRow>(
-        r#"
-        SELECT id, service_record_id, device_id, kind, caption, original_filename, content_type,
-               storage_path, thumb_path, byte_size, width, height, sha256,
-               uploaded_by, captured_at, created_at
-        FROM service_media WHERE id = ?
-        "#,
-    )
-    .bind(&media_id)
-    .fetch_one(&state.pool)
     .await?;
 
     Ok(Json(row))

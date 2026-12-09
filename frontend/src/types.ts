@@ -562,6 +562,24 @@ export interface AlertRuleRow {
   updated_at: string;
 }
 
+export interface AlertPolicyRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  relevance_rank: number;
+  event_types_json: string;
+  device_types_json: string;
+  min_severity: Criticality;
+  require_device_criticality?: string | null;
+  channel_id?: string | null;
+  renotify_interval_min: number;
+  is_enabled: number;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AlertDeliveryRow {
   id: string;
   incident_id?: string | null;
@@ -591,6 +609,17 @@ export interface MaintenanceWindowRow {
   is_enabled: number;
   created_by?: string | null;
   created_at: string;
+  notify_on_transition?: number;
+}
+
+export interface AlertMessageTemplateRow {
+  id: string;
+  event_type: string;
+  category: string;
+  subject_template: string;
+  body_template: string;
+  is_enabled: number;
+  updated_at: string;
 }
 
 export interface SnmpProfileRow {

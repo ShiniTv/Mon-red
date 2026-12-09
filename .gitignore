@@ -1,4 +1,5 @@
-# Rust build caches
+# Rust / build caches (compilar.ps1 usa build\cargo)
+/build/
 /backend/target/
 /agent/target/
 /target/
@@ -13,6 +14,7 @@
 mon-red.toml
 **/preflight-last.json
 archive-pre-reset-*/
+**/PIN-PORTAL-PUBLICO.txt
 
 # Frontend
 /frontend/node_modules/
@@ -32,6 +34,18 @@ archive-pre-reset-*/
 
 # Personal / scratch (do not version)
 Compilacion.txt
+
+# whatsapp-web.js bridge
+/integrations/whatsapp-webjs/.env
+/integrations/whatsapp-webjs/node_modules/
+/integrations/whatsapp-webjs/.wwebjs_auth/
+/integrations/whatsapp-webjs/.wwebjs_cache/
+
+
+# Agent / IDE skill packs (no forman parte del producto MON-RED)
+/.agents/
+/.cursor/
+/skills-lock.json
 
 # OS / Editor
 .DS_Store

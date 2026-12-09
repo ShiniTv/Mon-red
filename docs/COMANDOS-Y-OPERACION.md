@@ -79,20 +79,34 @@ Bases distintas: `backend\data` (dev) ≠ `dist\data` (portable).
 
 ---
 
-## Compilación release
+## Compilación release (flujo oficial)
+
+Desde la raíz del proyecto:
 
 ```powershell
 cd C:\Users\USUARIO\Documents\MON-RED
-powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
+
+# 1) Compilar (deja .exe en dist\; cache en build\)
+powershell -ExecutionPolicy Bypass -File .\compilar.ps1
+
+# 2) Probar
+powershell -ExecutionPolicy Bypass -File .\probar.ps1
 ```
 
-(Ajusta la ruta `cd` a la carpeta real del proyecto en esa PC.)
+Panel: `http://127.0.0.1:8440`.
 
-Genera:
+| Comando | Qué hace |
+|---------|----------|
+| `.\compilar.ps1` | Compila todo → actualiza `dist\mon-red.exe` y `dist\mon-red-agent.exe` |
+| `.\probar.ps1` | Arranca `dist\mon-red.exe` |
+| `.\scripts\build-release.ps1` | Igual que compilar (llamado por dentro); no hace falta usarlo a mano |
 
-- `dist\mon-red.exe`
-- `dist\mon-red-agent.exe`
-- `dist\mon-red.toml` (solo si no existía)
+Genera / actualiza:
+
+- `dist\mon-red.exe` — sistema
+- `dist\mon-red-agent.exe` — agente
+- `dist\mon-red.toml` — solo si no existía
+- `build\` — cache (se puede borrar; no es el sistema)
 
 Requisitos: Rust (cargo), Node.js/npm, toolchain Windows para enlazar.
 
@@ -104,7 +118,7 @@ Requisitos: Rust (cargo), Node.js/npm, toolchain Windows para enlazar.
 
 | Flag | Qué hace | ¿Borra la BD / el .exe? |
 |------|----------|-------------------------|
-| `-BuildArtifacts` | `cargo clean` en `backend` y `agent` (suelen ser cientos de MB / varios GB) | No |
+| `-BuildArtifacts` | Borra `build\` (cache) y restos `backend\target` / `agent\target` / `frontend\dist` | No |
 | `-NodeModules` | Borra `frontend\node_modules` | No |
 | `-OldBackups` | Deja N backups recientes en `data\backups` y `backups-manual` | No |
 | `-OrphanMedia` | Quita archivos en `data\media` sin fila en DB (pide `sqlite3`) | No |
@@ -197,10 +211,27 @@ cd dist
 
 ## Reportes públicos (PIN)
 
-1. Admin → **Sistema** → **Reportes públicos**: activar + definir PIN.  
-2. Comparte: `http://IP-DEL-SERVIDOR:8440/?mode=report`  
+1. Admin → **Sistema** → pestaña **Instancia** → **Reportes públicos**: definir PIN y activar.  
+2. Comparte: `http://IP-DEL-SERVIDOR:8440/?mode=report` (+ el PIN).  
 3. El personal ingresa el PIN y crea el ticket **sin cuenta**.  
-4. Queda IP, User-Agent, PC indicado y match de inventario (MAC si hay equipo con esa IP).
+4. Queda IP, User-Agent, PC indicado y match de inventario (MAC si hay equipo con esa IP).  
+5. (Opcional) Incidentes → Canales: WhatsApp (whatsapp-web.js) + Regla `Tickets de servicio`.  
+6. Historial / fotos: crear usuario rol **reporter** (portal con login), no el PIN público.
+
+### Checklist WhatsApp (whatsapp-web.js)
+
+Guía → [WHATSAPP-WEBJS.md](WHATSAPP-WEBJS.md) · resumen → [CHECKLIST-WHATSAPP.md](CHECKLIST-WHATSAPP.md).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\integrations\whatsapp-webjs\iniciar.ps1
+```
+
+1. Dejar la ventana abierta; escanear **QR** con WhatsApp empresa.  
+2. http://127.0.0.1:3001/status → `"ready": true`.  
+3. Incidentes → **Canales** → WhatsApp:  
+   URL `http://127.0.0.1:3001/message/sendText/monred`, API key de `integrations\whatsapp-webjs\.env`, destino número o `@g.us`.  
+4. **Probar** → Regla `Tickets de servicio` → criticidad canal **Todos** si aplica.  
+5. Plantillas en Incidentes → **Plantillas**.
 
 ---
 

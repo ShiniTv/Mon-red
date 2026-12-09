@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
+  Download,
   ImagePlus,
   MessageSquare,
   Play,
@@ -12,6 +15,7 @@ import {
   Trash2,
   Upload,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type {
@@ -214,8 +218,35 @@ export function ServicesPage({
   const [uploadKind, setUploadKind] = useState<ServiceMediaKind>('during');
   const [uploadCaption, setUploadCaption] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [lightbox, setLightbox] = useState<ServiceMediaDto | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState(1);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const detailMedia = detail?.media || [];
+  const lightboxItem =
+    lightboxIndex != null && detailMedia[lightboxIndex]
+      ? detailMedia[lightboxIndex]
+      : null;
+
+  useEffect(() => {
+    if (lightboxIndex == null) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+        setLightboxZoom(1);
+      } else if (e.key === 'ArrowLeft' && detailMedia.length > 1) {
+        setLightboxIndex((i) =>
+          i == null ? null : (i - 1 + detailMedia.length) % detailMedia.length
+        );
+        setLightboxZoom(1);
+      } else if (e.key === 'ArrowRight' && detailMedia.length > 1) {
+        setLightboxIndex((i) => (i == null ? null : (i + 1) % detailMedia.length));
+        setLightboxZoom(1);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIndex, detailMedia.length]);
 
   async function load(overrides?: { agenda?: '' | ServiceAgendaFilter }) {
     const agendaVal = overrides?.agenda !== undefined ? overrides.agenda : agenda;
@@ -727,9 +758,9 @@ export function ServicesPage({
                           </span>
                         )}
                         {row.media_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-500 font-medium">
                             <Camera className="w-3 h-3" />
-                            {row.media_count}
+                            {row.media_count} foto{row.media_count === 1 ? '' : 's'}
                           </span>
                         )}
                       </span>
@@ -772,6 +803,8 @@ export function ServicesPage({
             onClick={() => {
               setDetailId(null);
               setDetail(null);
+              setLightboxIndex(null);
+              setLightboxZoom(1);
             }}
           />
           <aside className="relative w-full max-w-xl h-full bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in">
@@ -793,6 +826,8 @@ export function ServicesPage({
                 onClick={() => {
                   setDetailId(null);
                   setDetail(null);
+                  setLightboxIndex(null);
+                  setLightboxZoom(1);
                 }}
                 className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer"
               >
@@ -886,73 +921,78 @@ export function ServicesPage({
                   )}
 
                   <section>
-                    <h3 className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
-                      Actividad
-                    </h3>
-                    <div className="space-y-3">
-                      {(detail.comments || []).length === 0 && (
-                        <p className="text-xs text-[var(--text-muted)]">Sin comentarios aún.</p>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <h3 className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                        Evidencias
+                      </h3>
+                      {detailMedia.length > 0 && (
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          {detailMedia.length} captura{detailMedia.length === 1 ? '' : 's'} · clic
+                          para ampliar
+                        </span>
                       )}
-                      {(detail.comments || []).map((c: ServiceCommentDto) => (
-                        <div
-                          key={c.id}
-                          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2.5"
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-xs font-medium">{c.author_name}</span>
-                            <span className="text-[10px] text-[var(--text-muted)] font-mono-num">
-                              {formatDateTime(c.created_at)}
-                            </span>
-                          </div>
-                          <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap">
-                            {c.body}
-                          </p>
-                        </div>
-                      ))}
                     </div>
-                    <form onSubmit={handleComment} className="mt-3 flex gap-2">
-                      <input
-                        value={commentBody}
-                        onChange={(e) => setCommentBody(e.target.value)}
-                        placeholder="Escribe una actualización…"
-                        className="flex-1 h-9 px-3 rounded-lg text-sm input-field"
-                      />
-                      <button
-                        type="submit"
-                        disabled={commentSaving || !commentBody.trim()}
-                        className="h-9 px-3 rounded-lg btn-primary text-xs cursor-pointer"
-                      >
-                        Enviar
-                      </button>
-                    </form>
-                  </section>
 
-                  <section>
-                    <h3 className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
-                      Evidencias
-                    </h3>
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      {(detail.media || []).map((m) => (
+                    {detailMedia.length > 0 && (
+                      <div className="space-y-3 mb-3">
                         <button
-                          key={m.id}
                           type="button"
-                          onClick={() => setLightbox(m)}
-                          className="relative w-20 h-20 rounded-lg overflow-hidden border border-[var(--border-hairline)] cursor-pointer group"
+                          onClick={() => {
+                            setLightboxIndex(0);
+                            setLightboxZoom(1);
+                          }}
+                          className="relative w-full rounded-xl overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-subtle)] cursor-pointer group text-left"
                         >
                           <img
-                            src={api.mediaThumbUrl(m.id)}
-                            alt={m.caption || m.original_filename}
-                            className="w-full h-full object-cover"
+                            src={api.mediaUrl(detailMedia[0].id)}
+                            alt={detailMedia[0].caption || detailMedia[0].original_filename}
+                            className="w-full max-h-64 object-contain bg-zinc-950/40"
                           />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/50 text-[9px] text-white px-1 py-0.5 truncate">
-                            {KIND_LABELS[m.kind] || m.kind}
-                          </span>
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                            <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/70 text-white text-xs">
+                              <ZoomIn className="w-3.5 h-3.5" />
+                              Ampliar
+                            </span>
+                          </div>
+                          <div className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-gradient-to-t from-black/70 to-transparent text-[11px] text-white truncate">
+                            {detailMedia[0].caption ||
+                              detailMedia[0].original_filename ||
+                              KIND_LABELS[detailMedia[0].kind] ||
+                              'Captura'}
+                          </div>
                         </button>
-                      ))}
-                      {(detail.media || []).length === 0 && (
-                        <p className="text-xs text-[var(--text-muted)]">Sin fotos.</p>
-                      )}
-                    </div>
+
+                        {detailMedia.length > 1 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            {detailMedia.slice(1).map((m, idx) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  setLightboxIndex(idx + 1);
+                                  setLightboxZoom(1);
+                                }}
+                                className="relative aspect-video rounded-xl overflow-hidden border border-[var(--border-hairline)] cursor-pointer group"
+                              >
+                                <img
+                                  src={api.mediaThumbUrl(m.id)}
+                                  alt={m.caption || m.original_filename}
+                                  className="w-full h-full object-cover"
+                                />
+                                <span className="absolute bottom-0 inset-x-0 bg-black/55 text-[9px] text-white px-1.5 py-0.5 truncate">
+                                  {KIND_LABELS[m.kind] || m.kind}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {detailMedia.length === 0 && (
+                      <p className="text-xs text-[var(--text-muted)] mb-3">Sin fotos.</p>
+                    )}
+
                     {canOperate && (
                       <div className="flex flex-wrap items-center gap-2">
                         <select
@@ -995,6 +1035,48 @@ export function ServicesPage({
                         </button>
                       </div>
                     )}
+                  </section>
+
+                  <section>
+                    <h3 className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
+                      Actividad
+                    </h3>
+                    <div className="space-y-3">
+                      {(detail.comments || []).length === 0 && (
+                        <p className="text-xs text-[var(--text-muted)]">Sin comentarios aún.</p>
+                      )}
+                      {(detail.comments || []).map((c: ServiceCommentDto) => (
+                        <div
+                          key={c.id}
+                          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-xs font-medium">{c.author_name}</span>
+                            <span className="text-[10px] text-[var(--text-muted)] font-mono-num">
+                              {formatDateTime(c.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap">
+                            {c.body}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <form onSubmit={handleComment} className="mt-3 flex gap-2">
+                      <input
+                        value={commentBody}
+                        onChange={(e) => setCommentBody(e.target.value)}
+                        placeholder="Escribe una actualización…"
+                        className="flex-1 h-9 px-3 rounded-lg text-sm input-field"
+                      />
+                      <button
+                        type="submit"
+                        disabled={commentSaving || !commentBody.trim()}
+                        className="h-9 px-3 rounded-lg btn-primary text-xs cursor-pointer"
+                      >
+                        Enviar
+                      </button>
+                    </form>
                   </section>
                 </>
               )}
@@ -1185,17 +1267,104 @@ export function ServicesPage({
         </form>
       </Modal>
 
-      {lightbox && (
+      {lightboxItem && lightboxIndex != null && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6 cursor-pointer"
-          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-50 bg-black/85 flex flex-col cursor-pointer"
+          onClick={() => {
+            setLightboxIndex(null);
+            setLightboxZoom(1);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vista de evidencia"
         >
-          <img
-            src={api.mediaUrl(lightbox.id)}
-            alt={lightbox.caption || lightbox.original_filename}
-            className="max-w-full max-h-full rounded-lg shadow-2xl"
+          <div
+            className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10"
             onClick={(e) => e.stopPropagation()}
-          />
+          >
+            <div className="min-w-0 text-sm text-white">
+              <div className="font-medium truncate">
+                {lightboxItem.caption ||
+                  lightboxItem.original_filename ||
+                  KIND_LABELS[lightboxItem.kind] ||
+                  'Evidencia'}
+              </div>
+              <div className="text-[11px] text-zinc-400">
+                {lightboxIndex + 1} / {detailMedia.length}
+                {lightboxItem.kind ? ` · ${KIND_LABELS[lightboxItem.kind] || lightboxItem.kind}` : ''}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                title="Zoom"
+                onClick={() => setLightboxZoom((z) => (z >= 2 ? 1 : z + 0.5))}
+                className="h-9 px-2.5 rounded-lg text-xs text-white hover:bg-white/10 cursor-pointer inline-flex items-center gap-1"
+              >
+                <ZoomIn className="w-4 h-4" />
+                {Math.round(lightboxZoom * 100)}%
+              </button>
+              <a
+                href={api.mediaUrl(lightboxItem.id)}
+                download={lightboxItem.original_filename || 'evidencia.webp'}
+                className="h-9 px-2.5 rounded-lg text-xs text-white hover:bg-white/10 inline-flex items-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Download className="w-4 h-4" />
+                Descargar
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setLightboxIndex(null);
+                  setLightboxZoom(1);
+                }}
+                className="h-9 w-9 rounded-lg text-white hover:bg-white/10 cursor-pointer inline-flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 relative flex items-center justify-center p-4 overflow-auto">
+            {detailMedia.length > 1 && (
+              <button
+                type="button"
+                aria-label="Anterior"
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-10 h-11 w-11 rounded-full bg-black/50 hover:bg-black/70 text-white cursor-pointer inline-flex items-center justify-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex(
+                    (lightboxIndex - 1 + detailMedia.length) % detailMedia.length
+                  );
+                  setLightboxZoom(1);
+                }}
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            <img
+              src={api.mediaUrl(lightboxItem.id)}
+              alt={lightboxItem.caption || lightboxItem.original_filename}
+              className="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform duration-150 ease-out"
+              style={{ transform: `scale(${lightboxZoom})` }}
+              onClick={(e) => e.stopPropagation()}
+            />
+            {detailMedia.length > 1 && (
+              <button
+                type="button"
+                aria-label="Siguiente"
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-10 h-11 w-11 rounded-full bg-black/50 hover:bg-black/70 text-white cursor-pointer inline-flex items-center justify-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % detailMedia.length);
+                  setLightboxZoom(1);
+                }}
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

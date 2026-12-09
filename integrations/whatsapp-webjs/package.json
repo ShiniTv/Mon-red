@@ -1,0 +1,19 @@
+{
+  "name": "mon-red-whatsapp-webjs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Puente WhatsApp (whatsapp-web.js) compatible con el canal WhatsApp de MON-RED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.1"
+  }
+}

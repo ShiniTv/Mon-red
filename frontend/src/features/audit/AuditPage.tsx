@@ -45,6 +45,7 @@ export function AuditPage({
 
   const [reportDays, setReportDays] = useState(30);
   const [report, setReport] = useState<AuditSummaryReport | null>(null);
+  const [reportLogoUrl, setReportLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [scheduled, setScheduled] = useState<ScheduledReportRow[]>([]);
@@ -70,7 +71,16 @@ export function AuditPage({
   async function loadReport(days = reportDays) {
     setLoading(true);
     try {
-      setReport(await api.executiveReport(days));
+      const [rep, branding] = await Promise.all([
+        api.executiveReport(days),
+        api.getBranding().catch(() => null),
+      ]);
+      setReport(rep);
+      setReportLogoUrl(
+        branding?.has_logo
+          ? branding.mark_url || branding.logo_url || null
+          : null
+      );
     } finally {
       setLoading(false);
     }
@@ -405,13 +415,25 @@ export function AuditPage({
               <>
                 {/* Report Header */}
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
-                  <div>
-                    <div className="text-[11px] uppercase tracking-widest text-[var(--text-muted)] font-semibold">
-                      Reporte Ejecutivo de Auditoría y SLA ({report.period_days} días)
+                  <div className="flex items-start gap-3 min-w-0">
+                    {reportLogoUrl && (
+                      <img
+                        src={reportLogoUrl}
+                        alt=""
+                        className="w-12 h-12 object-contain rounded-lg border border-[var(--border-hairline)] bg-white p-1 shrink-0 print:bg-white"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[11px] uppercase tracking-widest text-[var(--text-muted)] font-semibold">
+                        Reporte Ejecutivo de Auditoría y SLA ({report.period_days} días)
+                      </div>
+                      <h2 className="text-xl font-semibold tracking-tight mt-1">
+                        {report.organization_name}
+                      </h2>
+                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                        Generado con MON-RED
+                      </div>
                     </div>
-                    <h2 className="text-xl font-semibold tracking-tight mt-1">
-                      {report.organization_name}
-                    </h2>
                   </div>
                   <div className="text-right text-xs text-[var(--text-secondary)] font-mono-num">
                     <div>Generado: {formatDateTime(report.generated_at)}</div>

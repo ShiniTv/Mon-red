@@ -1,4 +1,5 @@
-use crate::alerts::dispatch_incident_notifications;
+use crate::alerts::{dispatch_incident_notifications, render_alert_message};
+use std::collections::HashMap;
 use crate::audit::record_audit;
 use crate::auth::{hash_token, AuthUser, ClientIp, Role};
 use crate::error::{AppError, AppResult};
@@ -194,6 +195,15 @@ pub async fn ingest_agent_telemetry(
                         started_at: now_str.clone(),
                     });
 
+                    let mut vars: HashMap<&str, String> = HashMap::new();
+                    vars.insert("device", dev.display_name.clone());
+                    vars.insert("ip", dev.ip_address.clone());
+                    vars.insert("service", s.name.clone());
+                    vars.insert("svc_type", "WINDOWS".into());
+                    vars.insert("target", s.name.clone());
+                    vars.insert("detail", "Servicio detenido (agente)".into());
+                    let (subject, body) =
+                        render_alert_message(&state.pool, "service_down", None, &vars).await;
                     dispatch_incident_notifications(
                         &state,
                         Some(&inc_id),
@@ -201,11 +211,8 @@ pub async fn ingest_agent_telemetry(
                         Some(&dev.device_type),
                         dev.department.as_deref(),
                         &dev.criticality,
-                        &format!("[MON-RED] SERVICIO DETENIDO: {} ({})", s.name, dev.display_name),
-                        &format!(
-                            "El agente MON-RED detectó que el servicio '{}' está detenido en '{}' ({}).",
-                            s.name, dev.display_name, dev.ip_address
-                        ),
+                        &subject,
+                        &body,
                     )
                     .await;
                 }
@@ -765,6 +772,15 @@ pub async fn evaluate_metric_thresholds(
                     started_at: now_str.clone(),
                 });
 
+                let mut vars: HashMap<&str, String> = HashMap::new();
+                vars.insert("device", device_name.to_string());
+                vars.insert("ip", device_ip.to_string());
+                vars.insert("metric", label.to_string());
+                vars.insert("value", format!("{:.1}{}", val, unit));
+                vars.insert("warn", format!("{:.0}{}", thr.warn_value, unit));
+                vars.insert("crit", format!("{:.0}{}", thr.crit_value, unit));
+                let (subject, body) =
+                    render_alert_message(&state.pool, "metric_threshold", None, &vars).await;
                 dispatch_incident_notifications(
                     state,
                     Some(&inc_id),
@@ -772,11 +788,8 @@ pub async fn evaluate_metric_thresholds(
                     Some(device_type),
                     department,
                     sev,
-                    &format!("[MON-RED] ALERTA {}: {}", label.to_uppercase(), device_name),
-                    &format!(
-                        "El equipo '{}' ({}) superó el umbral configurado.\nMétrica: {} = {:.1}{}\nUmbrales: Alerta {:.0}{} / Crítico {:.0}{}",
-                        device_name, device_ip, label, val, unit, thr.warn_value, unit, thr.crit_value, unit
-                    ),
+                    &subject,
+                    &body,
                 )
                 .await;
             }
@@ -844,6 +857,18 @@ pub async fn evaluate_metric_thresholds(
                 started_at: now_str.clone(),
             });
 
+            let mut vars: HashMap<&str, String> = HashMap::new();
+            vars.insert("device", device_name.to_string());
+            vars.insert("ip", device_ip.to_string());
+            vars.insert(
+                "detail",
+                format!(
+                    "UPS en batería ({:.0}% restante)",
+                    battery_pct.unwrap_or(0.0)
+                ),
+            );
+            let (subject, body) =
+                render_alert_message(&state.pool, "snmp_alert", None, &vars).await;
             dispatch_incident_notifications(
                 state,
                 Some(&inc_id),
@@ -851,13 +876,8 @@ pub async fn evaluate_metric_thresholds(
                 Some(device_type),
                 department,
                 "critical",
-                &format!("[MON-RED] CORTE ELÉCTRICO UPS: {}", device_name),
-                &format!(
-                    "La UPS '{}' ({}) está operando con BATERÍA ({:.0}% restante).",
-                    device_name,
-                    device_ip,
-                    battery_pct.unwrap_or(0.0)
-                ),
+                &subject,
+                &body,
             )
             .await;
         }

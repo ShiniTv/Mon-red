@@ -37,11 +37,13 @@ Los PCs de usuarios solo necesitan navegador y llegar por red al servidor.
 | `dist\mon-red.exe` | El sistema completo (servidor + panel) | **Sí** (en el servidor) |
 | `dist\mon-red.toml` | Configuración (puerto, host, respaldos) | No; solo se edita si hace falta |
 | `dist\data\` | Base de datos y respaldos | **No borrar** a la ligera |
-| `scripts\build-release.ps1` | Compila el sistema desde el código fuente | Solo si aún no tienes el `.exe` |
+| `compilar.ps1` | Compila el sistema → deja `.exe` en `dist\` | Solo desarrolladores / si aún no tienes el `.exe` |
+| `probar.ps1` | Arranca `dist\mon-red.exe` para probar | Desarrolladores |
+| `scripts\build-release.ps1` | Motor interno de `compilar.ps1` | No hace falta usarlo a mano |
 | `scripts\install-windows-service.ps1` | Deja MON-RED como servicio 24/7 + firewall | Opcional, solo servidor |
 | `scripts\backup-sqlite.ps1` | Respaldo manual de la base | Opcional |
 | `scripts\reset-admin-setup.ps1` | Borra usuarios para recrear el admin (conserva el resto de datos) | Solo si olvidaste la contraseña |
-| `scripts\prune-disk.ps1` | Libera espacio (target/, backups viejos, media huérfana) | Tras compilar o si la carpeta crece mucho |
+| `scripts\prune-disk.ps1` | Libera espacio (`build/`, backups viejos, media huérfana) | Tras compilar o si la carpeta crece mucho |
 | `scripts\factory-reset.ps1` | Wipe de datos para usar en otra empresa (conserva el `.exe`) | Solo con el servidor detenido |
 | `docs\COMANDOS-Y-OPERACION.md` | Cheatsheet de todos los comandos | Leer / copiar-pegar |
 | `docs\manual-operativo\index.html` | Manual de uso del día a día | Abrir en el navegador |
@@ -168,7 +170,8 @@ Necesitas instalados:
 Luego, en PowerShell desde la raíz del proyecto (si Windows bloquea scripts, usa **Bypass**):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
+powershell -ExecutionPolicy Bypass -File .\compilar.ps1
+powershell -ExecutionPolicy Bypass -File .\probar.ps1
 ```
 
 Al terminar encontrarás:
@@ -176,12 +179,13 @@ Al terminar encontrarás:
 - `dist\mon-red.exe` — servidor
 - `dist\mon-red-agent.exe` — agente opcional para equipos
 - `dist\mon-red.toml` — solo se crea si no existía
+- `build\` — cache de compilación (no es el sistema; se puede borrar)
 
 Después sigue el **Camino A**. No se genera instalador.
 
 ### Liberar espacio después de compilar
 
-Las carpetas `backend\target` y `agent\target` pueden ocupar varios GB. Cuando ya tengas el `.exe` en `dist\` y no estés compilando, desde la **raíz** del proyecto:
+La carpeta `build\` puede ocupar varios GB. Cuando ya tengas el `.exe` en `dist\` y no estés compilando, desde la **raíz** del proyecto:
 
 ```powershell
 cd C:\Users\USUARIO\Documents\MON-RED
@@ -217,7 +221,7 @@ Detalle y otros escenarios (servidor solo con `dist`, factory reset): [COMANDOS-
 | Otra PC no abre el panel | Firewall o `host` mal | `host = "0.0.0.0"` + regla TCP 8440 |
 | Quiero verificar que la instalación está sana | — | `cd dist` → `.\mon-red.exe --preflight` (informe en `data\preflight-last.json`) |
 | `.\scripts\....ps1` dice scripts deshabilitados | ExecutionPolicy de Windows | `powershell -ExecutionPolicy Bypass -File .\scripts\NOMBRE.ps1 ...` |
-| La carpeta del proyecto pesa varios GB | Caché Rust `target\` tras compilar | `prune-disk.ps1 -BuildArtifacts` con Bypass (ver §7) |
+| La carpeta del proyecto pesa varios GB | Cache `build\` tras compilar | `prune-disk.ps1 -BuildArtifacts` con Bypass (ver §7) |
 
 ### Cómo detener el servidor (modo portable)
 
