@@ -62,7 +62,7 @@ pub async fn system_preflight(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<crate::db::PreflightReport>> {
-    user.require_min_role(Role::Admin)?;
+    user.require_permission("settings.manage")?;
     let report = crate::db::run_preflight(&state.pool, &state.config.database.path).await;
     let _ = crate::db::write_preflight_report(&report, &state.config.database.path);
     Ok(Json(report))
@@ -70,8 +70,9 @@ pub async fn system_preflight(
 
 pub async fn system_health(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<SystemHealth>> {
+    user.require_permission("app.staff")?;
     let now = Utc::now().to_rfc3339();
     let last_cycle: Option<String> =
         sqlx::query_scalar("SELECT value FROM app_settings WHERE key = 'monitor_last_cycle_at'")
@@ -211,8 +212,9 @@ pub struct HandoffSummary {
 
 pub async fn get_handoff(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<HandoffSummary>> {
+    user.require_permission("handoff.view")?;
     let on_duty = crate::shifts::current_on_duty(&state.pool)
         .await
         .unwrap_or_default();
@@ -286,8 +288,9 @@ pub struct DeviceTemplate {
 
 pub async fn list_device_templates(
     _state: State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<DeviceTemplate>>> {
+    user.require_permission("devices.view")?;
     Ok(Json(vec![
         DeviceTemplate {
             id: "tpl-mikrotik-router".into(),
@@ -397,10 +400,11 @@ pub struct DeviceTrends {
 
 pub async fn get_device_trends(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(id): Path<String>,
     Query(q): Query<TrendsQuery>,
 ) -> AppResult<Json<DeviceTrends>> {
+    user.require_permission("devices.view")?;
     let days = q.days.unwrap_or(7).clamp(1, 90);
     let exists: Option<String> = sqlx::query_scalar("SELECT id FROM devices WHERE id = ?")
         .bind(&id)
@@ -471,7 +475,7 @@ pub async fn export_incident(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Response> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("incidents.operate")?;
 
     let ctx = crate::runbooks::get_incident_context_inner(&state, &id).await?;
 
@@ -535,17 +539,12 @@ pub async fn export_incident(
                 .as_bytes(),
         )
         .map_err(|e| AppError::Internal(e.to_string()))?;
-        let org_name = crate::branding::resolve_org_name(
-            &state.pool,
-            &state.config.server.organization_name,
-        )
-        .await;
         zip.start_file("readme.txt", opts)
             .map_err(|e| AppError::Internal(e.to_string()))?;
         zip.write_all(
             format!(
                 "Export forense MON-RED\nEmpresa: {}\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
-                org_name,
+                state.config.server.organization_name,
                 ctx.incident.title,
                 ctx.incident.device_name,
                 ctx.incident.device_ip,
@@ -621,11 +620,7 @@ pub async fn build_scheduled_report_body(
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
-            let org = crate::branding::resolve_org_name(
-                &state.pool,
-                &state.config.server.organization_name,
-            )
-            .await;
+            let org = &state.config.server.organization_name;
             let subject = format!("[MON-RED] Seguridad — {org}");
             let body = format!(
                 "Informe de seguridad ({days} días):\n• Hallazgos abiertos: {open_findings}\n• Hosts no inventariados (rogue): {rogues}\n• Cambios de MAC: {mac_changes}\n• Drift de puertos: {port_drift}\n\nRevisa Auditoría de Red → Hallazgos en MON-RED."
@@ -647,11 +642,7 @@ pub async fn build_scheduled_report_body(
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
-            let org = crate::branding::resolve_org_name(
-                &state.pool,
-                &state.config.server.organization_name,
-            )
-            .await;
+            let org = &state.config.server.organization_name;
             let subject = format!("[MON-RED] Accesos remotos — {org}");
             let body = format!(
                 "Informe de accesos remotos y diagnósticos ({days} días):\n• Sesiones remotas auditadas: {remotes}\n• Diagnósticos ejecutados: {diagnoses}\n\nDetalle en Reportes → Bitácora."
@@ -783,7 +774,7 @@ pub async fn system_disk_usage(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<DiskUsage>> {
-    user.require_min_role(Role::Admin)?;
+    user.require_permission("settings.manage")?;
     let db_bytes = std::fs::metadata(&state.config.database.path)
         .map(|m| m.len())
         .unwrap_or(0);
@@ -828,7 +819,7 @@ pub async fn system_prune(
     ClientIp(ip): ClientIp,
     Json(body): Json<PruneRequest>,
 ) -> AppResult<Json<PruneResult>> {
-    user.require_min_role(Role::Admin)?;
+    user.require_permission("settings.manage")?;
     let data = data_parent(&state.config.database.path);
     let manual_keep = body.backups_manual_keep.unwrap_or(3);
     let (manual_removed, manual_bytes) =

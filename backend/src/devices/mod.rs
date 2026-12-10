@@ -276,9 +276,10 @@ LEFT JOIN device_remote_access r ON r.device_id = d.id
 
 pub async fn list_devices(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(q): Query<DeviceFilterQuery>,
 ) -> AppResult<Json<Vec<DeviceDto>>> {
+    user.require_permission("devices.view")?;
     let search_pattern = q.search.as_deref().map(|s| format!("%{}%", s.trim()));
     let sql = format!(
         r#"
@@ -417,9 +418,10 @@ pub struct DeviceDetailResponse {
 
 pub async fn get_device_detail(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<DeviceDetailResponse>> {
+    user.require_permission("devices.view")?;
     let device = get_device_by_id(&state, &id).await?;
 
     let mut recent_checks = sqlx::query_as::<_, CheckSample>(
@@ -630,7 +632,7 @@ pub async fn create_device(
     ClientIp(ip): ClientIp,
     Json(payload): Json<UpsertDeviceRequest>,
 ) -> AppResult<Json<DeviceDto>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     validate_device_payload(&payload)?;
 
     let id = Uuid::new_v4().to_string();
@@ -834,7 +836,7 @@ pub async fn update_device(
     Path(id): Path<String>,
     Json(payload): Json<UpsertDeviceRequest>,
 ) -> AppResult<Json<DeviceDto>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     validate_device_payload(&payload)?;
 
     let existing = get_device_by_id(&state, &id).await?;
@@ -1067,7 +1069,7 @@ pub async fn delete_device(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let existing = get_device_by_id(&state, &id).await?;
 
     sqlx::query("DELETE FROM devices WHERE id = ?")
@@ -1113,9 +1115,10 @@ pub struct CreateServiceRequest {
 
 pub async fn list_device_services(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(device_id): Path<String>,
 ) -> AppResult<Json<Vec<DeviceServiceRow>>> {
+    user.require_permission("devices.view")?;
     let rows = sqlx::query_as::<_, DeviceServiceRow>(
         r#"
         SELECT id, device_id, name, service_type, target, expected_status, expected_keyword,
@@ -1139,7 +1142,7 @@ pub async fn create_device_service(
     Path(device_id): Path<String>,
     Json(payload): Json<CreateServiceRequest>,
 ) -> AppResult<Json<DeviceServiceRow>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let dev = get_device_by_id(&state, &device_id).await?;
     if !matches!(
         payload.service_type.as_str(),
@@ -1224,7 +1227,7 @@ pub async fn delete_device_service(
     ClientIp(ip): ClientIp,
     Path((device_id, service_id)): Path<(String, String)>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     sqlx::query("DELETE FROM device_services WHERE id = ? AND device_id = ?")
         .bind(&service_id)
         .bind(&device_id)
@@ -1255,7 +1258,7 @@ pub async fn generate_agent_token(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let dev = get_device_by_id(&state, &id).await?;
     let raw_token = format!("mra_{}", generate_token());
     let token_hash = hash_token(&raw_token);
@@ -1304,7 +1307,7 @@ pub async fn import_devices_csv(
     ClientIp(ip): ClientIp,
     Json(payload): Json<BulkImportRequest>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let mut rdr = csv::ReaderBuilder::new()
         .flexible(true)
         .trim(csv::Trim::All)
@@ -1440,8 +1443,9 @@ pub struct TopologyEdge {
 
 pub async fn get_topology(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Value>> {
+    user.require_permission("topology.view")?;
     #[derive(sqlx::FromRow)]
     struct Row {
         id: String,
@@ -1520,7 +1524,7 @@ pub async fn trigger_check_now(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let _ = get_device_by_id(&state, &id).await?;
     let _ = state.monitor_tx.try_send(MonitorCommand::CheckDeviceNow(id.clone()));
     let _ = state.monitor_tx.try_send(MonitorCommand::PollSnmpNow(id));
@@ -1531,7 +1535,7 @@ pub async fn trigger_check_all(
     State(state): State<AppState>,
     actor: AuthUser,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let _ = state.monitor_tx.try_send(MonitorCommand::CheckAllNow);
     Ok(Json(json!({ "queued": true })))
 }
@@ -1558,8 +1562,9 @@ pub struct FleetOverview {
 
 pub async fn get_overview(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<FleetOverview>> {
+    user.require_any_permission(&["overview.view", "noc.view"])?;
     #[derive(sqlx::FromRow)]
     struct Row {
         device_type: String,

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 /// Debe coincidir con el número de la última migración en `migrations/` (0019 → 19).
-pub const EXPECTED_MIGRATION_VERSION: i64 = 19;
+pub const EXPECTED_MIGRATION_VERSION: i64 = 20;
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct PreflightCheck {

@@ -81,6 +81,7 @@ export function CommandPalette({
   onQuickPing,
   onQuickRemote,
   canOperate,
+  canViewSection,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -91,6 +92,7 @@ export function CommandPalette({
   onQuickPing: (id: string) => void;
   onQuickRemote: (device: DeviceDto, tool: string) => void;
   canOperate: boolean;
+  canViewSection?: (section: NavSection) => boolean;
 }) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -107,7 +109,9 @@ export function CommandPalette({
 
   if (!open) return null;
 
-  const allowed = new Set(sectionsForEnv(appEnv));
+  const allowed = new Set(
+    sectionsForEnv(appEnv).filter((section) => (canViewSection ? canViewSection(section) : true))
+  );
   const showNetworkDevices = appEnv === 'network' && devices.length > 0;
 
   return (

@@ -5,7 +5,6 @@ mod alerts;
 mod api;
 mod audit;
 mod auth;
-mod branding;
 mod config;
 mod crypto;
 mod db;
@@ -27,6 +26,8 @@ mod syslog;
 mod tray;
 mod local_control;
 mod public_report;
+mod permissions;
+mod roles;
 
 use crate::config::AppConfig;
 use crate::crypto::SecretBox;

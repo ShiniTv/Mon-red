@@ -117,6 +117,8 @@ pub struct AuthUser {
     pub email: Option<String>,
     pub role: String,
     pub totp_enabled: bool,
+    #[serde(default)]
+    pub permissions: Vec<String>,
 }
 
 impl AuthUser {
@@ -124,13 +126,60 @@ impl AuthUser {
         Role::from_str(&self.role)
     }
 
-    pub fn require_min_role(&self, min_role: Role) -> AppResult<()> {
-        if self.role_enum().rank() >= min_role.rank() {
+    pub fn has_permission(&self, permission: &str) -> bool {
+        self.permissions.iter().any(|item| item == permission)
+    }
+
+    pub fn require_permission(&self, permission: &str) -> AppResult<()> {
+        if self.has_permission(permission) {
             Ok(())
         } else {
             Err(AppError::Forbidden)
         }
     }
+
+    pub fn require_any_permission(&self, permissions: &[&str]) -> AppResult<()> {
+        if permissions.iter().any(|permission| self.has_permission(permission)) {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden)
+        }
+    }
+
+    pub fn require_min_role(&self, min_role: Role) -> AppResult<()> {
+        let allowed = match min_role {
+            Role::Reporter => true,
+            Role::Auditor => self.has_permission("app.staff"),
+            Role::Technician => {
+                self.has_permission("devices.operate")
+                    || self.has_permission("tickets.operate")
+                    || self.has_permission("incidents.operate")
+                    || self.has_permission("scanner.operate")
+                    || self.has_permission("devices.remote")
+            }
+            Role::Admin => {
+                self.has_permission("settings.manage")
+                    || self.has_permission("users.manage")
+                    || self.has_permission("roles.manage")
+                    || self.has_permission("incidents.manage")
+            }
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden)
+        }
+    }
+}
+
+pub async fn with_permissions(
+    pool: &sqlx::SqlitePool,
+    mut user: AuthUser,
+) -> AuthUser {
+    user.permissions = crate::permissions::effective_permissions(pool, &user.id, &user.role)
+        .await
+        .unwrap_or_default();
+    user
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -178,14 +227,19 @@ impl FromRequestParts<AppState> for AuthUser {
             return Err(AppError::Unauthorized);
         }
 
-        Ok(AuthUser {
-            id: row.id,
-            username: row.username,
-            full_name: row.full_name,
-            email: row.email,
-            role: row.role,
-            totp_enabled: row.totp_enabled != 0,
-        })
+        Ok(with_permissions(
+            &state.pool,
+            AuthUser {
+                id: row.id,
+                username: row.username,
+                full_name: row.full_name,
+                email: row.email,
+                role: row.role,
+                totp_enabled: row.totp_enabled != 0,
+                permissions: Vec::new(),
+            },
+        )
+        .await)
     }
 }
 
@@ -303,16 +357,20 @@ pub async fn auth_status(
             email: r.email,
             role: r.role,
             totp_enabled: r.totp_enabled != 0,
+            permissions: Vec::new(),
         })
     } else {
         None
     };
+    let user = if let Some(user) = user {
+        Some(with_permissions(&state.pool, user).await)
+    } else {
+        None
+    };
 
-    let organization_name =
-        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
     Ok(Json(AuthStatusResponse {
         needs_setup: count == 0,
-        organization_name,
+        organization_name: state.config.server.organization_name.clone(),
         user,
     }))
 }
@@ -395,14 +453,19 @@ pub async fn setup_initial_admin(
     let jar = create_session_cookie(&state, &id, ip.as_deref(), ua.as_deref(), jar).await?;
     Ok((
         jar,
-        Json(AuthUser {
-            id,
-            username,
-            full_name,
-            email: payload.email,
-            role: "admin".to_string(),
-            totp_enabled: false,
-        }),
+        Json(with_permissions(
+            &state.pool,
+            AuthUser {
+                id,
+                username,
+                full_name,
+                email: payload.email,
+                role: "admin".to_string(),
+                totp_enabled: false,
+                permissions: Vec::new(),
+            },
+        )
+        .await),
     ))
 }
 
@@ -548,14 +611,21 @@ pub async fn login(
     let jar = create_session_cookie(&state, &user.id, ip.as_deref(), ua.as_deref(), jar).await?;
     Ok((
         jar,
-        Json(AuthUser {
-            id: user.id,
-            username: user.username,
-            full_name: user.full_name,
-            email: user.email,
-            role: user.role,
-            totp_enabled: user.totp_enabled != 0,
-        }),
+        Json(
+            with_permissions(
+                &state.pool,
+                AuthUser {
+                    id: user.id,
+                    username: user.username,
+                    full_name: user.full_name,
+                    email: user.email,
+                    role: user.role,
+                    totp_enabled: user.totp_enabled != 0,
+                    permissions: Vec::new(),
+                },
+            )
+            .await,
+        ),
     ))
 }
 
@@ -702,7 +772,7 @@ pub async fn list_users(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<UserRow>>> {
-    user.require_min_role(Role::Admin)?;
+    user.require_permission("users.manage")?;
     let rows = sqlx::query_as::<_, UserRow>(
         r#"
         SELECT id, username, full_name, email, role, is_active, created_at, last_login_at
@@ -727,12 +797,15 @@ pub async fn list_operators(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<OperatorRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_any_permission(&["tickets.operate", "incidents.operate"])?;
     let rows = sqlx::query_as::<_, OperatorRow>(
         r#"
         SELECT id, full_name, role
         FROM users
-        WHERE is_active = 1 AND role IN ('admin', 'technician')
+        WHERE is_active = 1 AND (
+            role IN ('admin', 'technician')
+            OR role IN (SELECT role_key FROM role_permissions WHERE permission IN ('tickets.operate', 'incidents.operate'))
+        )
         ORDER BY full_name ASC
         "#,
     )
@@ -756,13 +829,16 @@ pub async fn create_user(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateUserRequest>,
 ) -> AppResult<Json<UserRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("users.manage")?;
 
-    if !matches!(
-        payload.role.as_str(),
-        "admin" | "technician" | "auditor" | "reporter"
-    ) {
+    if !crate::roles::role_exists(&state.pool, payload.role.as_str()).await {
         return Err(AppError::BadRequest("Rol inválido".to_string()));
+    }
+    let granted = crate::permissions::role_permissions(&state.pool, payload.role.as_str()).await?;
+    for permission in &granted {
+        if !actor.has_permission(permission) {
+            return Err(AppError::Forbidden);
+        }
     }
     let username = payload.username.trim().to_string();
     if username.len() < 3 || payload.password.len() < 8 {
@@ -840,7 +916,7 @@ pub async fn update_user(
     Path(id): Path<String>,
     Json(payload): Json<UpdateUserRequest>,
 ) -> AppResult<Json<UserRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("users.manage")?;
 
     let existing = sqlx::query_as::<_, UserRow>(
         "SELECT id, username, full_name, email, role, is_active, created_at, last_login_at FROM users WHERE id = ?",
@@ -850,22 +926,77 @@ pub async fn update_user(
     .await?
     .ok_or_else(|| AppError::NotFound("Usuario no encontrado".to_string()))?;
 
-    let new_role = payload.role.unwrap_or(existing.role.clone());
-    if !matches!(
-        new_role.as_str(),
-        "admin" | "technician" | "auditor" | "reporter"
-    ) {
+    let new_role = payload.role.clone().unwrap_or(existing.role.clone());
+    if !crate::roles::role_exists(&state.pool, new_role.as_str()).await {
         return Err(AppError::BadRequest("Rol inválido".to_string()));
+    }
+    if payload.role.is_some() {
+        let granted = crate::permissions::role_permissions(&state.pool, new_role.as_str()).await?;
+        for permission in &granted {
+            if !actor.has_permission(permission) {
+                return Err(AppError::Forbidden);
+            }
+        }
     }
     let new_active = payload
         .is_active
         .map(|b| if b { 1 } else { 0 })
         .unwrap_or(existing.is_active);
 
-    if actor.id == id && (new_active == 0 || new_role != "admin") {
+    if actor.id == id && new_active == 0 {
         return Err(AppError::BadRequest(
-            "No puedes desactivar tu propia cuenta ni quitarte el rol de administrador".to_string(),
+            "No puedes desactivar tu propia cuenta".to_string(),
         ));
+    }
+    if actor.id == id && new_role != existing.role {
+        let next = crate::permissions::effective_permissions(&state.pool, &id, &new_role).await?;
+        if actor.has_permission("roles.manage") && !next.iter().any(|p| p == "roles.manage") {
+            return Err(AppError::BadRequest(
+                "No puedes quitarte la gestión de roles".to_string(),
+            ));
+        }
+    }
+    let currently_manages_roles = crate::permissions::effective_permissions(&state.pool, &id, &existing.role)
+        .await?
+        .iter()
+        .any(|p| p == "roles.manage");
+    if currently_manages_roles && existing.is_active == 1 {
+        let next_perms = crate::permissions::effective_permissions(&state.pool, &id, &new_role).await?;
+        let keeps_manage = new_active == 1 && next_perms.iter().any(|p| p == "roles.manage");
+        if !keeps_manage {
+            let others = sqlx::query_as::<_, (String, String)>(
+                "SELECT id, role FROM users WHERE is_active = 1 AND id != ?",
+            )
+            .bind(&id)
+            .fetch_all(&state.pool)
+            .await?;
+            let mut remaining = 0;
+            for (other_id, other_role) in others {
+                let perms = crate::permissions::effective_permissions(&state.pool, &other_id, &other_role).await?;
+                if perms.iter().any(|p| p == "roles.manage") {
+                    remaining += 1;
+                }
+            }
+            if remaining == 0 {
+                return Err(AppError::BadRequest(
+                    "Debe quedar al menos un usuario activo que pueda gestionar roles".to_string(),
+                ));
+            }
+        }
+    }
+
+    if existing.role == "admin" && (new_role != "admin" || new_active == 0) {
+        let admins = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1 AND id != ?",
+        )
+        .bind(&id)
+        .fetch_one(&state.pool)
+        .await?;
+        if admins == 0 {
+            return Err(AppError::BadRequest(
+                "Debe quedar al menos un administrador activo".to_string(),
+            ));
+        }
     }
 
     let now = Utc::now().to_rfc3339();
@@ -950,7 +1081,7 @@ pub async fn delete_user(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("users.manage")?;
     if actor.id == id {
         return Err(AppError::BadRequest(
             "No puedes eliminar tu propio usuario".to_string(),
@@ -964,6 +1095,45 @@ pub async fn delete_user(
     .fetch_optional(&state.pool)
     .await?
     .ok_or_else(|| AppError::NotFound("Usuario no encontrado".to_string()))?;
+
+    let manages_roles = crate::permissions::effective_permissions(&state.pool, &id, &existing.role)
+        .await?
+        .iter()
+        .any(|p| p == "roles.manage");
+    if manages_roles && existing.is_active == 1 {
+        let others = sqlx::query_as::<_, (String, String)>(
+            "SELECT id, role FROM users WHERE is_active = 1 AND id != ?",
+        )
+        .bind(&id)
+        .fetch_all(&state.pool)
+        .await?;
+        let mut remaining = 0;
+        for (other_id, other_role) in others {
+            let perms = crate::permissions::effective_permissions(&state.pool, &other_id, &other_role).await?;
+            if perms.iter().any(|p| p == "roles.manage") {
+                remaining += 1;
+            }
+        }
+        if remaining == 0 {
+            return Err(AppError::BadRequest(
+                "Debe quedar al menos un usuario activo que pueda gestionar roles".to_string(),
+            ));
+        }
+    }
+
+    if existing.role == "admin" && existing.is_active == 1 {
+        let admins = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1 AND id != ?",
+        )
+        .bind(&id)
+        .fetch_one(&state.pool)
+        .await?;
+        if admins == 0 {
+            return Err(AppError::BadRequest(
+                "Debe quedar al menos un administrador activo".to_string(),
+            ));
+        }
+    }
 
     sqlx::query("DELETE FROM users WHERE id = ?")
         .bind(&id)
@@ -1145,13 +1315,7 @@ pub async fn begin_totp_setup(
         .with_step_duration(30)
         .with_secret(secret)
         .with_account_name(actor.username.clone())
-        .with_issuer(Some(
-            crate::branding::resolve_org_name(
-                &state.pool,
-                &state.config.server.organization_name,
-            )
-            .await,
-        ))
+        .with_issuer(Some(state.config.server.organization_name.clone()))
         .build()
         .map_err(|e| AppError::Internal(e.to_string()))?;
     let url = totp

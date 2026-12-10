@@ -153,7 +153,7 @@ pub async fn run_subnet_scan(
     ClientIp(ip): ClientIp,
     Json(payload): Json<ScanRequest>,
 ) -> AppResult<Json<ScanResponse>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("scanner.operate")?;
 
     let ports = payload
         .ports
@@ -570,8 +570,9 @@ pub struct CreateScheduleRequest {
 
 pub async fn list_scan_schedules(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<ScanScheduleRow>>> {
+    user.require_permission("scanner.view")?;
     let rows = sqlx::query_as::<_, ScanScheduleRow>(
         "SELECT id, name, cidr, ports_json, interval_min, alert_on_rogue, alert_on_mac_change, alert_on_port_drift, is_enabled, last_run_at, created_at FROM scan_schedules ORDER BY created_at DESC",
     )
@@ -586,7 +587,7 @@ pub async fn create_scan_schedule(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateScheduleRequest>,
 ) -> AppResult<Json<ScanScheduleRow>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("scanner.operate")?;
     let _ = expand_scan_target(payload.cidr.trim())?;
 
     let id = Uuid::new_v4().to_string();
@@ -635,7 +636,7 @@ pub async fn delete_scan_schedule(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("scanner.operate")?;
     sqlx::query("DELETE FROM scan_schedules WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -645,8 +646,9 @@ pub async fn delete_scan_schedule(
 
 pub async fn list_scan_snapshots(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<ScanSnapshotRow>>> {
+    user.require_permission("scanner.view")?;
     let rows = sqlx::query_as::<_, ScanSnapshotRow>(
         "SELECT id, cidr, scanned_hosts, active_hosts_count, rogue_count, changes_count, duration_ms, created_at FROM scan_snapshots ORDER BY created_at DESC LIMIT 30",
     )
@@ -704,10 +706,11 @@ fn ports_label(v: &Value) -> String {
 
 pub async fn diff_scan_snapshots(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(id): Path<String>,
     Query(q): Query<SnapshotDiffQuery>,
 ) -> AppResult<Json<SnapshotDiff>> {
+    user.require_permission("scanner.view")?;
     let other_id = q.other_id.trim().to_string();
     if other_id.is_empty() {
         return Err(AppError::BadRequest("Falta other_id".into()));
@@ -800,9 +803,10 @@ pub struct FindingsQuery {
 
 pub async fn list_network_findings(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(q): Query<FindingsQuery>,
 ) -> AppResult<Json<Vec<NetworkFindingRow>>> {
+    user.require_permission("scanner.view")?;
     let rows = sqlx::query_as::<_, NetworkFindingRow>(
         r#"
         SELECT id, finding_type, severity, ip_address, mac_address, hostname, device_id,
@@ -832,7 +836,7 @@ pub async fn update_network_finding(
     Path(id): Path<String>,
     Json(payload): Json<UpdateFindingRequest>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("scanner.operate")?;
     if !matches!(
         payload.status.as_str(),
         "open" | "acknowledged" | "resolved" | "ignored"

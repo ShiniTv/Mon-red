@@ -335,9 +335,10 @@ async fn choose_runbook(
 
 pub async fn get_incident_context(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<IncidentContext>> {
+    user.require_permission("incidents.view")?;
     Ok(Json(get_incident_context_inner(&state, &id).await?))
 }
 
@@ -989,8 +990,9 @@ fn suggest_auto_checked_steps(
 
 pub async fn list_runbooks(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<RunbookDto>>> {
+    user.require_permission("incidents.view")?;
     let rows = sqlx::query_as::<_, RunbookDb>(
         r#"
         SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at
@@ -1022,7 +1024,7 @@ pub async fn create_runbook(
     ClientIp(ip): ClientIp,
     Json(payload): Json<UpsertRunbookRequest>,
 ) -> AppResult<Json<RunbookDto>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let name = payload.name.trim().to_string();
     if name.is_empty() || name.chars().count() > 80 {
         return Err(AppError::BadRequest(
@@ -1082,7 +1084,7 @@ pub async fn update_runbook(
     Path(id): Path<String>,
     Json(payload): Json<UpsertRunbookRequest>,
 ) -> AppResult<Json<RunbookDto>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, RunbookDb>(
         "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = ?",
     )
@@ -1152,7 +1154,7 @@ pub async fn delete_runbook(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, RunbookDb>(
         "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = ?",
     )
@@ -1203,7 +1205,7 @@ pub async fn toggle_incident_step(
     Path(id): Path<String>,
     Json(payload): Json<StepToggleRequest>,
 ) -> AppResult<Json<StepToggleResponse>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("incidents.operate")?;
     if payload.step_index < 0 {
         return Err(AppError::BadRequest("Paso inválido".into()));
     }

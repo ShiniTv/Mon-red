@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'technician' | 'auditor' | 'reporter';
+export type UserRole = string;
 
 export interface AuthUser {
   id: string;
@@ -7,6 +7,46 @@ export interface AuthUser {
   email?: string | null;
   role: UserRole;
   totp_enabled?: boolean;
+  permissions?: string[];
+}
+
+export function hasPermission(
+  user: { permissions?: string[] } | null | undefined,
+  key: string
+): boolean {
+  return !!user?.permissions?.includes(key);
+}
+
+export interface RoleDto {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  is_system: boolean;
+  user_count: number;
+  permissions: string[];
+}
+
+export interface PermissionDef {
+  key: string;
+  group: string;
+  label: string;
+}
+
+export interface UserPermissionState {
+  user_id: string;
+  role: string;
+  role_permissions: string[];
+  overrides: Array<{ permission: string; effect: 'grant' | 'deny' }>;
+  effective: string[];
+}
+
+export interface IssueSummaryRow {
+  key: string;
+  label: string;
+  total: number;
+  active: number;
+  critical_active: number;
 }
 
 export interface AuthStatusResponse {
@@ -1019,6 +1059,7 @@ export interface ServiceRecordDto {
   updated_at: string;
   closed_at?: string | null;
   sla_due_at?: string | null;
+  issue_key?: string;
   media_count: number;
   comment_count: number;
 }

@@ -40,7 +40,7 @@ pub async fn launch_remote_session(
     Path(id): Path<String>,
     Json(payload): Json<RemoteLaunchRequest>,
 ) -> AppResult<Json<RemoteLaunchResponse>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.remote")?;
     let device = get_device_by_id(&state, &id).await?;
     let ra = &device.remote_access;
 
@@ -189,7 +189,7 @@ pub async fn download_rdp_file(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<impl IntoResponse> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.remote")?;
     let device = get_device_by_id(&state, &id).await?;
     let ra = &device.remote_access;
 

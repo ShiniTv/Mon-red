@@ -9,9 +9,8 @@ import {
   KeyRound,
   Monitor,
   Network,
-  Building2,
-  ImagePlus,
   Plus,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -32,8 +31,12 @@ import type {
   TotpSetupResponse,
   UserRole,
   UserRow,
+  RoleDto,
+  PermissionDef,
 } from '../../types';
+import { hasPermission } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import { RolesPermissionsPanel } from './RolesPermissionsPanel';
 
 const METRIC_LABELS: Record<string, string> = {
   cpu_pct: 'CPU',
@@ -55,7 +58,9 @@ export function SettingsPage({
   currentUser: AuthUser;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }) {
-  const isAdmin = currentUser.role === 'admin';
+  const isAdmin = hasPermission(currentUser, 'settings.manage');
+  const canManageUsers = hasPermission(currentUser, 'users.manage');
+  const canManageRoles = hasPermission(currentUser, 'roles.manage');
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [health, setHealth] = useState<SystemHealth | null>(null);
   const [preflight, setPreflight] = useState<PreflightReport | null>(null);
@@ -71,12 +76,14 @@ export function SettingsPage({
   const [publicReportPin, setPublicReportPin] = useState('');
   const [publicReportConfigured, setPublicReportConfigured] = useState(false);
   const [publicReportSaving, setPublicReportSaving] = useState(false);
-  const [brandingName, setBrandingName] = useState('');
-  const [brandingHasLogo, setBrandingHasLogo] = useState(false);
-  const [brandingLogoUrl, setBrandingLogoUrl] = useState<string | null>(null);
-  const [brandingMarkUrl, setBrandingMarkUrl] = useState<string | null>(null);
-  const [brandingSaving, setBrandingSaving] = useState(false);
-  const [brandingLogoBusy, setBrandingLogoBusy] = useState(false);
+  const [criticalIpLimit, setCriticalIpLimit] = useState(3);
+  const [criticalMacLimit, setCriticalMacLimit] = useState(3);
+  const [criticalWindowHours, setCriticalWindowHours] = useState(24);
+  const [roles, setRoles] = useState<RoleDto[]>([]);
+  const [permissionUser, setPermissionUser] = useState<UserRow | null>(null);
+  const [permissionCatalog, setPermissionCatalog] = useState<PermissionDef[]>([]);
+  const [permissionEffects, setPermissionEffects] = useState<Record<string, 'inherit' | 'grant' | 'deny'>>({});
+  const [permissionSaving, setPermissionSaving] = useState(false);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [snmpProfiles, setSnmpProfiles] = useState<SnmpProfileRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -145,7 +152,9 @@ export function SettingsPage({
     | 'subredes'
     | 'widget'
     | 'seguridad'
-    | 'usuarios';
+    | 'usuarios'
+    | 'reportes'
+    | 'roles';
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('instancia');
 
   const settingsTabs = useMemo(
@@ -160,15 +169,30 @@ export function SettingsPage({
             : []),
           { id: 'widget' as const, label: 'Widget / TV', icon: Monitor },
           { id: 'seguridad' as const, label: 'Seguridad', icon: ShieldCheck },
-          { id: 'usuarios' as const, label: 'Usuarios', icon: Users },
+          ...(isAdmin
+            ? [{ id: 'reportes' as const, label: 'Reportes', icon: ShieldAlert }]
+            : []),
+          ...(canManageUsers
+            ? [{ id: 'usuarios' as const, label: 'Usuarios', icon: Users }]
+            : []),
+          ...(canManageRoles
+            ? [{ id: 'roles' as const, label: 'Roles y permisos', icon: Shield }]
+            : []),
         ] as const
       ),
-    [isAdmin]
+    [isAdmin, canManageUsers, canManageRoles]
   );
 
   useEffect(() => {
     if (!isAdmin && settingsTab === 'subredes') setSettingsTab('instancia');
   }, [isAdmin, settingsTab]);
+
+  useEffect(() => {
+    if (settingsTab !== 'usuarios' || !canManageUsers) return;
+    api.listRoles()
+      .then(setRoles)
+      .catch(() => undefined);
+  }, [settingsTab, canManageUsers]);
 
   function toggleWidgetEnabled(next: boolean) {
     setWidgetEnabled(next);
@@ -216,8 +240,15 @@ export function SettingsPage({
       setThresholds(limits);
       setSla(slaPolicy);
       setServiceSla(ticketSla);
-      if (isAdmin) {
+      if (canManageUsers) {
         setUsers(await api.listUsers());
+        try {
+          setRoles(await api.listRoles());
+        } catch {
+          setRoles([]);
+        }
+      }
+      if (isAdmin) {
         try {
           setDiskUsage(await api.diskUsage());
         } catch {
@@ -227,15 +258,9 @@ export function SettingsPage({
           const pr = await api.getPublicReportAdmin();
           setPublicReportEnabled(pr.enabled);
           setPublicReportConfigured(pr.pin_configured);
-        } catch {
-          /* ignore */
-        }
-        try {
-          const br = await api.getBranding();
-          setBrandingName(br.display_name);
-          setBrandingHasLogo(br.has_logo);
-          setBrandingLogoUrl(br.logo_url ?? null);
-          setBrandingMarkUrl(br.mark_url ?? br.logo_url ?? null);
+          setCriticalIpLimit(pr.critical_ip_limit ?? 3);
+          setCriticalMacLimit(pr.critical_mac_limit ?? 3);
+          setCriticalWindowHours(pr.critical_window_hours ?? 24);
         } catch {
           /* ignore */
         }
@@ -247,7 +272,7 @@ export function SettingsPage({
 
   useEffect(() => {
     load();
-  }, [isAdmin]);
+  }, [isAdmin, canManageUsers]);
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
@@ -846,237 +871,6 @@ export function SettingsPage({
           </div>
         )}
 
-        {isAdmin && (
-          <div className="rounded-xl border border-[var(--border-hairline)] p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Building2 className="w-4 h-4 text-amber-500" />
-              Empresa / marca
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Nombre y logo de la empresa que usa esta instancia. Se muestran en el portal
-              público de tickets, reportes e impresión. No cambia el nombre del producto{' '}
-              <span className="font-medium text-[var(--text-secondary)]">MON-RED</span>.
-              Referencia Ferrebloquera:{' '}
-              <span className="font-mono-num">/branding/ferrebloquera-san-juan.jpg</span>
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 items-start">
-              <div className="w-16 h-16 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-center overflow-hidden shrink-0">
-                {brandingHasLogo && (brandingMarkUrl || brandingLogoUrl) ? (
-                  <img
-                    src={`${brandingMarkUrl || brandingLogoUrl}?t=${Date.now()}`}
-                    alt="Logo empresa"
-                    className="w-full h-full object-contain p-1.5"
-                  />
-                ) : (
-                  <ImagePlus className="w-5 h-5 text-[var(--text-muted)]" />
-                )}
-              </div>
-              <div className="flex-1 space-y-2 w-full min-w-0">
-                <label className="block text-[11px] text-[var(--text-muted)]">
-                  Nombre comercial
-                </label>
-                <input
-                  value={brandingName}
-                  onChange={(e) => setBrandingName(e.target.value)}
-                  placeholder="Ej. FERREBLOQUERA SAN JUAN C.A."
-                  className="h-9 w-full px-3 rounded-lg text-xs input-field"
-                />
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={brandingSaving || !brandingName.trim()}
-                    onClick={async () => {
-                      setBrandingSaving(true);
-                      try {
-                        const br = await api.setBranding({
-                          display_name: brandingName.trim(),
-                        });
-                        setBrandingName(br.display_name);
-                        setBrandingHasLogo(br.has_logo);
-                        setBrandingLogoUrl(br.logo_url ?? null);
-                        setBrandingMarkUrl(br.mark_url ?? br.logo_url ?? null);
-                        if (info) {
-                          setInfo({ ...info, organization_name: br.display_name });
-                        }
-                        onToast('Marca de empresa guardada', 'success');
-                      } catch (err) {
-                        onToast(
-                          err instanceof Error ? err.message : 'No se pudo guardar',
-                          'error'
-                        );
-                      } finally {
-                        setBrandingSaving(false);
-                      }
-                    }}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer disabled:opacity-50"
-                  >
-                    {brandingSaving ? 'Guardando…' : 'Guardar nombre'}
-                  </button>
-                  <label className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer">
-                    <ImagePlus className="w-3.5 h-3.5" />
-                    {brandingLogoBusy ? 'Subiendo…' : 'Subir logo'}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      disabled={brandingLogoBusy}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        setBrandingLogoBusy(true);
-                        try {
-                          const br = await api.uploadBrandingLogo(file);
-                          setBrandingName(br.display_name);
-                          setBrandingHasLogo(br.has_logo);
-                          setBrandingLogoUrl(br.logo_url ?? null);
-                          setBrandingMarkUrl(br.mark_url ?? br.logo_url ?? null);
-                          onToast('Logo actualizado (mark + favicon generados)', 'success');
-                        } catch (err) {
-                          onToast(
-                            err instanceof Error ? err.message : 'No se pudo subir el logo',
-                            'error'
-                          );
-                        } finally {
-                          setBrandingLogoBusy(false);
-                        }
-                      }}
-                    />
-                  </label>
-                  {brandingHasLogo && (
-                    <button
-                      type="button"
-                      disabled={brandingLogoBusy}
-                      onClick={async () => {
-                        setBrandingLogoBusy(true);
-                        try {
-                          const br = await api.deleteBrandingLogo();
-                          setBrandingHasLogo(br.has_logo);
-                          setBrandingLogoUrl(br.logo_url ?? null);
-                          setBrandingMarkUrl(br.mark_url ?? null);
-                          onToast('Logo eliminado', 'success');
-                        } catch (err) {
-                          onToast(
-                            err instanceof Error ? err.message : 'No se pudo eliminar',
-                            'error'
-                          );
-                        } finally {
-                          setBrandingLogoBusy(false);
-                        }
-                      }}
-                      className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer text-rose-500"
-                    >
-                      Quitar logo
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {isAdmin && (
-          <div className="rounded-xl border border-[var(--border-hairline)] p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Users className="w-4 h-4 text-emerald-500" />
-              Reportes públicos (sin usuario)
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              URL del personal:{' '}
-              <span className="font-mono-num">
-                {typeof window !== 'undefined'
-                  ? `${window.location.origin}/?mode=report`
-                  : 'http://IP:8440/?mode=report'}
-              </span>
-              . Entra con PIN compartido (sin cuenta). Se registra IP y cruce con inventario si la IP
-              coincide. Para historial y fotos usa rol Reportero.
-            </p>
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-              <span
-                className={`px-2 py-0.5 rounded-md ${
-                  publicReportEnabled
-                    ? 'bg-emerald-500/10 text-emerald-500'
-                    : 'bg-zinc-500/10 text-[var(--text-muted)]'
-                }`}
-              >
-                {publicReportEnabled ? 'Portal activo' : 'Portal apagado'}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-md ${
-                  publicReportConfigured
-                    ? 'bg-emerald-500/10 text-emerald-500'
-                    : 'bg-amber-500/10 text-amber-500'
-                }`}
-              >
-                {publicReportConfigured ? 'PIN configurado' : 'Falta definir PIN'}
-              </span>
-            </div>
-            <label className="flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={publicReportEnabled}
-                onChange={(e) => setPublicReportEnabled(e.target.checked)}
-                disabled={!publicReportConfigured && !publicReportPin.trim()}
-              />
-              Portal público activo
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="password"
-                value={publicReportPin}
-                onChange={(e) => setPublicReportPin(e.target.value)}
-                placeholder={
-                  publicReportConfigured ? 'Nuevo PIN (dejar vacío para no cambiar)' : 'PIN de acceso'
-                }
-                className="h-9 flex-1 px-3 rounded-lg text-xs input-field"
-              />
-              <button
-                type="button"
-                disabled={publicReportSaving}
-                onClick={async () => {
-                  setPublicReportSaving(true);
-                  try {
-                    await api.setPublicReportAdmin({
-                      enabled: publicReportEnabled,
-                      pin: publicReportPin.trim() || undefined,
-                    });
-                    setPublicReportPin('');
-                    const pr = await api.getPublicReportAdmin();
-                    setPublicReportConfigured(pr.pin_configured);
-                    setPublicReportEnabled(pr.enabled);
-                    onToast('Reportes públicos actualizados', 'success');
-                  } catch (err) {
-                    onToast(
-                      err instanceof Error ? err.message : 'No se pudo guardar',
-                      'error'
-                    );
-                  } finally {
-                    setPublicReportSaving(false);
-                  }
-                }}
-                className="h-9 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
-              >
-                {publicReportSaving ? 'Guardando…' : 'Guardar'}
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const url = `${window.location.origin}/?mode=report`;
-                  try {
-                    await navigator.clipboard.writeText(url);
-                    onToast('URL copiada', 'success');
-                  } catch {
-                    onToast(url, 'info');
-                  }
-                }}
-                className="h-9 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
-              >
-                Copiar URL
-              </button>
-            </div>
-          </div>
-        )}
-
         {info && (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
             <InfoBox label="Base de datos" value={info.db_path} mono />
@@ -1669,8 +1463,163 @@ export function SettingsPage({
       </div>
       )}
 
+      {settingsTab === 'reportes' && isAdmin && (
+        <div className="surface-card rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-[var(--text-secondary)]" />
+            <div>
+              <h2 className="text-base font-semibold">Reportes</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Portal público, PIN y límites de tickets críticos por IP y por equipo.
+              </p>
+            </div>
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            URL del personal:{' '}
+            <span className="font-mono-num">
+              {typeof window !== 'undefined'
+                ? `${window.location.origin}/?mode=report`
+                : 'http://IP:8440/?mode=report'}
+            </span>
+            . El límite por MAC aplica cuando la IP coincide con un equipo del inventario que tiene MAC.
+            Un valor 0 deja ese límite sin tope. El máximo de 20 reportes por hora e IP se mantiene.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span
+              className={`px-2 py-0.5 rounded-md ${
+                publicReportEnabled
+                  ? 'bg-emerald-500/10 text-emerald-500'
+                  : 'bg-zinc-500/10 text-[var(--text-muted)]'
+              }`}
+            >
+              {publicReportEnabled ? 'Portal activo' : 'Portal apagado'}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md ${
+                publicReportConfigured
+                  ? 'bg-emerald-500/10 text-emerald-500'
+                  : 'bg-amber-500/10 text-amber-500'
+              }`}
+            >
+              {publicReportConfigured ? 'PIN configurado' : 'Falta definir PIN'}
+            </span>
+          </div>
+          <label className="flex items-center gap-2 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={publicReportEnabled}
+              onChange={(e) => setPublicReportEnabled(e.target.checked)}
+              disabled={!publicReportConfigured && !publicReportPin.trim()}
+            />
+            Portal público activo
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Críticos por IP
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                value={criticalIpLimit}
+                onChange={(e) => setCriticalIpLimit(Number(e.target.value))}
+                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Críticos por MAC
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={1000}
+                value={criticalMacLimit}
+                onChange={(e) => setCriticalMacLimit(Number(e.target.value))}
+                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Ventana (horas)
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={720}
+                value={criticalWindowHours}
+                onChange={(e) => setCriticalWindowHours(Number(e.target.value))}
+                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+              />
+            </label>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="password"
+              value={publicReportPin}
+              onChange={(e) => setPublicReportPin(e.target.value)}
+              placeholder={
+                publicReportConfigured ? 'Nuevo PIN (dejar vacío para no cambiar)' : 'PIN de acceso'
+              }
+              className="h-9 flex-1 px-3 rounded-lg text-xs input-field"
+            />
+            <button
+              type="button"
+              disabled={publicReportSaving}
+              onClick={async () => {
+                setPublicReportSaving(true);
+                try {
+                  await api.setPublicReportAdmin({
+                    enabled: publicReportEnabled,
+                    pin: publicReportPin.trim() || undefined,
+                    critical_ip_limit: criticalIpLimit,
+                    critical_mac_limit: criticalMacLimit,
+                    critical_window_hours: criticalWindowHours,
+                  });
+                  setPublicReportPin('');
+                  const pr = await api.getPublicReportAdmin();
+                  setPublicReportConfigured(pr.pin_configured);
+                  setPublicReportEnabled(pr.enabled);
+                  setCriticalIpLimit(pr.critical_ip_limit ?? 3);
+                  setCriticalMacLimit(pr.critical_mac_limit ?? 3);
+                  setCriticalWindowHours(pr.critical_window_hours ?? 24);
+                  onToast('Reportes actualizados', 'success');
+                } catch (err) {
+                  onToast(err instanceof Error ? err.message : 'No se pudo guardar', 'error');
+                } finally {
+                  setPublicReportSaving(false);
+                }
+              }}
+              className="h-9 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+            >
+              {publicReportSaving ? 'Guardando…' : 'Guardar'}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const url = `${window.location.origin}/?mode=report`;
+                try {
+                  await navigator.clipboard.writeText(url);
+                  onToast('URL copiada', 'success');
+                } catch {
+                  onToast(url, 'info');
+                }
+              }}
+              className="h-9 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+            >
+              Copiar URL
+            </button>
+          </div>
+        </div>
+      )}
+
+      {settingsTab === 'roles' && canManageRoles && (
+        <RolesPermissionsPanel onToast={onToast} />
+      )}
+
       {/* Users & RBAC */}
-      {settingsTab === 'usuarios' && (isAdmin ? (
+      {settingsTab === 'usuarios' && (canManageUsers ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1719,10 +1668,19 @@ export function SettingsPage({
                           onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
                           className="h-7 px-2 rounded-md text-xs input-field"
                         >
-                          <option value="admin">Administrador</option>
-                          <option value="technician">Técnico</option>
-                          <option value="auditor">Auditor (solo lectura)</option>
-                          <option value="reporter">Reportero (portal de tickets)</option>
+                          {(roles.length
+                            ? roles
+                            : [
+                                { key: 'admin', name: 'Administrador' },
+                                { key: 'technician', name: 'Técnico' },
+                                { key: 'auditor', name: 'Auditor' },
+                                { key: 'reporter', name: 'Reportero' },
+                              ]
+                          ).map((role) => (
+                            <option key={role.key} value={role.key}>
+                              {role.name}
+                            </option>
+                          ))}
                         </select>
                       </td>
                       <td className="py-3 px-4">
@@ -1743,8 +1701,37 @@ export function SettingsPage({
                         {formatDateTime(u.last_login_at)}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {canManageRoles && (
+                            <button
+                              onClick={async () => {
+                                try {
+                                  const [state, catalog] = await Promise.all([
+                                    api.getUserPermissions(u.id),
+                                    api.listPermissionCatalog(),
+                                  ]);
+                                  const next: Record<string, 'inherit' | 'grant' | 'deny'> = {};
+                                  for (const item of catalog) next[item.key] = 'inherit';
+                                  for (const item of state.overrides) {
+                                    next[item.permission] = item.effect === 'deny' ? 'deny' : 'grant';
+                                  }
+                                  setPermissionCatalog(catalog);
+                                  setPermissionEffects(next);
+                                  setPermissionUser(u);
+                                } catch (err) {
+                                  onToast(
+                                    err instanceof Error ? err.message : 'No se pudieron cargar los permisos',
+                                    'error'
+                                  );
+                                }
+                              }}
+                              className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
+                            >
+                              Permisos
+                            </button>
+                          )}
                         {u.id !== currentUser.id && (
-                          <div className="inline-flex items-center gap-1.5">
+                          <>
                             <button
                               onClick={() => handleToggleActive(u)}
                               className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
@@ -1757,8 +1744,9 @@ export function SettingsPage({
                             >
                               <Trash2 className="w-3 h-3" />
                             </button>
-                          </div>
+                          </>
                         )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1785,10 +1773,19 @@ export function SettingsPage({
           <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre completo" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo (opcional)" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
           <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="w-full h-9 px-3 rounded-lg text-sm input-field">
-            <option value="technician">Técnico (gestiona equipos y acceso remoto)</option>
-            <option value="auditor">Auditor (solo lectura y reportes)</option>
-            <option value="reporter">Reportero (reporta fallas desde el portal)</option>
-            <option value="admin">Administrador (control total)</option>
+            {(roles.length
+              ? roles
+              : [
+                  { key: 'technician', name: 'Técnico' },
+                  { key: 'auditor', name: 'Auditor' },
+                  { key: 'reporter', name: 'Reportero' },
+                  { key: 'admin', name: 'Administrador' },
+                ]
+            ).map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.name}
+              </option>
+            ))}
           </select>
           <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña temporal (mín. 8 caracteres)" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
           <div className="flex justify-end gap-2 pt-2">
@@ -1796,6 +1793,78 @@ export function SettingsPage({
             <button type="submit" disabled={saving} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">{saving ? 'Creando...' : 'Crear usuario'}</button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={!!permissionUser}
+        onClose={() => setPermissionUser(null)}
+        title={permissionUser ? `Permisos de ${permissionUser.username}` : 'Permisos'}
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-3">
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Las excepciones se suman al rol. Una denegación gana sobre el permiso del rol.
+          </p>
+          <div className="max-h-80 overflow-y-auto space-y-1.5">
+            {permissionCatalog.map((item) => (
+              <label key={item.key} className="flex items-center justify-between gap-3 text-xs">
+                <span>{item.label}</span>
+                <select
+                  value={permissionEffects[item.key] || 'inherit'}
+                  onChange={(e) =>
+                    setPermissionEffects((prev) => ({
+                      ...prev,
+                      [item.key]: e.target.value as 'inherit' | 'grant' | 'deny',
+                    }))
+                  }
+                  className="h-7 px-2 rounded-md text-[11px] input-field"
+                >
+                  <option value="inherit">Según el rol</option>
+                  <option value="grant">Conceder</option>
+                  <option value="deny">Denegar</option>
+                </select>
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPermissionUser(null)}
+              className="h-8 px-3 rounded-lg text-xs btn-secondary cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={permissionSaving || !permissionUser}
+              onClick={async () => {
+                if (!permissionUser) return;
+                setPermissionSaving(true);
+                try {
+                  const overrides = Object.entries(permissionEffects)
+                    .filter(([, effect]) => effect === 'grant' || effect === 'deny')
+                    .map(([permission, effect]) => ({
+                      permission,
+                      effect: effect as 'grant' | 'deny',
+                    }));
+                  await api.setUserPermissions(permissionUser.id, overrides);
+                  onToast('Permisos del usuario actualizados', 'success');
+                  setPermissionUser(null);
+                } catch (err) {
+                  onToast(
+                    err instanceof Error ? err.message : 'No se pudieron guardar los permisos',
+                    'error'
+                  );
+                } finally {
+                  setPermissionSaving(false);
+                }
+              }}
+              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+            >
+              {permissionSaving ? 'Guardando…' : 'Guardar excepciones'}
+            </button>
+          </div>
+        </div>
       </Modal>
 
       {/* Modal: New SNMP Profile */}

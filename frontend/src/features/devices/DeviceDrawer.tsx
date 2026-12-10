@@ -55,6 +55,7 @@ export function DeviceDrawer({
   deviceId,
   onClose,
   canOperate,
+  canRemote,
   onEdit,
   onDeleted,
   onUpdated,
@@ -64,6 +65,7 @@ export function DeviceDrawer({
   deviceId: string | null;
   onClose: () => void;
   canOperate: boolean;
+  canRemote?: boolean;
   onEdit: (device: DeviceDto) => void;
   onDeleted: (id: string) => void;
   onUpdated: (device: DeviceDto) => void;
@@ -684,7 +686,7 @@ export function DeviceDrawer({
               </span>
             </div>
 
-            {canOperate && hasAnyRemote && (
+            {(canRemote ?? canOperate) && hasAnyRemote && (
               <input
                 value={remoteReason}
                 onChange={(e) => setRemoteReason(e.target.value)}
@@ -698,7 +700,7 @@ export function DeviceDrawer({
                 {ra?.teamviewer_id && (
                   <RemoteButton
                     label={`TeamViewer (${ra.teamviewer_id})`}
-                    disabled={!canOperate}
+                    disabled={!(canRemote ?? canOperate)}
                     onClick={() => handleRemoteLaunch('teamviewer')}
                     icon={<ExternalLink className="w-3 h-3" />}
                   />
@@ -706,7 +708,7 @@ export function DeviceDrawer({
                 {ra?.anydesk_id && (
                   <RemoteButton
                     label={`AnyDesk (${ra.anydesk_id})`}
-                    disabled={!canOperate}
+                    disabled={!(canRemote ?? canOperate)}
                     onClick={() => handleRemoteLaunch('anydesk')}
                     icon={<ExternalLink className="w-3 h-3" />}
                   />
@@ -714,7 +716,7 @@ export function DeviceDrawer({
                 {ra?.rustdesk_id && (
                   <RemoteButton
                     label={`RustDesk (${ra.rustdesk_id})`}
-                    disabled={!canOperate}
+                    disabled={!(canRemote ?? canOperate)}
                     onClick={() => handleRemoteLaunch('rustdesk')}
                     icon={<ExternalLink className="w-3 h-3" />}
                   />
@@ -722,7 +724,7 @@ export function DeviceDrawer({
                 {ra?.rdp_enabled && (
                   <RemoteButton
                     label={`Descargar .RDP (:${ra.rdp_port})`}
-                    disabled={!canOperate}
+                    disabled={!(canRemote ?? canOperate)}
                     onClick={() => handleRemoteLaunch('rdp')}
                     icon={<Download className="w-3 h-3" />}
                   />
@@ -730,7 +732,7 @@ export function DeviceDrawer({
                 {ra?.ssh_enabled && (
                   <RemoteButton
                     label={`SSH (:${ra.ssh_port})`}
-                    disabled={!canOperate}
+                    disabled={!(canRemote ?? canOperate)}
                     onClick={() => handleRemoteLaunch('ssh')}
                     icon={<Terminal className="w-3 h-3" />}
                   />

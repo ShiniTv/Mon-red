@@ -351,9 +351,10 @@ pub struct SyslogQuery {
 
 pub async fn list_syslog_events(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(q): Query<SyslogQuery>,
 ) -> AppResult<Json<Vec<SyslogEventRow>>> {
+    user.require_permission("syslog.view")?;
     let limit = q.limit.unwrap_or(150).clamp(1, 500);
     let pat = q.search.as_deref().map(|s| format!("%{}%", s.trim()));
 
@@ -389,8 +390,9 @@ pub struct CreateSyslogRuleRequest {
 
 pub async fn list_syslog_rules(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<SyslogRuleRow>>> {
+    user.require_permission("syslog.view")?;
     let rows = sqlx::query_as::<_, SyslogRuleRow>(
         "SELECT id, name, pattern, max_severity, alert_criticality, is_enabled, created_at FROM syslog_rules ORDER BY created_at DESC",
     )
@@ -405,7 +407,7 @@ pub async fn create_syslog_rule(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateSyslogRuleRequest>,
 ) -> AppResult<Json<SyslogRuleRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("syslog.manage")?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let max_sev = payload.max_severity.unwrap_or(3).clamp(0, 7);
@@ -450,7 +452,7 @@ pub async fn delete_syslog_rule(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("syslog.manage")?;
     sqlx::query("DELETE FROM syslog_rules WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)

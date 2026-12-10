@@ -61,8 +61,9 @@ JOIN users u ON u.id = s.user_id
 
 pub async fn list_duty_shifts(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<DutyShiftRow>>> {
+    user.require_any_permission(&["settings.view", "handoff.view"])?;
     let rows = sqlx::query_as::<_, DutyShiftRow>(&format!(
         "{SHIFT_SELECT} ORDER BY s.created_at DESC"
     ))
@@ -73,8 +74,9 @@ pub async fn list_duty_shifts(
 
 pub async fn list_on_duty(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<OnDutyOperator>>> {
+    user.require_any_permission(&["settings.view", "handoff.view"])?;
     Ok(Json(current_on_duty(&state.pool).await?))
 }
 
@@ -84,7 +86,7 @@ pub async fn create_duty_shift(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateDutyShiftRequest>,
 ) -> AppResult<Json<DutyShiftRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     let label = payload.label.trim().to_string();
     if label.is_empty() {
         return Err(AppError::BadRequest("Etiqueta de turno requerida".into()));
@@ -163,7 +165,7 @@ pub async fn delete_duty_shift(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     let label: Option<String> = sqlx::query_scalar("SELECT label FROM duty_shifts WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)

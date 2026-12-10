@@ -104,7 +104,8 @@ pub async fn load_targets(pool: &sqlx::SqlitePool) -> SlaTargets {
         .unwrap_or_default()
 }
 
-pub async fn get_sla(State(state): State<AppState>, _user: AuthUser) -> AppResult<Json<SlaTargets>> {
+pub async fn get_sla(State(state): State<AppState>, user: AuthUser) -> AppResult<Json<SlaTargets>> {
+    user.require_any_permission(&["settings.view", "audit.view"])?;
     Ok(Json(load_targets(&state.pool).await))
 }
 
@@ -114,7 +115,7 @@ pub async fn update_sla(
     ClientIp(ip): ClientIp,
     Json(payload): Json<SlaTargets>,
 ) -> AppResult<Json<SlaTargets>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     validate(&payload)?;
     let now = Utc::now().to_rfc3339();
     let value = serde_json::to_string(&payload).map_err(|e| AppError::Internal(e.to_string()))?;
@@ -179,8 +180,9 @@ pub async fn load_service_targets(pool: &sqlx::SqlitePool) -> ServiceSlaTargets 
 
 pub async fn get_service_sla(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<ServiceSlaTargets>> {
+    user.require_any_permission(&["settings.view", "tickets.view"])?;
     Ok(Json(load_service_targets(&state.pool).await))
 }
 
@@ -190,7 +192,7 @@ pub async fn update_service_sla(
     ClientIp(ip): ClientIp,
     Json(payload): Json<ServiceSlaTargets>,
 ) -> AppResult<Json<ServiceSlaTargets>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     validate_service(&payload)?;
     let now = Utc::now().to_rfc3339();
     let value = serde_json::to_string(&payload).map_err(|e| AppError::Internal(e.to_string()))?;

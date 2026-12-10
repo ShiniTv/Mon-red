@@ -348,7 +348,7 @@ pub async fn create_remote_command(
     Path(device_id): Path<String>,
     Json(payload): Json<CreateRemoteCommandRequest>,
 ) -> AppResult<Json<RemoteCommandJobRow>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let key = payload.command_key.trim().to_ascii_lowercase();
     if !allowed_command_keys().contains(&key.as_str()) {
         return Err(AppError::BadRequest(format!(
@@ -441,7 +441,7 @@ pub async fn list_remote_commands(
     user: AuthUser,
     Path(device_id): Path<String>,
 ) -> AppResult<Json<Vec<RemoteCommandJobRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("devices.operate")?;
     let rows = sqlx::query_as::<_, RemoteCommandJobRow>(
         r#"
         SELECT id, device_id, requested_by, requested_by_name, command_key, args_json, reason,
@@ -571,7 +571,7 @@ pub async fn list_metric_thresholds(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<MetricThresholdRow>>> {
-    user.require_min_role(Role::Auditor)?;
+    user.require_permission("devices.view")?;
     let rows = sqlx::query_as::<_, MetricThresholdRow>(
         "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds ORDER BY device_id NULLS FIRST, metric_key ASC",
     )
@@ -594,7 +594,7 @@ pub async fn update_metric_threshold(
     Path(id): Path<String>,
     Json(payload): Json<UpdateThresholdRequest>,
 ) -> AppResult<Json<MetricThresholdRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     let existing = sqlx::query_as::<_, MetricThresholdRow>(
         "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE id = ?",
     )

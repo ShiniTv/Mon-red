@@ -57,6 +57,10 @@ import type {
   UpsertDevicePayload,
   OperatorRow,
   UserRow,
+  RoleDto,
+  PermissionDef,
+  UserPermissionState,
+  IssueSummaryRow,
 } from '../types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -467,66 +471,52 @@ export const api = {
     request<{
       enabled: boolean;
       org_name: string;
-      logo_url?: string | null;
-      mark_url?: string | null;
-      favicon_url?: string | null;
-      apple_touch_url?: string | null;
     }>('/api/public/report-config'),
   getPublicReportAdmin: () =>
-    request<{ enabled: boolean; pin_configured: boolean; report_path: string }>(
-      '/api/system/public-report'
-    ),
-  setPublicReportAdmin: (payload: { enabled: boolean; pin?: string }) =>
-    request<{ enabled: boolean; pin_configured: boolean; report_path: string }>(
-      '/api/system/public-report',
-      { method: 'PUT', body: JSON.stringify(payload) }
-    ),
-  getBranding: () =>
     request<{
-      display_name: string;
-      has_logo: boolean;
-      logo_url?: string | null;
-      mark_url?: string | null;
-      favicon_url?: string | null;
-      apple_touch_url?: string | null;
-      product_name: string;
-    }>('/api/system/branding'),
-  setBranding: (payload: { display_name: string }) =>
+      enabled: boolean;
+      pin_configured: boolean;
+      report_path: string;
+      critical_ip_limit: number;
+      critical_mac_limit: number;
+      critical_window_hours: number;
+    }>('/api/system/public-report'),
+  setPublicReportAdmin: (payload: {
+    enabled: boolean;
+    pin?: string;
+    critical_ip_limit?: number;
+    critical_mac_limit?: number;
+    critical_window_hours?: number;
+  }) =>
     request<{
-      display_name: string;
-      has_logo: boolean;
-      logo_url?: string | null;
-      mark_url?: string | null;
-      favicon_url?: string | null;
-      apple_touch_url?: string | null;
-      product_name: string;
-    }>('/api/system/branding', {
-      method: 'PUT',
+      enabled: boolean;
+      pin_configured: boolean;
+      report_path: string;
+      critical_ip_limit: number;
+      critical_mac_limit: number;
+      critical_window_hours: number;
+    }>('/api/system/public-report', { method: 'PUT', body: JSON.stringify(payload) }),
+  listRoles: () => request<RoleDto[]>('/api/roles'),
+  listPermissionCatalog: () => request<PermissionDef[]>('/api/permissions'),
+  createRole: (payload: { name: string; description?: string; permissions: string[] }) =>
+    request<RoleDto>('/api/roles', { method: 'POST', body: JSON.stringify(payload) }),
+  updateRole: (key: string, payload: { name: string; description?: string; permissions: string[] }) =>
+    request<RoleDto>(`/api/roles/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  uploadBrandingLogo: (file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    return requestForm<{
-      display_name: string;
-      has_logo: boolean;
-      logo_url?: string | null;
-      mark_url?: string | null;
-      favicon_url?: string | null;
-      apple_touch_url?: string | null;
-      product_name: string;
-    }>('/api/system/branding/logo', form);
-  },
-  deleteBrandingLogo: () =>
-    request<{
-      display_name: string;
-      has_logo: boolean;
-      logo_url?: string | null;
-      mark_url?: string | null;
-      favicon_url?: string | null;
-      apple_touch_url?: string | null;
-      product_name: string;
-    }>('/api/system/branding/logo', { method: 'DELETE' }),
+  deleteRole: (key: string) =>
+    request<{ ok: boolean }>(`/api/roles/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  getUserPermissions: (id: string) => request<UserPermissionState>(`/api/users/${id}/permissions`),
+  setUserPermissions: (
+    id: string,
+    overrides: Array<{ permission: string; effect: 'grant' | 'deny' }>
+  ) =>
+    request<UserPermissionState>(`/api/users/${id}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify({ overrides }),
+    }),
+  issueSummary: () => request<IssueSummaryRow[]>('/api/service-records/issue-summary'),
   createPublicTicket: (payload: {
     pin: string;
     requester_name: string;
@@ -537,6 +527,7 @@ export const api = {
     department?: string;
     location_text?: string;
     reported_hostname?: string;
+    issue_key?: string;
     file?: File | null;
   }) => {
     const form = new FormData();
@@ -549,6 +540,7 @@ export const api = {
     if (payload.department) form.append('department', payload.department);
     if (payload.location_text) form.append('location_text', payload.location_text);
     if (payload.reported_hostname) form.append('reported_hostname', payload.reported_hostname);
+    if (payload.issue_key) form.append('issue_key', payload.issue_key);
     if (payload.file) form.append('file', payload.file);
     return requestForm<{
       id: string;

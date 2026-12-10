@@ -46,9 +46,10 @@ pub struct UpsertKnowledgeRequest {
 
 pub async fn list_articles(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(q): Query<KnowledgeQuery>,
 ) -> AppResult<Json<Vec<KnowledgeArticle>>> {
+    user.require_permission("knowledge.view")?;
     let search = q.search.as_deref().map(|s| format!("%{}%", s.trim()));
     let mut rows = sqlx::query_as::<_, KnowledgeArticle>(
         r#"
@@ -89,7 +90,7 @@ pub async fn create_article(
     ClientIp(ip): ClientIp,
     Json(payload): Json<UpsertKnowledgeRequest>,
 ) -> AppResult<Json<KnowledgeArticle>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("knowledge.operate")?;
     let title = payload.title.trim().to_string();
     let body = payload.body.trim().to_string();
     if title.is_empty() || body.is_empty() {
@@ -152,7 +153,7 @@ pub async fn update_article(
     Path(id): Path<String>,
     Json(payload): Json<UpsertKnowledgeRequest>,
 ) -> AppResult<Json<KnowledgeArticle>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("knowledge.operate")?;
     let title = payload.title.trim().to_string();
     let body = payload.body.trim().to_string();
     if title.is_empty() || body.is_empty() {
@@ -209,7 +210,7 @@ pub async fn delete_article(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("knowledge.manage")?;
     let title: Option<String> = sqlx::query_scalar("SELECT title FROM knowledge_articles WHERE id = ?")
         .bind(&id)
         .fetch_optional(&state.pool)

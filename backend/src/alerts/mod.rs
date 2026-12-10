@@ -268,7 +268,7 @@ pub async fn list_alert_templates(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<AlertMessageTemplateRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("incidents.operate")?;
     let rows = sqlx::query_as::<_, AlertMessageTemplateRow>(
         r#"
         SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
@@ -296,7 +296,7 @@ pub async fn upsert_alert_template(
     ClientIp(ip): ClientIp,
     Json(payload): Json<UpsertTemplateRequest>,
 ) -> AppResult<Json<AlertMessageTemplateRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let event_type = payload.event_type.trim();
     if event_type.is_empty() {
         return Err(AppError::BadRequest("event_type obligatorio".into()));
@@ -446,9 +446,10 @@ pub struct IncidentQuery {
 
 pub async fn list_incidents(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(q): Query<IncidentQuery>,
 ) -> AppResult<Json<Vec<IncidentDto>>> {
+    user.require_permission("incidents.view")?;
     let limit = q.limit.unwrap_or(150).clamp(1, 500);
     let rows = sqlx::query_as::<_, IncidentDto>(&format!(
         r#"
@@ -487,7 +488,7 @@ pub async fn update_incident(
     Path(id): Path<String>,
     Json(payload): Json<UpdateIncidentRequest>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("incidents.operate")?;
 
     #[derive(sqlx::FromRow)]
     struct Row {
@@ -513,7 +514,7 @@ pub async fn update_incident(
     }
 
     let now = Utc::now().to_rfc3339();
-    let is_admin = actor.role_enum() == Role::Admin;
+    let is_admin = actor.has_permission("incidents.manage");
     let mut audit_meta = json!({ "note": payload.resolution_note });
     let mut new_status = inc.status.clone();
     let audit_summary;
@@ -656,7 +657,7 @@ pub async fn update_incident(
                 }
             }
             let (assignee_name,): (String,) = sqlx::query_as(
-                "SELECT full_name FROM users WHERE id = ? AND is_active = 1 AND role IN ('admin', 'technician')",
+                "SELECT full_name FROM users WHERE id = ? AND is_active = 1 AND (role IN ('admin', 'technician') OR role IN (SELECT role_key FROM role_permissions WHERE permission = 'incidents.operate'))",
             )
             .bind(assignee)
             .fetch_optional(&state.pool)
@@ -761,7 +762,7 @@ pub async fn list_alert_channels(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<AlertChannelRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("incidents.operate")?;
     let rows = sqlx::query_as::<_, AlertChannelRow>(
         "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels ORDER BY created_at DESC",
     )
@@ -786,7 +787,7 @@ pub async fn create_alert_channel(
     ClientIp(ip): ClientIp,
     Json(payload): Json<UpsertChannelRequest>,
 ) -> AppResult<Json<AlertChannelRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     if !matches!(
         payload.channel_type.as_str(),
         "telegram" | "webhook" | "email" | "whatsapp"
@@ -880,7 +881,7 @@ pub async fn update_alert_channel(
     Path(id): Path<String>,
     Json(payload): Json<PatchChannelRequest>,
 ) -> AppResult<Json<AlertChannelRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, AlertChannelRow>(
         "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
     )
@@ -1003,7 +1004,7 @@ pub async fn delete_alert_channel(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     sqlx::query("DELETE FROM alert_channels WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -1028,7 +1029,7 @@ pub async fn test_alert_channel(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let ch = sqlx::query_as::<_, AlertChannelRow>(
         "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
     )
@@ -1037,8 +1038,7 @@ pub async fn test_alert_channel(
     .await?
     .ok_or_else(|| AppError::NotFound("Canal no encontrado".into()))?;
 
-    let org =
-        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
+    let org = &state.config.server.organization_name;
     let subject = format!("[MON-RED] Alerta de prueba — {org}");
     let body = format!(
         "Prueba de notificación enviada por {} a las {} UTC.\nSi recibes este mensaje, el canal '{}' está operativo.",
@@ -1086,7 +1086,7 @@ pub async fn list_alert_policies(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<AlertPolicyRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("incidents.operate")?;
     let rows = sqlx::query_as::<_, AlertPolicyRow>(&format!(
         "{POLICY_SELECT} ORDER BY relevance_rank ASC, sort_order ASC"
     ))
@@ -1109,7 +1109,7 @@ pub async fn patch_alert_policy(
     Path(id): Path<String>,
     Json(payload): Json<PatchAlertPolicyRequest>,
 ) -> AppResult<Json<AlertPolicyRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = ?"))
         .bind(&id)
         .fetch_optional(&state.pool)
@@ -1253,7 +1253,7 @@ pub async fn list_alert_rules(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<AlertRuleRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("incidents.operate")?;
     let rows = sqlx::query_as::<_, AlertRuleRow>(
         "SELECT id, name, channel_id, event_types_json, device_types_json, departments_json, min_criticality, escalation_after_min, renotify_interval_min, is_enabled, created_at, updated_at FROM alert_rules ORDER BY created_at DESC",
     )
@@ -1268,7 +1268,7 @@ pub async fn create_alert_rule(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateAlertRuleRequest>,
 ) -> AppResult<Json<AlertRuleRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let event_types = serde_json::to_string(
@@ -1343,7 +1343,7 @@ pub async fn delete_alert_rule(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("incidents.manage")?;
     sqlx::query("DELETE FROM alert_rules WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -1374,7 +1374,7 @@ pub async fn list_alert_deliveries(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<AlertDeliveryRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("incidents.operate")?;
     let rows = sqlx::query_as::<_, AlertDeliveryRow>(
         r#"
         SELECT id, incident_id, channel_id, channel_name, channel_type, subject, status,
@@ -1425,8 +1425,9 @@ pub struct CreateMaintenanceWindowRequest {
 
 pub async fn list_maintenance_windows(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> AppResult<Json<Vec<MaintenanceWindowRow>>> {
+    user.require_permission("incidents.view")?;
     let rows = sqlx::query_as::<_, MaintenanceWindowRow>(&format!(
         "{MW_SELECT} ORDER BY created_at DESC"
     ))
@@ -1441,7 +1442,7 @@ pub async fn create_maintenance_window(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateMaintenanceWindowRequest>,
 ) -> AppResult<Json<MaintenanceWindowRow>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("incidents.operate")?;
     let recurrence = payload.recurrence.unwrap_or_else(|| "once".into());
     if !matches!(recurrence.as_str(), "once" | "daily" | "weekly") {
         return Err(AppError::BadRequest("Recurrencia inválida".into()));
@@ -1501,7 +1502,7 @@ pub async fn delete_maintenance_window(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("incidents.operate")?;
     let _ = sqlx::query("DELETE FROM maintenance_notify_state WHERE window_id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -1812,9 +1813,8 @@ pub async fn dispatch_incident_notifications(
 
     let sev_rank = criticality_rank(severity);
     let now = Utc::now().to_rfc3339();
-    let org =
-        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
-    let html_body = build_html_alert(subject, body, severity, &org);
+    let org = &state.config.server.organization_name;
+    let html_body = build_html_alert(subject, body, severity, org);
 
     for ch in channels {
         let ch_policies: Vec<&AlertPolicyRow> = policies
@@ -2087,12 +2087,8 @@ async fn process_escalations(state: &AppState) {
                 "El incidente en '{}' ({}) lleva {} minutos ABIERTO sin acuse de recibo.\nSeveridad: {}\nRequiere atención inmediata.",
                 inc.device_name, inc.device_ip, elapsed_min, inc.severity
             );
-            let org = crate::branding::resolve_org_name(
-                &state.pool,
-                &state.config.server.organization_name,
-            )
-            .await;
-            let html = build_html_alert(&subject, &body, "critical", &org);
+            let org = &state.config.server.organization_name;
+            let html = build_html_alert(&subject, &body, "critical", org);
 
             for ch in &esc_channels {
                 if criticality_rank(&inc.severity) >= criticality_rank(&ch.min_criticality) {

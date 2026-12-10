@@ -179,9 +179,10 @@ pub struct AuditQuery {
 
 pub async fn list_audit_logs(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(q): Query<AuditQuery>,
 ) -> AppResult<Json<Vec<AuditLogEntry>>> {
+    user.require_permission("audit.view")?;
     let limit = q.limit.unwrap_or(100).clamp(1, 500);
     let offset = q.offset.unwrap_or(0).max(0);
     let search_pattern = q.search.as_deref().map(|s| format!("%{}%", s.trim()));
@@ -227,7 +228,7 @@ pub async fn verify_audit_chain(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<AuditChainVerification>> {
-    user.require_min_role(Role::Auditor)?;
+    user.require_permission("audit.view")?;
 
     let rows = sqlx::query_as::<_, AuditLogEntry>(
         r#"
@@ -306,7 +307,7 @@ pub async fn export_inventory_csv(
     user: AuthUser,
     crate::auth::ClientIp(ip): crate::auth::ClientIp,
 ) -> AppResult<impl IntoResponse> {
-    let _ = user.require_min_role(Role::Auditor)?;
+    let _ = user.require_permission("audit.view")?;
 
     #[derive(sqlx::FromRow)]
     struct Row {
@@ -433,7 +434,7 @@ pub async fn export_audit_csv(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<impl IntoResponse> {
-    let _ = user.require_min_role(Role::Auditor)?;
+    let _ = user.require_permission("audit.view")?;
 
     let rows = sqlx::query_as::<_, AuditLogEntry>(
         r#"
@@ -757,10 +758,8 @@ pub async fn build_executive_report(
     .fetch_all(&state.pool)
     .await?;
 
-    let organization_name =
-        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
     Ok(AuditSummaryReport {
-        organization_name,
+        organization_name: state.config.server.organization_name.clone(),
         generated_at: Utc::now().to_rfc3339(),
         generated_by: generated_by.to_string(),
         period_days,
@@ -779,7 +778,7 @@ pub async fn get_executive_report(
     user: AuthUser,
     Query(q): Query<ReportQuery>,
 ) -> AppResult<Json<AuditSummaryReport>> {
-    let _ = user.require_min_role(Role::Auditor)?;
+    let _ = user.require_permission("audit.view")?;
     let report = build_executive_report(
         &state,
         &user.full_name,
@@ -797,7 +796,7 @@ pub async fn export_executive_xlsx(
     Query(q): Query<ReportQuery>,
     crate::auth::ClientIp(ip): crate::auth::ClientIp,
 ) -> AppResult<impl IntoResponse> {
-    let _ = user.require_min_role(Role::Auditor)?;
+    let _ = user.require_permission("audit.view")?;
     let report = build_executive_report(
         &state,
         &user.full_name,

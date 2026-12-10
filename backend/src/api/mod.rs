@@ -130,6 +130,23 @@ pub fn build_router(state: AppState) -> Router {
                 .post(crate::service_records::create_service_record),
         )
         .route(
+            "/service-records/issue-summary",
+            get(crate::service_records::issue_summary),
+        )
+        .route("/permissions", get(crate::roles::list_permissions))
+        .route(
+            "/roles",
+            get(crate::roles::list_roles).post(crate::roles::create_role),
+        )
+        .route(
+            "/roles/{key}",
+            axum::routing::patch(crate::roles::update_role).delete(crate::roles::delete_role),
+        )
+        .route(
+            "/users/{id}/permissions",
+            get(crate::roles::get_user_permissions).put(crate::roles::set_user_permissions),
+        )
+        .route(
             "/service-records/{id}",
             get(crate::service_records::get_service_record)
                 .patch(crate::service_records::update_service_record)
@@ -265,22 +282,6 @@ pub fn build_router(state: AppState) -> Router {
             get(crate::public_report::public_report_config),
         )
         .route(
-            "/public/branding/logo",
-            get(crate::branding::get_public_logo),
-        )
-        .route(
-            "/public/branding/mark",
-            get(crate::branding::get_public_mark),
-        )
-        .route(
-            "/public/branding/favicon",
-            get(crate::branding::get_public_favicon),
-        )
-        .route(
-            "/public/branding/apple-touch",
-            get(crate::branding::get_public_apple_touch),
-        )
-        .route(
             "/public/tickets",
             post(crate::public_report::create_public_ticket),
         )
@@ -288,14 +289,6 @@ pub fn build_router(state: AppState) -> Router {
             "/system/public-report",
             get(crate::public_report::get_public_report_admin)
                 .put(crate::public_report::set_public_report_admin),
-        )
-        .route(
-            "/system/branding",
-            get(crate::branding::get_branding_admin).put(crate::branding::set_branding_admin),
-        )
-        .route(
-            "/system/branding/logo",
-            post(crate::branding::upload_branding_logo).delete(crate::branding::delete_branding_logo),
         );
 
     // El panel embebido es mismo origen y no necesita CORS.
@@ -382,8 +375,9 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
 
 async fn sse_handler(
     State(state): State<AppState>,
-    _user: AuthUser,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    user: AuthUser,
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, crate::error::AppError> {
+    user.require_permission("app.staff")?;
     let rx = state.events_tx.subscribe();
     let stream = BroadcastStream::new(rx).filter_map(|msg| match msg {
         Ok(event) => {
@@ -393,17 +387,18 @@ async fn sse_handler(
         Err(_) => Some(Ok(Event::default().data(r#"{"type":"resync_required","payload":{}}"#))),
     });
 
-    Sse::new(stream).keep_alive(
+    Ok(Sse::new(stream).keep_alive(
         KeepAlive::new()
             .interval(Duration::from_secs(15))
             .text("ping"),
-    )
+    ))
 }
 
 async fn scanner_defaults(
     State(state): State<AppState>,
-    _user: AuthUser,
-) -> Json<serde_json::Value> {
+    user: AuthUser,
+) -> Result<Json<serde_json::Value>, crate::error::AppError> {
+    user.require_any_permission(&["scanner.view", "settings.view"])?;
     let saved: Option<String> = sqlx::query_scalar(
         "SELECT value FROM app_settings WHERE key = 'scanner_subnets'",
     )
@@ -416,9 +411,9 @@ async fn scanner_defaults(
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_else(|| state.config.scanner.default_subnets.clone());
 
-    Json(json!({
+    Ok(Json(json!({
         "default_subnets": subnets,
-    }))
+    })))
 }
 
 #[derive(serde::Deserialize)]
@@ -432,7 +427,7 @@ async fn update_scanner_defaults(
     crate::auth::ClientIp(ip): crate::auth::ClientIp,
     Json(payload): Json<UpdateScannerDefaultsRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     let mut cleaned = Vec::new();
     for raw in payload.default_subnets {
         let s = raw.trim().to_string();
@@ -485,15 +480,13 @@ async fn system_info(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<serde_json::Value>> {
-    user.require_min_role(Role::Auditor)?;
+    user.require_permission("settings.view")?;
     let db_size_bytes = std::fs::metadata(&state.config.database.path)
         .map(|m| m.len())
         .unwrap_or(0);
-    let organization_name =
-        crate::branding::resolve_org_name(&state.pool, &state.config.server.organization_name).await;
     Ok(Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
-        "organization_name": organization_name,
+        "organization_name": state.config.server.organization_name,
         "db_path": state.config.database.path,
         "db_size_bytes": db_size_bytes,
         "monitoring": state.config.monitoring,
@@ -509,7 +502,7 @@ async fn download_db_backup(
     actor: AuthUser,
     ClientIp(ip): ClientIp,
 ) -> AppResult<impl IntoResponse> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
 
     let temp_path = std::env::temp_dir().join(format!("mon-red-backup-{}.db.enc", Uuid::new_v4()));
     create_encrypted_hot_backup(&state.pool, &temp_path, &state.secret_box)
@@ -577,7 +570,7 @@ async fn list_scheduled_reports(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<ScheduledReportRow>>> {
-    user.require_min_role(Role::Auditor)?;
+    user.require_permission("settings.view")?;
     let rows = sqlx::query_as::<_, ScheduledReportRow>(
         "SELECT id, name, report_type, channel_id, frequency, weekday, hour_utc, last_sent_at, is_enabled, created_at FROM scheduled_reports ORDER BY created_at DESC",
     )
@@ -592,7 +585,7 @@ async fn create_scheduled_report(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateScheduledReportRequest>,
 ) -> AppResult<Json<ScheduledReportRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     let rtype = payload.report_type.unwrap_or_else(|| "executive".into());
     if !matches!(rtype.as_str(), "executive" | "security" | "remote") {
         return Err(AppError::BadRequest("Tipo de reporte inválido".into()));
@@ -643,7 +636,7 @@ async fn delete_scheduled_report(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     sqlx::query("DELETE FROM scheduled_reports WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
@@ -725,7 +718,18 @@ pub fn spawn_scheduled_reports_worker(state: AppState) {
 }
 
 async fn serve_embedded_spa(uri: Uri) -> Response {
-    let path = uri.path().trim_start_matches('/');
+    let raw = uri.path();
+    // Rutas API desconocidas no deben caer al SPA (p. ej. branding eliminado).
+    if raw == "/api" || raw.starts_with("/api/") {
+        return (
+            StatusCode::NOT_FOUND,
+            [(header::CONTENT_TYPE, "application/json".to_string())],
+            axum::body::Body::from(r#"{"error":"not_found"}"#),
+        )
+            .into_response();
+    }
+
+    let path = raw.trim_start_matches('/');
     let candidate = if path.is_empty() { "index.html" } else { path };
 
     if let Some(asset) = FrontendAssets::get(candidate) {

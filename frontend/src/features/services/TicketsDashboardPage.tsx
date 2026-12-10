@@ -7,7 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import type { ServicePriority, ServiceRecordDto, ServiceStatus } from '../../types';
+import type { IssueSummaryRow, ServicePriority, ServiceRecordDto, ServiceStatus } from '../../types';
 import { formatRelativeTime } from '../../components/ui/Primitives';
 
 const POLL_MS = 18_000;
@@ -109,6 +109,41 @@ function StatusChip({ status }: { status: ServiceStatus }) {
 
 type QueueFilter = 'all' | 'mine' | 'unassigned' | 'breached';
 
+function inferIssueKey(row: ServiceRecordDto): string {
+  const stored = row.issue_key?.trim();
+  if (
+    stored === 'facturadora' ||
+    stored === 'red' ||
+    stored === 'pc' ||
+    stored === 'sistema' ||
+    stored === 'impresora' ||
+    stored === 'facturacion' ||
+    stored === 'otros'
+  ) {
+    return stored;
+  }
+  switch (row.title.trim()) {
+    case 'No imprime la facturadora':
+    case 'No imprime facturadora':
+      return 'facturadora';
+    case 'Sin conexión a red / Wi-Fi':
+    case 'Sin red / Wi-Fi':
+      return 'red';
+    case 'PC lenta o no enciende':
+    case 'PC lenta/no enciende':
+      return 'pc';
+    case 'Error en sistema de ventas':
+    case 'Error de sistema':
+      return 'sistema';
+    case 'Error de impresora':
+      return 'impresora';
+    case 'Error de facturación':
+      return 'facturacion';
+    default:
+      return 'otros';
+  }
+}
+
 export function TicketsDashboardPage({
   orgName,
   currentUserId,
@@ -127,6 +162,8 @@ export function TicketsDashboardPage({
   const [clock, setClock] = useState(() => new Date());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [filter, setFilter] = useState<QueueFilter>('all');
+  const [issueFilter, setIssueFilter] = useState<string | null>(null);
+  const [issueSummary, setIssueSummary] = useState<IssueSummaryRow[]>([]);
   const [page, setPage] = useState(0);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const tvMode = isFullscreen;
@@ -134,8 +171,12 @@ export function TicketsDashboardPage({
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await api.listServiceRecords({ limit: 300 });
+      const [data, summary] = await Promise.all([
+        api.listServiceRecords({ limit: 300 }),
+        api.issueSummary().catch(() => [] as IssueSummaryRow[]),
+      ]);
       setRows(data);
+      setIssueSummary(summary);
       setLastRefresh(new Date());
     } catch {
       // keep previous rows on poll failure
@@ -208,6 +249,9 @@ export function TicketsDashboardPage({
     } else if (filter === 'breached') {
       list = list.filter(isSlaBreached);
     }
+    if (issueFilter) {
+      list = list.filter((r) => inferIssueKey(r) === issueFilter);
+    }
     return [...list].sort((a, b) => {
       const pa = a.priority === 'critical' ? 0 : a.priority === 'high' ? 1 : a.priority === 'medium' ? 2 : 3;
       const pb = b.priority === 'critical' ? 0 : b.priority === 'high' ? 1 : b.priority === 'medium' ? 2 : 3;
@@ -217,13 +261,13 @@ export function TicketsDashboardPage({
       if (sa !== sb) return sa - sb;
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
-  }, [active, filter, currentUserId]);
+  }, [active, filter, currentUserId, issueFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / TV_PAGE_SIZE));
 
   useEffect(() => {
     setPage(0);
-  }, [filter, filtered.length]);
+  }, [filter, issueFilter, filtered.length]);
 
   useEffect(() => {
     if (!tvMode || pageCount <= 1) return;
@@ -367,6 +411,41 @@ export function TicketsDashboardPage({
           </div>
         ))}
       </div>
+
+      {issueSummary.length > 0 && (
+        <div className="shrink-0">
+          {!tvMode && (
+            <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] font-medium mb-1.5">
+              Qué ocurrió
+            </div>
+          )}
+          <div className={`grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 ${tvMode ? 'gap-1.5' : 'gap-2'}`}>
+            {issueSummary.map((item) => {
+              const selected = issueFilter === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setIssueFilter((prev) => (prev === item.key ? null : item.key))}
+                  className={`surface-card rounded-xl text-left cursor-pointer ${
+                    tvMode ? 'p-2' : 'p-2.5'
+                  } ${selected ? 'ring-1 ring-[var(--text-primary)]' : ''}`}
+                >
+                  <div className={`font-medium truncate ${tvMode ? 'text-[10px]' : 'text-[11px]'}`}>
+                    {item.label}
+                  </div>
+                  <div className={`font-mono-num font-semibold tabular-nums ${tvMode ? 'text-sm' : 'text-lg'}`}>
+                    {item.total}
+                  </div>
+                  <div className={`text-[var(--text-muted)] ${tvMode ? 'text-[9px]' : 'text-[10px]'}`}>
+                    {item.active} activos · {item.critical_active} críticos
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">

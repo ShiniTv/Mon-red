@@ -32,6 +32,45 @@ import type {
   IncidentDto,
   RealtimeEvent,
 } from './types';
+import { hasPermission } from './types';
+
+function sectionVisible(user: AuthUser | null, id: NavSection): boolean {
+  switch (id) {
+    case 'overview':
+      return hasPermission(user, 'overview.view');
+    case 'noc':
+      return hasPermission(user, 'noc.view');
+    case 'devices':
+      return hasPermission(user, 'devices.view');
+    case 'topology':
+      return hasPermission(user, 'topology.view');
+    case 'scanner':
+      return hasPermission(user, 'scanner.view');
+    case 'incidents':
+      return hasPermission(user, 'incidents.view');
+    case 'notifications':
+      return hasPermission(user, 'notifications.view');
+    case 'handoff':
+      return hasPermission(user, 'handoff.view');
+    case 'syslog':
+      return hasPermission(user, 'syslog.view');
+    case 'ticketsDashboard':
+    case 'services':
+      return hasPermission(user, 'tickets.view');
+    case 'knowledge':
+      return hasPermission(user, 'knowledge.view');
+    case 'audit':
+      return hasPermission(user, 'audit.view');
+    case 'settings':
+      return (
+        hasPermission(user, 'settings.view') ||
+        hasPermission(user, 'users.manage') ||
+        hasPermission(user, 'roles.manage')
+      );
+    default:
+      return false;
+  }
+}
 import {
   playAlertSound,
   requestDesktopNotifications,
@@ -222,6 +261,15 @@ export function App() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!user || !hasPermission(user, 'app.staff')) return;
+    if (sectionVisible(user, section)) return;
+    const next = (['network', 'tickets'] as const)
+      .flatMap((env) => sectionsForEnv(env))
+      .find((id) => sectionVisible(user, id));
+    if (next) setSection(next);
+  }, [user, section]);
+
   const navigateSection = useCallback((next: NavSection) => {
     setAppEnv((prevEnv) => {
       const targetEnv = envForSection(next, prevEnv);
@@ -299,14 +347,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (user && user.role !== 'reporter') {
+    if (user && hasPermission(user, 'app.staff')) {
       refreshData();
       refreshTicketBadge();
     }
   }, [user, refreshData, refreshTicketBadge]);
 
   useEffect(() => {
-    if (!user || user.role === 'reporter') return;
+    if (!user || !hasPermission(user, 'app.staff')) return;
     const t = setInterval(refreshTicketBadge, 60_000);
     return () => clearInterval(t);
   }, [user, refreshTicketBadge]);
@@ -410,14 +458,18 @@ export function App() {
     [navigateSection, pushToast, refreshData, scheduleOverviewRefresh, soundEnabled]
   );
 
-  const sseConnected = useRealtimeEvents(Boolean(user) && user?.role !== 'reporter', handleRealtime);
+  const sseConnected = useRealtimeEvents(
+    Boolean(user) && hasPermission(user, 'app.staff'),
+    handleRealtime
+  );
 
-  const canOperate = user?.role === 'admin' || user?.role === 'technician';
+  const canOperate = hasPermission(user, 'devices.operate');
+  const canRemote = hasPermission(user, 'devices.remote');
   const selectedIncident = incidents.find((i) => i.id === selectedIncidentId);
   const incidentSyncKey = selectedIncident
     ? `${selectedIncident.status}:${selectedIncident.acknowledged_at ?? ''}:${selectedIncident.resolved_at ?? ''}:${selectedIncident.assigned_to ?? ''}`
     : '';
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = hasPermission(user, 'settings.manage') || hasPermission(user, 'incidents.manage');
   const openIncidents = incidents.filter((i) => i.status !== 'resolved');
   const openIncidentsCount = openIncidents.length;
   const criticalOpen = openIncidents.filter(
@@ -548,7 +600,7 @@ export function App() {
     );
   }
 
-  if (user?.role === 'reporter') {
+  if (user && !hasPermission(user, 'app.staff')) {
     return (
       <div className="h-screen max-h-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <PortalPage
@@ -630,8 +682,11 @@ export function App() {
     { id: 'settings', label: 'Sistema', icon: Settings },
   ];
 
-  const allowedSections = sectionsForEnv(appEnv);
-  const navItems = allNavItems.filter((item) => allowedSections.includes(item.id));
+  const canSeeSection = (id: NavSection) => sectionVisible(user, id);
+  const allowedSections = sectionsForEnv(appEnv).filter(canSeeSection);
+  const navItems = allNavItems.filter(
+    (item) => allowedSections.includes(item.id) && canSeeSection(item.id)
+  );
 
   function EnvSwitcher({ compact = false }: { compact?: boolean }) {
     return (
@@ -1130,8 +1185,8 @@ export function App() {
             >
               <ScannerPage
                 devices={devices}
-                canOperate={canOperate}
-                isAdmin={isAdmin}
+                canOperate={hasPermission(user, 'scanner.operate')}
+                isAdmin={hasPermission(user, 'scanner.operate')}
                 onAdoptHost={(pf) => {
                   setEditingDevice(null);
                   setPrefill(pf);
@@ -1148,8 +1203,8 @@ export function App() {
               <IncidentsPage
                 incidents={incidents}
                 devices={devices}
-                canOperate={canOperate}
-                isAdmin={isAdmin}
+                canOperate={hasPermission(user, 'incidents.operate')}
+                isAdmin={hasPermission(user, 'incidents.manage')}
                 currentUserId={user.id}
                 initialSubTab={incidentsInitialSubTab}
                 onRefreshIncidents={refreshData}
@@ -1164,8 +1219,8 @@ export function App() {
             <div className="h-full min-h-0 flex flex-col">
               <NotificationsPage
                 devices={devices}
-                canOperate={canOperate}
-                isAdmin={isAdmin}
+                canOperate={hasPermission(user, 'notifications.operate')}
+                isAdmin={hasPermission(user, 'incidents.manage')}
                 onToast={pushToast}
                 onOpenIncidentsTab={(tab) => {
                   setIncidentsInitialSubTab(tab);
@@ -1189,7 +1244,7 @@ export function App() {
           {section === 'syslog' && (
             <div className="h-full min-h-0 flex flex-col">
               <SyslogPage
-                isAdmin={isAdmin}
+                isAdmin={hasPermission(user, 'syslog.manage')}
                 filterIp={syslogFilterIp}
                 onSelectDevice={setSelectedDeviceId}
                 onToast={pushToast}
@@ -1219,7 +1274,7 @@ export function App() {
             <div className="h-full min-h-0 flex flex-col">
               <ServicesPage
                 devices={devices}
-                canOperate={canOperate}
+                canOperate={hasPermission(user, 'tickets.operate')}
                 initialDeviceId={servicesDeviceFilter}
                 initialTicketId={servicesTicketFocus}
                 onInitialTicketConsumed={() => {
@@ -1234,13 +1289,13 @@ export function App() {
 
           {section === 'knowledge' && (
             <div className="h-full min-h-0 flex flex-col">
-              <KnowledgePage canOperate={canOperate} onToast={pushToast} />
+              <KnowledgePage canOperate={hasPermission(user, 'knowledge.operate')} onToast={pushToast} />
             </div>
           )}
 
           {section === 'audit' && (
             <div className="h-full min-h-0 flex flex-col">
-              <AuditPage isAdmin={isAdmin} onToast={pushToast} />
+              <AuditPage isAdmin={hasPermission(user, 'settings.manage')} onToast={pushToast} />
             </div>
           )}
 
@@ -1256,8 +1311,8 @@ export function App() {
       <IncidentDrawer
         incidentId={selectedIncidentId}
         syncKey={incidentSyncKey}
-        canOperate={canOperate}
-        isAdmin={isAdmin}
+        canOperate={hasPermission(user, 'incidents.operate')}
+        isAdmin={hasPermission(user, 'incidents.manage')}
         currentUserId={user.id}
         onClose={() => setSelectedIncidentId(null)}
         onOpenDevice={setSelectedDeviceId}
@@ -1274,6 +1329,7 @@ export function App() {
         deviceId={selectedDeviceId}
         onClose={() => setSelectedDeviceId(null)}
         canOperate={canOperate}
+        canRemote={canRemote}
         onEdit={(dev) => {
           setEditingDevice(dev);
           setPrefill(null);
@@ -1317,7 +1373,8 @@ export function App() {
         onSelectDevice={setSelectedDeviceId}
         onQuickPing={handleQuickPing}
         onQuickRemote={handleQuickRemote}
-        canOperate={canOperate}
+        canOperate={canOperate || canRemote}
+        canViewSection={canSeeSection}
       />
 
       {/* Minimalist Toasts */}

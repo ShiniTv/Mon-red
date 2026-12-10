@@ -414,7 +414,7 @@ pub async fn diagnose_device(
     Path(id): Path<String>,
     Json(payload): Json<DiagnoseRequest>,
 ) -> AppResult<Json<DiagnoseResponse>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("devices.operate")?;
     let tool = parse_diagnose_tool(&payload.tool)?;
     let tool_name = match tool {
         DiagnoseTool::Ping => "ping",

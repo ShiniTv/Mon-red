@@ -21,6 +21,16 @@ use uuid::Uuid;
 
 const KEY_ENABLED: &str = "public_report_enabled";
 const KEY_PIN_HASH: &str = "public_report_pin_hash";
+const KEY_IP_LIMIT: &str = "public_report_critical_ip_limit";
+const KEY_MAC_LIMIT: &str = "public_report_critical_mac_limit";
+const KEY_WINDOW_HOURS: &str = "public_report_critical_window_hours";
+
+async fn setting_i64(pool: &sqlx::SqlitePool, key: &str, default: i64) -> i64 {
+    setting_get(pool, key)
+        .await
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(default)
+}
 
 fn rate_map() -> &'static Mutex<HashMap<String, (u32, Instant)>> {
     static MAP: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
@@ -73,10 +83,6 @@ async fn setting_set(pool: &sqlx::SqlitePool, key: &str, value: &str) -> AppResu
 pub struct PublicReportConfig {
     pub enabled: bool,
     pub org_name: String,
-    pub logo_url: Option<String>,
-    pub mark_url: Option<String>,
-    pub favicon_url: Option<String>,
-    pub apple_touch_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -84,12 +90,42 @@ pub struct PublicReportAdminConfig {
     pub enabled: bool,
     pub pin_configured: bool,
     pub report_path: String,
+    pub critical_ip_limit: i64,
+    pub critical_mac_limit: i64,
+    pub critical_window_hours: i64,
 }
 
 #[derive(Deserialize)]
 pub struct SetPublicReportAdmin {
     pub enabled: bool,
     pub pin: Option<String>,
+    pub critical_ip_limit: Option<i64>,
+    pub critical_mac_limit: Option<i64>,
+    pub critical_window_hours: Option<i64>,
+}
+
+async fn admin_config(pool: &sqlx::SqlitePool, enabled: bool) -> PublicReportAdminConfig {
+    let pin_configured = setting_get(pool, KEY_PIN_HASH)
+        .await
+        .map(|h| !h.is_empty())
+        .unwrap_or(false);
+    PublicReportAdminConfig {
+        enabled,
+        pin_configured,
+        report_path: "/?mode=report".into(),
+        critical_ip_limit: setting_i64(pool, KEY_IP_LIMIT, 3).await,
+        critical_mac_limit: setting_i64(pool, KEY_MAC_LIMIT, 3).await,
+        critical_window_hours: setting_i64(pool, KEY_WINDOW_HOURS, 24).await,
+    }
+}
+
+fn validate_limit(value: i64, label: &str, min: i64, max: i64) -> AppResult<i64> {
+    if value < min || value > max {
+        return Err(AppError::BadRequest(format!(
+            "{label} debe estar entre {min} y {max}"
+        )));
+    }
+    Ok(value)
 }
 
 #[derive(Serialize)]
@@ -108,14 +144,9 @@ pub async fn public_report_config(
         .await
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
-    let branding = crate::branding::resolve_branding(&state).await;
     Ok(Json(PublicReportConfig {
         enabled,
-        org_name: branding.display_name,
-        logo_url: branding.logo_url,
-        mark_url: branding.mark_url,
-        favicon_url: branding.favicon_url,
-        apple_touch_url: branding.apple_touch_url,
+        org_name: state.config.server.organization_name.clone(),
     }))
 }
 
@@ -123,20 +154,12 @@ pub async fn get_public_report_admin(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<PublicReportAdminConfig>> {
-    user.require_min_role(Role::Admin)?;
+    user.require_permission("settings.manage")?;
     let enabled = setting_get(&state.pool, KEY_ENABLED)
         .await
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
-    let pin_configured = setting_get(&state.pool, KEY_PIN_HASH)
-        .await
-        .map(|h| !h.is_empty())
-        .unwrap_or(false);
-    Ok(Json(PublicReportAdminConfig {
-        enabled,
-        pin_configured,
-        report_path: "/?mode=report".into(),
-    }))
+    Ok(Json(admin_config(&state.pool, enabled).await))
 }
 
 pub async fn set_public_report_admin(
@@ -145,13 +168,25 @@ pub async fn set_public_report_admin(
     ClientIp(ip): ClientIp,
     Json(body): Json<SetPublicReportAdmin>,
 ) -> AppResult<Json<PublicReportAdminConfig>> {
-    user.require_min_role(Role::Admin)?;
+    user.require_permission("settings.manage")?;
     setting_set(
         &state.pool,
         KEY_ENABLED,
         if body.enabled { "1" } else { "0" },
     )
     .await?;
+    if let Some(limit) = body.critical_ip_limit {
+        let limit = validate_limit(limit, "El límite por IP", 0, 1000)?;
+        setting_set(&state.pool, KEY_IP_LIMIT, &limit.to_string()).await?;
+    }
+    if let Some(limit) = body.critical_mac_limit {
+        let limit = validate_limit(limit, "El límite por MAC", 0, 1000)?;
+        setting_set(&state.pool, KEY_MAC_LIMIT, &limit.to_string()).await?;
+    }
+    if let Some(hours) = body.critical_window_hours {
+        let hours = validate_limit(hours, "La ventana", 1, 720)?;
+        setting_set(&state.pool, KEY_WINDOW_HOURS, &hours.to_string()).await?;
+    }
     if let Some(pin) = body.pin.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         if pin.len() < 4 {
             return Err(AppError::BadRequest(
@@ -189,15 +224,7 @@ pub async fn set_public_report_admin(
     )
     .await?;
 
-    let pin_configured = setting_get(&state.pool, KEY_PIN_HASH)
-        .await
-        .map(|h| !h.is_empty())
-        .unwrap_or(false);
-    Ok(Json(PublicReportAdminConfig {
-        enabled: body.enabled,
-        pin_configured,
-        report_path: "/?mode=report".into(),
-    }))
+    Ok(Json(admin_config(&state.pool, body.enabled).await))
 }
 
 fn normalize_category(raw: Option<&str>) -> String {
@@ -238,6 +265,7 @@ struct ParsedPublicTicket {
     department: Option<String>,
     location_text: Option<String>,
     reported_hostname: Option<String>,
+    issue_key: Option<String>,
     file_bytes: Option<Bytes>,
     file_name: Option<String>,
 }
@@ -253,6 +281,7 @@ async fn parse_public_ticket_multipart(mut multipart: Multipart) -> AppResult<Pa
         department: None,
         location_text: None,
         reported_hostname: None,
+        issue_key: None,
         file_bytes: None,
         file_name: None,
     };
@@ -295,6 +324,7 @@ async fn parse_public_ticket_multipart(mut multipart: Multipart) -> AppResult<Pa
                     "department" => parsed.department = Some(text),
                     "location_text" => parsed.location_text = Some(text),
                     "reported_hostname" => parsed.reported_hostname = Some(text),
+                    "issue_key" => parsed.issue_key = Some(text),
                     _ => {}
                 }
             }
@@ -418,6 +448,47 @@ pub async fn create_public_ticket(
     let matched_device_name = matched.as_ref().map(|(_, n, _)| n.clone());
     let matched_mac = matched.as_ref().and_then(|(_, _, m)| m.clone());
 
+    if priority == "critical" {
+        let window_hours = setting_i64(&state.pool, KEY_WINDOW_HOURS, 24).await.max(1);
+        let since = (Utc::now() - chrono::Duration::hours(window_hours)).to_rfc3339();
+        let ip_limit = setting_i64(&state.pool, KEY_IP_LIMIT, 3).await;
+        if ip_limit > 0 {
+            let used: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM service_records WHERE priority = 'critical' AND client_ip = ? AND created_at >= ?",
+            )
+            .bind(peer)
+            .bind(&since)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap_or(0);
+            if used >= ip_limit {
+                return Err(AppError::TooManyRequests(
+                    "Se alcanzó el límite de tickets críticos desde esta IP. Baja la urgencia o contacta a TI.".into(),
+                ));
+            }
+        }
+        let mac_limit = setting_i64(&state.pool, KEY_MAC_LIMIT, 3).await;
+        if mac_limit > 0 {
+            if let Some(mac) = matched_mac.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+                let used: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM service_records WHERE priority = 'critical' AND client_mac = ? AND created_at >= ?",
+                )
+                .bind(mac)
+                .bind(&since)
+                .fetch_one(&state.pool)
+                .await
+                .unwrap_or(0);
+                if used >= mac_limit {
+                    return Err(AppError::TooManyRequests(
+                        "Se alcanzó el límite de tickets críticos desde este equipo. Baja la urgencia o contacta a TI.".into(),
+                    ));
+                }
+            }
+        }
+    }
+
+    let issue_key = service_records::infer_issue_key(&title, payload.issue_key.as_deref());
+
     let meta = format!(
         "\n\n---\n[Portal público]\nIP: {}\nUser-Agent: {}\nEquipo indicado: {}\nMatch inventario: {}{}\n",
         peer,
@@ -448,8 +519,9 @@ pub async fn create_public_ticket(
             category, priority, department, location_text,
             requester_name, requester_user_id, assigned_to_user_id,
             performed_at, scheduled_at, performed_by_user_id, performed_by_name,
-            created_by, created_at, updated_at, closed_at, sla_due_at
-        ) VALUES (?, ?, ?, ?, 'other', 'open', ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, ?, NULL, ?, ?, NULL, ?)
+            created_by, created_at, updated_at, closed_at, sla_due_at,
+            issue_key, client_ip, client_mac
+        ) VALUES (?, ?, ?, ?, 'other', 'open', ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, ?, NULL, ?, ?, NULL, ?, ?, ?, ?)
         "#,
     )
     .bind(&id)
@@ -466,6 +538,9 @@ pub async fn create_public_ticket(
     .bind(&now)
     .bind(&now)
     .bind(sla_due_at.as_deref())
+    .bind(&issue_key)
+    .bind(peer)
+    .bind(matched_mac.as_deref())
     .execute(&state.pool)
     .await?;
 

@@ -35,6 +35,26 @@ const CATEGORIES: &[&str] = &[
 ];
 const PRIORITIES: &[&str] = &["low", "medium", "high", "critical"];
 
+pub fn infer_issue_key(title: &str, explicit: Option<&str>) -> String {
+    if let Some(key) = explicit.map(str::trim).filter(|s| !s.is_empty()) {
+        if matches!(
+            key,
+            "facturadora" | "red" | "pc" | "sistema" | "impresora" | "facturacion" | "otros"
+        ) {
+            return key.to_string();
+        }
+    }
+    match title.trim() {
+        "No imprime la facturadora" | "No imprime facturadora" => "facturadora".into(),
+        "Sin conexión a red / Wi-Fi" | "Sin red / Wi-Fi" => "red".into(),
+        "PC lenta o no enciende" | "PC lenta/no enciende" => "pc".into(),
+        "Error en sistema de ventas" | "Error de sistema" => "sistema".into(),
+        "Error de impresora" => "impresora".into(),
+        "Error de facturación" => "facturacion".into(),
+        _ => "otros".into(),
+    }
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct ServiceRecordRow {
     pub id: String,
@@ -62,6 +82,7 @@ pub struct ServiceRecordRow {
     pub updated_at: String,
     pub closed_at: Option<String>,
     pub sla_due_at: Option<String>,
+    pub issue_key: String,
     pub media_count: i64,
     pub comment_count: i64,
 }
@@ -251,11 +272,12 @@ fn resolve_under_media(root: &FsPath, relative: &str) -> AppResult<PathBuf> {
 }
 
 fn is_reporter_only(user: &AuthUser) -> bool {
-    user.role_enum() == Role::Reporter
+    !user.has_permission("tickets.view")
+        && (user.has_permission("tickets.view_own") || user.has_permission("portal.use"))
 }
 
 fn can_operate_desk(user: &AuthUser) -> bool {
-    user.role_enum().rank() >= Role::Technician.rank()
+    user.has_permission("tickets.operate")
 }
 
 fn owns_record(user: &AuthUser, record: &ServiceRecordRow) -> bool {
@@ -274,7 +296,7 @@ fn ensure_can_view(user: &AuthUser, record: &ServiceRecordRow) -> AppResult<()> 
             Err(AppError::Forbidden)
         }
     } else {
-        user.require_min_role(Role::Auditor)
+        user.require_permission("tickets.view")
     }
 }
 
@@ -309,6 +331,7 @@ const LIST_SELECT: &str = r#"
            COALESCE(au.full_name, '') AS assigned_to_name,
            sr.performed_at, sr.scheduled_at, sr.performed_by_user_id, sr.performed_by_name,
            sr.created_by, sr.created_at, sr.updated_at, sr.closed_at, sr.sla_due_at,
+           COALESCE(sr.issue_key, '') AS issue_key,
            (SELECT COUNT(*) FROM service_media sm WHERE sm.service_record_id = sr.id) AS media_count,
            (SELECT COUNT(*) FROM service_comments sc WHERE sc.service_record_id = sr.id) AS comment_count
     FROM service_records sr
@@ -381,7 +404,7 @@ async fn optional_user_id(pool: &sqlx::SqlitePool, raw: Option<&str>) -> AppResu
         return Ok(None);
     };
     let exists: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM users WHERE id = ? AND is_active = 1 AND role IN ('admin', 'technician')",
+        "SELECT id FROM users WHERE id = ? AND is_active = 1 AND (role IN ('admin', 'technician') OR role IN (SELECT role_key FROM role_permissions WHERE permission = 'tickets.operate'))",
     )
     .bind(id)
     .fetch_optional(pool)
@@ -448,13 +471,92 @@ pub(crate) async fn notify_ticket(state: &AppState, record: &ServiceRecordRow, e
     .await;
 }
 
+#[derive(Debug, Serialize)]
+pub struct IssueSummaryRow {
+    pub key: String,
+    pub label: String,
+    pub total: i64,
+    pub active: i64,
+    pub critical_active: i64,
+}
+
+fn issue_label(key: &str) -> &'static str {
+    match key {
+        "facturadora" => "No imprime facturadora",
+        "red" => "Sin red / Wi-Fi",
+        "pc" => "PC lenta/no enciende",
+        "sistema" => "Error de sistema",
+        "impresora" => "Error de impresora",
+        "facturacion" => "Error de facturación",
+        _ => "Otros",
+    }
+}
+
+pub async fn issue_summary(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<Vec<IssueSummaryRow>>> {
+    user.require_permission("tickets.view")?;
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT COALESCE(issue_key, ''), title, status, priority FROM service_records",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let keys = [
+        "facturadora",
+        "red",
+        "pc",
+        "sistema",
+        "impresora",
+        "facturacion",
+        "otros",
+    ];
+    let mut totals = std::collections::BTreeMap::<String, (i64, i64, i64)>::new();
+    for key in keys {
+        totals.insert(key.to_string(), (0, 0, 0));
+    }
+    for (stored, title, status, priority) in rows {
+        let key = if stored.trim().is_empty() {
+            infer_issue_key(&title, None)
+        } else {
+            infer_issue_key(&title, Some(&stored))
+        };
+        let entry = totals.entry(key).or_insert((0, 0, 0));
+        entry.0 += 1;
+        let active = matches!(status.as_str(), "open" | "in_progress" | "scheduled");
+        if active {
+            entry.1 += 1;
+            if priority == "critical" {
+                entry.2 += 1;
+            }
+        }
+    }
+    Ok(Json(
+        keys.iter()
+            .map(|key| {
+                let (total, active, critical_active) = totals.get(*key).copied().unwrap_or((0, 0, 0));
+                IssueSummaryRow {
+                    key: (*key).to_string(),
+                    label: issue_label(key).to_string(),
+                    total,
+                    active,
+                    critical_active,
+                }
+            })
+            .collect(),
+    ))
+}
+
 pub async fn list_service_records(
     State(state): State<AppState>,
     user: AuthUser,
     Query(q): Query<ServiceRecordQuery>,
 ) -> AppResult<Json<Vec<ServiceRecordRow>>> {
     if !is_reporter_only(&user) {
-        user.require_min_role(Role::Auditor)?;
+        user.require_permission("tickets.view")?;
+    } else if !user.has_permission("tickets.view_own") && !user.has_permission("portal.use") {
+        return Err(AppError::Forbidden);
     }
 
     let limit = q.limit.unwrap_or(200).clamp(1, 500);
@@ -582,11 +684,11 @@ pub async fn create_service_record(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateServiceRecordRequest>,
 ) -> AppResult<(StatusCode, Json<ServiceRecordRow>)> {
-    actor.require_min_role(Role::Reporter)?;
+    actor.require_permission("tickets.create")?;
 
     let reporter = is_reporter_only(&actor);
     if !reporter {
-        actor.require_min_role(Role::Technician)?;
+        actor.require_permission("tickets.operate")?;
     }
 
     let device_id = if reporter {
@@ -718,8 +820,8 @@ pub async fn create_service_record(
             category, priority, department, location_text,
             requester_name, requester_user_id, assigned_to_user_id,
             performed_at, scheduled_at, performed_by_user_id, performed_by_name,
-            created_by, created_at, updated_at, closed_at, sla_due_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_by, created_at, updated_at, closed_at, sla_due_at, issue_key
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         "#,
     )
     .bind(&id)
@@ -744,6 +846,7 @@ pub async fn create_service_record(
     .bind(&now)
     .bind(closed_at.as_deref())
     .bind(sla_due_at.as_deref())
+    .bind(infer_issue_key(&title, None))
     .execute(&state.pool)
     .await?;
 
@@ -790,7 +893,7 @@ pub async fn update_service_record(
     Path(id): Path<String>,
     Json(payload): Json<UpdateServiceRecordRequest>,
 ) -> AppResult<Json<ServiceRecordRow>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("tickets.operate")?;
     let existing = fetch_record(&state.pool, &id).await?;
 
     let title = payload
@@ -1005,7 +1108,7 @@ pub async fn delete_service_record(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("tickets.operate")?;
     let existing = fetch_record(&state.pool, &id).await?;
     let media = fetch_media_for_service(&state.pool, &id).await?;
     let root = media_root(&state);
@@ -1212,6 +1315,17 @@ pub async fn attach_ticket_image(
         state.config.media.webp_quality,
     )?;
 
+    // uploaded_by referencia users(id). El portal público no tiene sesión,
+    // así que un identificador que no es usuario se guarda como NULL.
+    let uploaded_by_id: Option<String> = if uploaded_by.trim().is_empty() {
+        None
+    } else {
+        sqlx::query_scalar::<_, String>("SELECT id FROM users WHERE id = ?")
+            .bind(uploaded_by)
+            .fetch_optional(&state.pool)
+            .await?
+    };
+
     let media_id = Uuid::new_v4().to_string();
     let bucket = storage_bucket(record.device_id.as_deref());
     let rel_full = format!("{bucket}/{service_id}/{media_id}.webp");
@@ -1252,7 +1366,7 @@ pub async fn attach_ticket_image(
     .bind(processed.width as i64)
     .bind(processed.height as i64)
     .bind(&processed.sha256)
-    .bind(uploaded_by)
+    .bind(uploaded_by_id.as_deref())
     .bind(Option::<String>::None)
     .bind(&now)
     .execute(&state.pool)
@@ -1450,7 +1564,7 @@ pub async fn delete_media(
     ClientIp(ip): ClientIp,
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
-    actor.require_min_role(Role::Technician)?;
+    actor.require_permission("tickets.operate")?;
     let row = load_media_row(&state.pool, &id).await?;
     let root = media_root(&state);
 

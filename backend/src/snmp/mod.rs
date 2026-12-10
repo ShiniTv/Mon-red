@@ -80,7 +80,7 @@ pub async fn list_snmp_profiles(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Json<Vec<SnmpProfileRow>>> {
-    user.require_min_role(Role::Technician)?;
+    user.require_permission("settings.view")?;
     let mut rows = sqlx::query_as::<_, SnmpProfileRow>(
         "SELECT id, name, version, community, v3_username, v3_auth_protocol, v3_priv_protocol, port, timeout_ms, created_at, updated_at FROM snmp_profiles ORDER BY name ASC",
     )
@@ -100,7 +100,7 @@ pub async fn create_snmp_profile(
     ClientIp(ip): ClientIp,
     Json(payload): Json<CreateSnmpProfileRequest>,
 ) -> AppResult<Json<SnmpProfileRow>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     let version = payload.version.unwrap_or_else(|| "v2c".into());
     if !matches!(version.as_str(), "v2c" | "v3") {
         return Err(AppError::BadRequest("Versión SNMP inválida (v2c o v3)".into()));
@@ -279,7 +279,7 @@ pub async fn delete_snmp_profile(
     actor: AuthUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    actor.require_min_role(Role::Admin)?;
+    actor.require_permission("settings.manage")?;
     sqlx::query("DELETE FROM snmp_profiles WHERE id = ?")
         .bind(&id)
         .execute(&state.pool)
