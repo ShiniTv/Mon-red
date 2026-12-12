@@ -4,11 +4,10 @@ import {
   ImagePlus,
   LifeBuoy,
   LogOut,
-  Moon,
   Plus,
-  Sun,
   X,
 } from 'lucide-react';
+import { Moon as MoonIcon, Sun as SunIcon } from 'lucide';
 import { api } from '../../api/client';
 import type {
   ServiceCategory,
@@ -19,6 +18,7 @@ import type {
   ServiceStatus,
 } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import { SERVICE_DEPARTMENTS } from './departments';
 
 const CATEGORY_LABELS: Record<ServiceCategory, string> = {
@@ -191,16 +191,18 @@ export function PortalPage({
             <button
               type="button"
               onClick={onToggleDark}
-              className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+              className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
               title="Tema"
+              aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             >
-              {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
             </button>
             <button
               type="button"
               onClick={onLogout}
-              className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+              className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
               title="Cerrar sesión"
+              aria-label="Cerrar sesión"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -382,7 +384,7 @@ export function PortalPage({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="h-10 px-3 rounded-xl btn-secondary text-sm inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-11 h-11 px-3 rounded-xl btn-secondary text-sm inline-flex items-center gap-2 cursor-pointer"
             >
               <ImagePlus className="w-4 h-4" />
               {pendingFile ? pendingFile.name : 'Adjuntar foto (opcional)'}
@@ -392,14 +394,14 @@ export function PortalPage({
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="h-10 px-4 rounded-xl btn-secondary text-sm cursor-pointer"
+              className="min-h-11 h-11 px-4 rounded-xl btn-secondary text-sm cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-10 px-5 rounded-xl btn-primary text-sm font-medium cursor-pointer"
+              className="min-h-11 h-11 px-5 rounded-xl btn-primary text-sm font-medium cursor-pointer"
             >
               {saving ? 'Enviando…' : 'Enviar reporte'}
             </button>
@@ -415,10 +417,10 @@ export function PortalPage({
             onClick={() => setDetailOpen(false)}
             aria-label="Cerrar"
           />
-          <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-5 sm:p-6">
+          <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="flex items-start justify-between gap-3 mb-4">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-1">
+              <div className="min-w-0">
+                <div className="text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] mb-1">
                   {STATUS_LABELS[detail.status]} · {CATEGORY_LABELS[detail.category]}
                 </div>
                 <h3 className="text-xl font-semibold tracking-tight">{detail.title}</h3>
@@ -426,7 +428,8 @@ export function PortalPage({
               <button
                 type="button"
                 onClick={() => setDetailOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="min-h-11 min-w-11 h-11 w-11 rounded-xl hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer shrink-0"
+                aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -434,7 +437,7 @@ export function PortalPage({
             <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed mb-4">
               {detail.description || 'Sin detalle adicional.'}
             </p>
-            <div className="text-[11px] text-[var(--text-muted)] mb-4 font-mono-num">
+            <div className="text-xs text-[var(--text-muted)] mb-4 font-mono-num">
               Actualizado {formatDateTime(detail.updated_at)}
               {detail.assigned_to_name ? ` · Atiende: ${detail.assigned_to_name}` : ''}
             </div>
@@ -446,7 +449,7 @@ export function PortalPage({
                     key={m.id}
                     type="button"
                     onClick={() => setLightbox(m)}
-                    className="w-16 h-16 rounded-lg overflow-hidden border border-[var(--border-hairline)] cursor-pointer"
+                    className="min-h-11 min-w-11 w-16 h-16 rounded-lg overflow-hidden border border-[var(--border-hairline)] cursor-pointer"
                   >
                     <img
                       src={api.mediaThumbUrl(m.id)}
@@ -464,7 +467,7 @@ export function PortalPage({
                   key={c.id}
                   className="rounded-xl bg-[var(--bg-subtle)] px-3 py-2.5 border border-[var(--border-hairline)]"
                 >
-                  <div className="flex justify-between gap-2 text-[11px] text-[var(--text-muted)] mb-1">
+                  <div className="flex justify-between gap-2 text-xs text-[var(--text-muted)] mb-1">
                     <span className="font-medium text-[var(--text-secondary)]">{c.author_name}</span>
                     <span className="font-mono-num">{formatDateTime(c.created_at)}</span>
                   </div>
@@ -479,12 +482,12 @@ export function PortalPage({
                   value={commentBody}
                   onChange={(e) => setCommentBody(e.target.value)}
                   placeholder="Añadir un comentario…"
-                  className="flex-1 h-10 px-3 rounded-xl text-sm input-field"
+                  className="flex-1 min-h-11 h-11 px-3 rounded-xl text-base sm:text-sm input-field"
                 />
                 <button
                   type="submit"
                   disabled={commentSaving || !commentBody.trim()}
-                  className="h-10 px-4 rounded-xl btn-primary text-sm cursor-pointer"
+                  className="min-h-11 h-11 px-4 rounded-xl btn-primary text-sm cursor-pointer"
                 >
                   Enviar
                 </button>

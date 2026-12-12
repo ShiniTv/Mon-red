@@ -1,29 +1,38 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   Bell,
-  BellOff,
   BookOpen,
   ClipboardList,
   FileText,
   GitBranch,
   LayoutDashboard,
   LogOut,
-  Menu,
   Monitor,
-  Moon,
+  MoreHorizontal,
   Radar,
   Search,
   Settings,
-  Sun,
   Terminal,
   Tv,
   UserCheck,
-  Volume2,
-  VolumeX,
-  X,
 } from 'lucide-react';
+import {
+  Bell as BellIcon,
+  BellOff as BellOffIcon,
+  Moon as MoonIcon,
+  Sun as SunIcon,
+  Volume2 as Volume2Icon,
+  VolumeX as VolumeXIcon,
+  X as XIcon,
+} from 'lucide';
+import { Button } from './components/ui/Button';
+import { MorphIconToggle } from './components/ui/MorphIconToggle';
+import {
+  isDocumentSection,
+  primaryTabsForEnv,
+} from './components/ui/mobileLayout';
 import { api, useRealtimeEvents } from './api/client';
 import type {
   AuthUser,
@@ -84,30 +93,73 @@ import {
   type AppEnv,
   type NavSection,
 } from './components/CommandPalette';
-import { OverviewPage } from './features/overview/OverviewPage';
-import { NocPage } from './features/noc/NocPage';
 import { NetworkWidget } from './features/widget/NetworkWidget';
 import { ControlPanel } from './features/control/ControlPanel';
 import { PublicReportPage } from './features/services/PublicReportPage';
-import { DevicesPage } from './features/devices/DevicesPage';
-import { TopologyPage } from './features/topology/TopologyPage';
 import { DeviceDrawer } from './features/devices/DeviceDrawer';
 import {
   DeviceFormModal,
   type DeviceFormPrefill,
 } from './features/devices/DeviceFormModal';
-import { ScannerPage } from './features/scanner/ScannerPage';
-import { IncidentsPage } from './features/incidents/IncidentsPage';
 import { IncidentDrawer } from './features/incidents/IncidentDrawer';
-import { NotificationsPage } from './features/notifications/NotificationsPage';
-import { SyslogPage } from './features/syslog/SyslogPage';
-import { KnowledgePage } from './features/knowledge/KnowledgePage';
-import { ServicesPage } from './features/services/ServicesPage';
-import { TicketsDashboardPage } from './features/services/TicketsDashboardPage';
-import { PortalPage } from './features/services/PortalPage';
-import { AuditPage } from './features/audit/AuditPage';
-import { SettingsPage } from './features/settings/SettingsPage';
-import { HandoffPage } from './features/handoff/HandoffPage';
+
+const OverviewPage = lazy(() =>
+  import('./features/overview/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+);
+const NocPage = lazy(() =>
+  import('./features/noc/NocPage').then((m) => ({ default: m.NocPage }))
+);
+const DevicesPage = lazy(() =>
+  import('./features/devices/DevicesPage').then((m) => ({ default: m.DevicesPage }))
+);
+const TopologyPage = lazy(() =>
+  import('./features/topology/TopologyPage').then((m) => ({ default: m.TopologyPage }))
+);
+const ScannerPage = lazy(() =>
+  import('./features/scanner/ScannerPage').then((m) => ({ default: m.ScannerPage }))
+);
+const IncidentsPage = lazy(() =>
+  import('./features/incidents/IncidentsPage').then((m) => ({ default: m.IncidentsPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./features/notifications/NotificationsPage').then((m) => ({
+    default: m.NotificationsPage,
+  }))
+);
+const SyslogPage = lazy(() =>
+  import('./features/syslog/SyslogPage').then((m) => ({ default: m.SyslogPage }))
+);
+const KnowledgePage = lazy(() =>
+  import('./features/knowledge/KnowledgePage').then((m) => ({ default: m.KnowledgePage }))
+);
+const ServicesPage = lazy(() =>
+  import('./features/services/ServicesPage').then((m) => ({ default: m.ServicesPage }))
+);
+const TicketsDashboardPage = lazy(() =>
+  import('./features/services/TicketsDashboardPage').then((m) => ({
+    default: m.TicketsDashboardPage,
+  }))
+);
+const PortalPage = lazy(() =>
+  import('./features/services/PortalPage').then((m) => ({ default: m.PortalPage }))
+);
+const AuditPage = lazy(() =>
+  import('./features/audit/AuditPage').then((m) => ({ default: m.AuditPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const HandoffPage = lazy(() =>
+  import('./features/handoff/HandoffPage').then((m) => ({ default: m.HandoffPage }))
+);
+
+function SectionFallback() {
+  return (
+    <div className="h-full min-h-0 flex items-center justify-center text-[13px] text-[var(--text-muted)]">
+      Cargando…
+    </div>
+  );
+}
 
 const HASH_SECTIONS: NavSection[] = [
   'overview',
@@ -202,6 +254,7 @@ export function App() {
   const [openTicketsCount, setOpenTicketsCount] = useState(0);
   const [scannerMounted, setScannerMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [headerMoreOpen, setHeaderMoreOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('mon-red-theme');
     if (saved) return saved === 'dark';
@@ -565,7 +618,7 @@ export function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
+      <div className="h-dvh flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
         Iniciando MON-RED 2.0...
       </div>
     );
@@ -573,14 +626,16 @@ export function App() {
 
   if (!user) {
     return (
-      <AuthScreen
-        needsSetup={needsSetup}
-        organizationName={orgName}
-        onAuthenticated={(u) => {
-          setNeedsSetup(false);
-          setUser(u);
-        }}
-      />
+      <div className="mobile-document-scroll bg-[var(--bg-canvas)]">
+        <AuthScreen
+          needsSetup={needsSetup}
+          organizationName={orgName}
+          onAuthenticated={(u) => {
+            setNeedsSetup(false);
+            setUser(u);
+          }}
+        />
+      </div>
     );
   }
 
@@ -602,7 +657,7 @@ export function App() {
 
   if (user && !hasPermission(user, 'app.staff')) {
     return (
-      <div className="h-screen max-h-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="h-dvh max-h-dvh overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <PortalPage
           userName={user.full_name}
           orgName={orgName}
@@ -721,22 +776,38 @@ export function App() {
     );
   }
 
+  const documentMode = isDocumentSection(section);
+  const primaryTabs = primaryTabsForEnv(appEnv).filter((id) =>
+    navItems.some((item) => item.id === id)
+  );
+  const tabMeta: Partial<
+    Record<NavSection, { label: string; icon: React.ComponentType<{ className?: string }> }>
+  > = {
+    overview: { label: 'Inicio', icon: LayoutDashboard },
+    devices: { label: 'Equipos', icon: Monitor },
+    noc: { label: 'NOC', icon: Tv },
+    incidents: { label: 'Incidentes', icon: AlertTriangle },
+    ticketsDashboard: { label: 'Inicio', icon: LayoutDashboard },
+    services: { label: 'Mesa', icon: ClipboardList },
+    knowledge: { label: 'Guías', icon: BookOpen },
+  };
+
   return (
-    <div className="h-screen max-h-screen overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="h-dvh max-h-dvh overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Left Sidebar — fija; el perfil no se va al hacer scroll del contenido */}
       <aside
-        className={`w-[232px] h-full shrink-0 ${
+        className={`w-[220px] lg:w-[232px] h-full shrink-0 ${
           tvMode ? 'hidden' : 'hidden md:flex'
         } flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] no-print`}
       >
-        <div className="h-14 px-4 flex items-center justify-between border-b border-[var(--border-hairline)]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
-              <Activity className="w-4 h-4" />
+        <div className="h-12 px-3 flex items-center justify-between border-b border-[var(--border-hairline)]">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-md bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+              <Activity className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-semibold tracking-tight leading-none">MON-RED 2.0</div>
-              <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">{orgName}</div>
+              <div className="text-[13px] font-semibold tracking-tight leading-none">MON-RED</div>
+              <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">{orgName}</div>
             </div>
           </div>
           <span
@@ -778,14 +849,14 @@ export function App() {
                   }
                   navigateSection(item.id);
                 }}
-                className={`w-full h-9 px-2.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                    className={`w-full h-8 px-2 rounded-md text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/60 hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 opacity-80" />
+                <span className="flex items-center gap-2">
+                  <Icon className="w-3.5 h-3.5 opacity-80" />
                   {item.label}
                 </span>
                 {item.badge != null && (
@@ -807,30 +878,42 @@ export function App() {
         {/* Footer Controls & Profile */}
         <div className="p-3 border-t border-[var(--border-hairline)] space-y-2">
           <div className="flex items-center justify-between gap-1 px-1">
-            <button
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1"
               onClick={() => setSoundEnabled((s) => !s)}
-              title={soundEnabled ? 'Alarma sonora activa (clic para silenciar)' : 'Alarma sonora silenciada'}
-              className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
+              title={
+                soundEnabled
+                  ? 'Alarma sonora activa (clic para silenciar)'
+                  : 'Alarma sonora silenciada'
+              }
             >
-              {soundEnabled ? (
-                <Volume2 className="w-3 h-3 text-emerald-500" />
-              ) : (
-                <VolumeX className="w-3 h-3 text-[var(--text-muted)]" />
-              )}
+              <MorphIconToggle
+                icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                size={12}
+                className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+              />
               {soundEnabled ? 'Audio ON' : 'Silencio'}
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1"
               onClick={handleEnableNotifications}
               title="Notificaciones de escritorio"
-              className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
             >
-              {notifPermission === 'granted' ? (
-                <Bell className="w-3 h-3 text-emerald-500" />
-              ) : (
-                <BellOff className="w-3 h-3 text-[var(--text-muted)]" />
-              )}
+              <MorphIconToggle
+                icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
+                size={12}
+                className={
+                  notifPermission === 'granted' ? 'text-emerald-500' : 'text-[var(--text-muted)]'
+                }
+              />
               {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
-            </button>
+            </Button>
           </div>
           <div className="flex items-center justify-between px-1.5">
             <div className="min-w-0">
@@ -843,9 +926,10 @@ export function App() {
               <button
                 onClick={() => setDark((d) => !d)}
                 title="Cambiar tema claro / oscuro"
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="h-8 w-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center"
+                aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
               >
-                {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
               </button>
               <button
                 onClick={handleLogout}
@@ -873,22 +957,22 @@ export function App() {
                 </span>
               </span>
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap pl-4 sm:pl-0">
+            <div className="flex items-center gap-2 flex-wrap pl-4 sm:pl-0">
               <button
                 onClick={() => navigateSection('incidents')}
-                className="h-8 sm:h-7 px-2.5 rounded-md bg-rose-500 text-white hover:bg-rose-600 text-[11px] font-medium cursor-pointer"
+                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-xl sm:rounded-md bg-rose-500 text-white hover:bg-rose-600 text-xs sm:text-[11px] font-medium cursor-pointer touch-manipulation"
               >
                 Atender ahora
               </button>
               <button
                 onClick={() => navigateSection('noc')}
-                className="h-8 sm:h-7 px-2.5 rounded-md btn-secondary text-[11px] cursor-pointer"
+                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-xl sm:rounded-md btn-secondary text-xs sm:text-[11px] cursor-pointer touch-manipulation"
               >
                 Abrir NOC
               </button>
               <button
                 onClick={() => setBannerDismissed(true)}
-                className="h-8 sm:h-7 px-2 rounded-md text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2 rounded-xl sm:rounded-md text-xs sm:text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
               >
                 Ocultar
               </button>
@@ -896,58 +980,86 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Header */}
-        <header
-          className={`${
-            tvMode ? 'hidden' : 'md:hidden'
-          } h-12 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer shrink-0"
-              title="Menú"
-              aria-label="Abrir menú"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
+        {/* Phone top bar — Linear density; theme once here (sidebar has desktop) */}
+        {!tvMode && (
+          <header className="md:hidden phone-topbar shrink-0 no-print flex items-center justify-between gap-2 px-3 min-h-12 pt-[env(safe-area-inset-top)]">
             <div className="min-w-0">
-              <div className="text-xs font-semibold truncate">MON-RED</div>
-              <div className="text-[10px] text-[var(--text-muted)] truncate">
-                {navItems.find((i) => i.id === section)?.label ?? ''}
+              <div className="text-[15px] font-semibold tracking-tight truncate leading-none">
+                {navItems.find((i) => i.id === section)?.label ?? 'MON-RED'}
               </div>
+              <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">MON-RED</div>
             </div>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                switchAppEnv(appEnv === 'network' ? 'tickets' : 'network')
-              }
-              className="h-8 px-2 rounded-lg btn-secondary text-[10px] font-medium cursor-pointer"
-              title="Cambiar entorno Redes / Tickets"
-            >
-              {appEnv === 'tickets' ? 'Tickets' : 'Redes'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
-              title="Buscar"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
-              title="Tema"
-            >
-              {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            </button>
-          </div>
-        </header>
+            <div className="relative flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDark((d) => !d)}
+                className="phone-icon-btn"
+                title="Tema"
+                aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              >
+                <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setHeaderMoreOpen((o) => !o)}
+                className="phone-icon-btn"
+                title="Más acciones"
+                aria-label="Más acciones"
+                aria-expanded={headerMoreOpen}
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+              {headerMoreOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setHeaderMoreOpen(false)}
+                    aria-hidden
+                  />
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-xl surface-elevated py-1 overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        switchAppEnv(appEnv === 'network' ? 'tickets' : 'network');
+                        setHeaderMoreOpen(false);
+                      }}
+                      className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
+                    >
+                      Cambiar a {appEnv === 'tickets' ? 'Redes' : 'Tickets'}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setHeaderMoreOpen(false);
+                        setCmdOpen(true);
+                      }}
+                      className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center gap-2 touch-manipulation"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      Buscar
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setHeaderMoreOpen(false);
+                        setMobileNavOpen(true);
+                      }}
+                      className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
+                    >
+                      Todas las secciones
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </header>
+        )}
 
         {/* Mobile nav sheet */}
         {mobileNavOpen && (
@@ -956,10 +1068,10 @@ export function App() {
               className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
               onClick={() => setMobileNavOpen(false)}
             />
-            <aside className="absolute inset-y-0 left-0 w-[min(288px,86vw)] bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] flex flex-col shadow-xl">
-              <div className="h-12 px-3 flex items-center justify-between border-b border-[var(--border-hairline)]">
+            <aside className="absolute inset-y-0 left-0 w-[min(288px,86vw)] bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] flex flex-col shadow-xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+              <div className="min-h-12 px-3 flex items-center justify-between border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-lg bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
                     <Activity className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -970,10 +1082,10 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(false)}
-                  className="h-8 w-8 rounded-lg hover:bg-[var(--bg-hover)] flex items-center justify-center cursor-pointer"
+                  className="h-11 w-11 rounded-xl hover:bg-[var(--bg-hover)] flex items-center justify-center cursor-pointer"
                   aria-label="Cerrar menú"
                 >
-                  <X className="w-4 h-4" />
+                  <MorphIconToggle icon={XIcon} size={18} label="Cerrar" />
                 </button>
               </div>
               <div className="p-2.5 space-y-2">
@@ -984,13 +1096,13 @@ export function App() {
                     setMobileNavOpen(false);
                     setCmdOpen(true);
                   }}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer"
                 >
-                  <Search className="w-3.5 h-3.5" />
+                  <Search className="w-4 h-4" />
                   Buscar equipos / secciones...
                 </button>
               </div>
-              <nav className="flex-1 px-2.5 space-y-0.5 overflow-y-auto">
+              <nav className="flex-1 px-2.5 space-y-0.5 overflow-y-auto overscroll-contain">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = section === item.id;
@@ -1005,7 +1117,7 @@ export function App() {
                         navigateSection(item.id);
                         setMobileNavOpen(false);
                       }}
-                      className={`w-full h-9 px-2.5 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
+                      className={`w-full min-h-11 px-3 rounded-xl text-xs font-medium flex items-center justify-between cursor-pointer ${
                         active
                           ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/60'
@@ -1031,31 +1143,37 @@ export function App() {
                 })}
               </nav>
               <div className="p-3 border-t border-[var(--border-hairline)] space-y-2">
-                <div className="flex items-center gap-1">
-                  <button
+                <div className="flex items-center gap-1.5">
+                  <Button
                     type="button"
+                    variant="secondary"
+                    className="flex-1"
                     onClick={() => setSoundEnabled((s) => !s)}
-                    className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    {soundEnabled ? (
-                      <Volume2 className="w-3 h-3 text-emerald-500" />
-                    ) : (
-                      <VolumeX className="w-3 h-3 text-[var(--text-muted)]" />
-                    )}
+                    <MorphIconToggle
+                      icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                      size={14}
+                      className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+                    />
                     {soundEnabled ? 'Audio ON' : 'Silencio'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="secondary"
+                    className="flex-1"
                     onClick={handleEnableNotifications}
-                    className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    {notifPermission === 'granted' ? (
-                      <Bell className="w-3 h-3 text-emerald-500" />
-                    ) : (
-                      <BellOff className="w-3 h-3 text-[var(--text-muted)]" />
-                    )}
+                    <MorphIconToggle
+                      icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
+                      size={14}
+                      className={
+                        notifPermission === 'granted'
+                          ? 'text-emerald-500'
+                          : 'text-[var(--text-muted)]'
+                      }
+                    />
                     {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex items-center justify-between px-1">
                   <div className="min-w-0">
@@ -1064,17 +1182,28 @@ export function App() {
                       {user.role}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileNavOpen(false);
-                      handleLogout();
-                    }}
-                    title="Cerrar sesión"
-                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--bg-hover)] cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDark((d) => !d)}
+                      className="h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center"
+                      aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                    >
+                      <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileNavOpen(false);
+                        handleLogout();
+                      }}
+                      title="Cerrar sesión"
+                      className="h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center"
+                      aria-label="Cerrar sesión"
+                    >
+                      <LogOut className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </aside>
@@ -1085,26 +1214,14 @@ export function App() {
           className={`flex-1 min-h-0 w-full mx-auto ${
             tvMode ? 'max-w-none px-4 sm:px-6' : 'max-w-[1320px] px-3 sm:px-8'
           } ${
-            section === 'scanner'
-              ? 'overflow-hidden flex flex-col py-3 sm:py-4'
-              : [
-                  'overview',
-                  'devices',
-                  'syslog',
-                  'services',
-                  'ticketsDashboard',
-                  'knowledge',
-                  'audit',
-                  'incidents',
-                  'handoff',
-                  'settings',
-                  'topology',
-                  'noc',
-                ].includes(section)
-                ? `overflow-hidden flex flex-col ${tvMode ? 'py-3' : 'py-4 sm:py-5'}`
-                : 'overflow-y-auto py-5 sm:py-6'
+            documentMode
+              ? `overflow-y-auto overscroll-contain flex flex-col ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`
+              : section === 'scanner'
+                ? 'overflow-hidden flex flex-col py-3 sm:py-4'
+                : `overflow-hidden flex flex-col ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`
           }`}
         >
+          <Suspense fallback={<SectionFallback />}>
           {section === 'overview' && (
             <div className="h-full min-h-0 flex flex-col">
               <OverviewPage
@@ -1304,7 +1421,50 @@ export function App() {
               <SettingsPage currentUser={user} onToast={pushToast} />
             </div>
           )}
+          </Suspense>
         </main>
+
+        {/* Phone bottom tabs — in-flow, md:hidden only (no unlayered display fight) */}
+        {!tvMode && (
+          <nav
+            className="md:hidden phone-tabbar shrink-0 flex items-stretch no-print pb-[env(safe-area-inset-bottom)]"
+            aria-label="Navegación principal"
+          >
+            {primaryTabs.map((id) => {
+              const meta = tabMeta[id];
+              if (!meta) return null;
+              const Icon = meta.icon;
+              const active = section === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-active={active}
+                  onClick={() => {
+                    if (id === 'services' || id === 'ticketsDashboard') {
+                      setServicesDeviceFilter(null);
+                    }
+                    navigateSection(id);
+                  }}
+                  className="phone-tab flex-1 min-h-11 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation py-1"
+                >
+                  <Icon className={`w-[1.125rem] h-[1.125rem] ${active ? 'opacity-100' : 'opacity-80'}`} />
+                  <span className="phone-tab-label">{meta.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              data-active={mobileNavOpen || !primaryTabs.includes(section)}
+              onClick={() => setMobileNavOpen(true)}
+              className="phone-tab flex-1 min-h-11 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation py-1"
+              aria-label="Más secciones"
+            >
+              <MoreHorizontal className="w-[1.125rem] h-[1.125rem]" />
+              <span className="phone-tab-label">Más</span>
+            </button>
+          </nav>
+        )}
       </div>
 
       {/* Slide-over Device Inspector */}
@@ -1378,7 +1538,7 @@ export function App() {
       />
 
       {/* Minimalist Toasts */}
-      <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
+      <div className="fixed bottom-[max(4.25rem,calc(3.5rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
         {toasts.map((t) => (
           <div
             key={t.id}

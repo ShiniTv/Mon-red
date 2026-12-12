@@ -3,12 +3,10 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Eraser,
   Plus,
   Radar,
   Search,
-  ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,6 +27,14 @@ import {
   formatDateTime,
   Modal,
 } from '../../components/ui/Primitives';
+import {
+  DataCard,
+  DataList,
+  FilterSheet,
+  FilterTriggerButton,
+  PageHeader,
+  SegmentedTabs,
+} from '../../components/ui/ResponsiveData';
 import type { DeviceFormPrefill } from '../devices/DeviceFormModal';
 import {
   clearLastScanResult,
@@ -70,7 +76,9 @@ export function ScannerPage({
   const [scanFormExpanded, setScanFormExpanded] = useState(true);
 
   const [findings, setFindings] = useState<NetworkFindingRow[]>([]);
-  const [findingFilter, setFindingFilter] = useState<string>('open');
+  const [findingFilter, setFindingFilter] = useState<'open' | 'acknowledged' | 'resolved' | 'all'>(
+    'open'
+  );
   const [schedules, setSchedules] = useState<ScanScheduleRow[]>([]);
   const [snapshots, setSnapshots] = useState<ScanSnapshotRow[]>([]);
   const [diffA, setDiffA] = useState<string>('');
@@ -82,6 +90,7 @@ export function ScannerPage({
   const [sName, setSName] = useState('');
   const [sCidr, setSCidr] = useState('192.168.1.0/24');
   const [sInterval, setSInterval] = useState(60);
+  const [hostFiltersOpen, setHostFiltersOpen] = useState(false);
 
   useEffect(() => {
     api
@@ -299,51 +308,31 @@ export function ScannerPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-2.5 sm:gap-3">
-      <div className="shrink-0">
-        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Auditoría y Descubrimiento de Red</h1>
-        <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
-          Escaneo de IP, CIDR o rango · OUI, banners, intrusos, cambios de MAC y puertos no autorizados.
-        </p>
-      </div>
+      <PageHeader
+        title="Auditoría y Descubrimiento de Red"
+        titleMobile="Descubrimiento"
+        subtitle="Escaneo de IP, CIDR o rango · OUI, banners, intrusos, cambios de MAC y puertos no autorizados."
+      />
 
       {/* Tabs */}
-      <div className="shrink-0 flex items-center gap-1 border-b border-[var(--border-hairline)] pb-1.5 overflow-x-auto">
-        <button
-          onClick={() => setTab('manual')}
-          className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
-            tab === 'manual' ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <Radar className="w-3.5 h-3.5" />
-          <span className="sm:hidden">Escaneo</span>
-          <span className="hidden sm:inline">Escaneo Manual</span>
-        </button>
-        <button
-          onClick={() => setTab('findings')}
-          className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
-            tab === 'findings' ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <ShieldAlert className="w-3.5 h-3.5" />
-          <span className="sm:hidden">Hallazgos</span>
-          <span className="hidden sm:inline">Hallazgos de Seguridad</span>
-          {openFindingsCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-rose-500 text-white">
-              {openFindingsCount}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setTab('schedules')}
-          className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
-            tab === 'schedules' ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span className="sm:hidden">Programadas</span>
-          <span className="hidden sm:inline">Auditorías Programadas ({schedules.length})</span>
-        </button>
-      </div>
+      <SegmentedTabs
+        className="shrink-0 border-b border-[var(--border-hairline)] pb-1.5"
+        tabs={[
+          { id: 'manual', label: 'Escaneo' },
+          {
+            id: 'findings',
+            label: 'Hallazgos',
+            badge: openFindingsCount > 0 ? openFindingsCount : null,
+          },
+          {
+            id: 'schedules',
+            label: 'Programadas',
+            badge: schedules.length > 0 ? schedules.length : null,
+          },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
       {/* TAB 1: MANUAL SCAN */}
       {tab === 'manual' && (
@@ -360,13 +349,13 @@ export function ScannerPage({
                   value={cidr}
                   onChange={(e) => setCidr(e.target.value)}
                   placeholder="192.168.1.50 · 10.10.0.0/24 · 10.10.0.1-10.10.0.50"
-                  className="w-full h-8 sm:h-9 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                  className="w-full h-11 sm:h-9 px-2.5 rounded-xl sm:rounded-lg text-xs font-mono-num input-field"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!canOperate || scanning}
-                className="h-8 sm:h-9 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Radar className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
                 {scanning ? 'Escaneando...' : 'Escanear'}
@@ -374,7 +363,7 @@ export function ScannerPage({
               <button
                 type="button"
                 onClick={() => setScanFormExpanded((v) => !v)}
-                className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer sm:hidden"
+                className="h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer sm:hidden"
                 title={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
               >
                 {scanFormExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -420,12 +409,12 @@ export function ScannerPage({
                     {result.active_hosts.length}/{result.scanned_hosts} · {(result.duration_ms / 1000).toFixed(1)}s
                   </span>
                   {unregisteredCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <span className="status-chip status-chip-warn">
                       {unregisteredCount} sin registrar
                     </span>
                   )}
                   {(result.rogue_count > 0 || result.changes_detected > 0) && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                    <span className="status-chip status-chip-danger">
                       {result.rogue_count} intruso(s) · {result.changes_detected} cambio(s)
                     </span>
                   )}
@@ -455,50 +444,152 @@ export function ScannerPage({
                 </div>
               </div>
 
-              <div className="shrink-0 px-3 sm:px-5 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center gap-2 bg-[var(--bg-subtle)]/40">
-                <div className="relative flex-1 min-w-[140px]">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-                  <input
-                    value={hostSearch}
-                    onChange={(e) => setHostSearch(e.target.value)}
-                    placeholder="Buscar IP, host, MAC..."
-                    className="w-full h-8 pl-8 pr-8 rounded-lg text-xs input-field"
+              <div className="shrink-0 px-3 sm:px-5 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40">
+                <div className="flex md:hidden items-center gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input
+                      value={hostSearch}
+                      onChange={(e) => setHostSearch(e.target.value)}
+                      placeholder="Buscar IP, host, MAC..."
+                      className="w-full h-11 pl-8 pr-8 rounded-xl text-xs input-field"
+                    />
+                    {hostSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setHostSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        title="Limpiar búsqueda"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <FilterTriggerButton
+                    onClick={() => setHostFiltersOpen(true)}
+                    activeCount={
+                      (typeFilter !== 'all' ? 1 : 0) +
+                      (portFilter ? 1 : 0) +
+                      (onlyUnregistered ? 1 : 0)
+                    }
                   />
-                  {hostSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setHostSearch('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                      title="Limpiar búsqueda"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
                 </div>
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
-                  className="h-8 px-2.5 rounded-lg text-xs input-field min-w-[140px]"
-                >
-                  <option value="all">Todos los tipos</option>
-                  {discoveredTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  value={portFilter}
-                  onChange={(e) => setPortFilter(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
-                  placeholder="Puerto (ej. 445)"
-                  className="h-8 w-28 px-2.5 rounded-lg text-xs font-mono-num input-field"
-                />
-                <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                  Mostrando {hosts.length} de {result.active_hosts.length}
-                </span>
+                <div className="hidden md:flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[140px]">
+                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input
+                      value={hostSearch}
+                      onChange={(e) => setHostSearch(e.target.value)}
+                      placeholder="Buscar IP, host, MAC..."
+                      className="w-full h-8 pl-8 pr-8 rounded-lg text-xs input-field"
+                    />
+                    {hostSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setHostSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        title="Limpiar búsqueda"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <select
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
+                    className="h-8 px-2.5 rounded-lg text-xs input-field min-w-[140px]"
+                  >
+                    <option value="all">Todos los tipos</option>
+                    {discoveredTypes.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={portFilter}
+                    onChange={(e) => setPortFilter(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
+                    placeholder="Puerto (ej. 445)"
+                    className="h-8 w-28 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                  />
+                  <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                    Mostrando {hosts.length} de {result.active_hosts.length}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-auto">
+              {/* Mobile host cards */}
+              <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain p-3">
+                {hosts.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+                    Ningún equipo coincide con la búsqueda o filtros.
+                  </div>
+                ) : (
+                  <DataList>
+                    {hosts.map((h) => (
+                      <DataCard key={h.ip_address}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-mono-num font-medium text-[13px]">{h.ip_address}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">
+                              {h.hostname || 'Sin DNS inverso'}
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                              <DeviceTypeBadge type={h.guessed_type} />
+                              <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+                                {h.latency_ms != null ? `${h.latency_ms.toFixed(1)} ms` : '—'}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-[11px] font-mono-num text-[var(--text-muted)] truncate">
+                              {h.mac_address || '—'}
+                              {h.vendor ? ` · ${h.vendor}` : ''}
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {h.open_ports.length > 0 ? (
+                                h.open_ports.map((p) => (
+                                  <span
+                                    key={p}
+                                    className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-[10px] text-[var(--text-secondary)]"
+                                  >
+                                    {p}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-[10px] text-[var(--text-muted)]">ICMP</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-2 pt-2 border-t border-[var(--border-hairline)]">
+                          {h.already_registered && h.registered_device_id ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectDevice(h.registered_device_id!)}
+                              className="w-full h-11 rounded-xl text-[11px] font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer text-emerald-600 dark:text-emerald-400"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              En inventario
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={!canOperate}
+                              onClick={() => adopt(h)}
+                              className="w-full h-11 rounded-xl text-[11px] font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              Adoptar
+                            </button>
+                          )}
+                        </div>
+                      </DataCard>
+                    ))}
+                  </DataList>
+                )}
+              </div>
+
+              {/* Desktop host table */}
+              <div className="hidden md:block flex-1 min-h-0 overflow-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
                     <tr className="border-b border-[var(--border-hairline)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
@@ -597,24 +688,98 @@ export function ScannerPage({
 
       {/* TAB 2: SECURITY FINDINGS */}
       {tab === 'findings' && (
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-4">
-          <div className="flex items-center gap-1">
-            {(['open', 'acknowledged', 'resolved', 'all'] as const).map((st) => (
-              <button
-                key={st}
-                onClick={() => setFindingFilter(st)}
-                className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${
-                  findingFilter === st
-                    ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/50'
-                }`}
-              >
-                {st === 'open' ? 'Abiertos' : st === 'acknowledged' ? 'Reconocidos' : st === 'resolved' ? 'Resueltos' : 'Todos'}
-              </button>
-            ))}
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3 sm:space-y-4">
+          <SegmentedTabs
+            tabs={[
+              { id: 'open', label: 'Abiertos' },
+              { id: 'acknowledged', label: 'Reconocidos' },
+              { id: 'resolved', label: 'Resueltos' },
+              { id: 'all', label: 'Todos' },
+            ]}
+            value={findingFilter}
+            onChange={setFindingFilter}
+          />
+
+          {/* Mobile finding cards */}
+          <div className="md:hidden">
+            {findings.length === 0 ? (
+              <div className="p-10 text-center text-xs text-[var(--text-muted)]">
+                Sin hallazgos de seguridad en esta vista.
+              </div>
+            ) : (
+              <DataList>
+                {findings.map((f) => (
+                  <DataCard key={f.id}>
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <CriticalityBadge criticality={f.severity} />
+                        <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                          {f.finding_type}
+                        </span>
+                      </div>
+                      <div className="text-[13px] font-medium">{f.summary}</div>
+                      {f.details_json && (
+                        <p className="text-[11px] font-mono-num text-[var(--text-secondary)] line-clamp-2">
+                          {f.details_json}
+                        </p>
+                      )}
+                      <div className="text-[11px] font-mono-num text-[var(--text-muted)] flex gap-3 flex-wrap">
+                        {f.ip_address && <span>IP: {f.ip_address}</span>}
+                        {f.mac_address && <span>MAC: {f.mac_address}</span>}
+                        <span>{formatDateTime(f.detected_at)}</span>
+                      </div>
+                    </div>
+                    {canOperate && f.status !== 'resolved' && (
+                      <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex flex-col gap-2">
+                        {f.finding_type === 'rogue_host' && f.ip_address && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAdoptHost({
+                                ip_address: f.ip_address!,
+                                mac_address: f.mac_address ?? undefined,
+                              })
+                            }
+                            className="w-full h-11 rounded-xl text-[11px] font-medium btn-primary cursor-pointer"
+                          >
+                            Adoptar
+                          </button>
+                        )}
+                        <div className="flex gap-2">
+                          {f.status === 'open' && (
+                            <button
+                              type="button"
+                              onClick={() => handleFindingStatus(f.id, 'acknowledged')}
+                              className="flex-1 h-11 rounded-xl text-[11px] btn-secondary cursor-pointer"
+                            >
+                              Reconocer
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleFindingStatus(f.id, 'resolved')}
+                            className="flex-1 h-11 rounded-xl text-[11px] btn-secondary cursor-pointer"
+                          >
+                            Resolver
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleFindingStatus(f.id, 'ignored')}
+                            className="h-11 px-3 rounded-xl text-[11px] text-[var(--text-muted)] btn-secondary cursor-pointer"
+                          >
+                            Ignorar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </DataCard>
+                ))}
+              </DataList>
+            )}
           </div>
 
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)]">
+          {/* Desktop findings list */}
+          <div className="hidden md:block surface-card rounded-2xl divide-y divide-[var(--border-hairline)]">
             {findings.length === 0 ? (
               <div className="p-10 text-center text-xs text-[var(--text-muted)]">
                 Sin hallazgos de seguridad en esta vista.
@@ -691,10 +856,11 @@ export function ScannerPage({
             {isAdmin && (
               <button
                 onClick={() => setSchedModal(true)}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Programar auditoría
+                <span className="hidden sm:inline">Programar auditoría</span>
+                <span className="sm:hidden">Programar</span>
               </button>
             )}
           </div>
@@ -707,7 +873,7 @@ export function ScannerPage({
             ) : (
               schedules.map((s) => (
                 <div key={s.id} className="surface-card rounded-2xl p-4 flex items-start justify-between gap-3">
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="text-sm font-medium">{s.name}</div>
                     <div className="text-xs font-mono-num text-[var(--text-secondary)]">
                       {s.cidr} · cada {s.interval_min} min
@@ -717,7 +883,12 @@ export function ScannerPage({
                     </div>
                   </div>
                   {isAdmin && (
-                    <button onClick={() => handleDeleteSchedule(s.id)} className="p-1.5 text-rose-500 cursor-pointer">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSchedule(s.id)}
+                      className="h-11 w-11 md:h-auto md:w-auto md:p-1.5 rounded-xl md:rounded-md text-rose-500 inline-flex items-center justify-center cursor-pointer shrink-0"
+                      aria-label="Eliminar programación"
+                    >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -732,7 +903,68 @@ export function ScannerPage({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Historial de Escaneos Recientes
               </h3>
-              <div className="surface-card rounded-2xl overflow-hidden">
+
+              {/* Mobile snapshot cards */}
+              <div className="md:hidden">
+                <DataList>
+                  {snapshots.map((sn) => (
+                    <DataCard key={sn.id}>
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                              {formatDateTime(sn.created_at)}
+                            </div>
+                            <div className="font-mono-num text-[13px] font-medium break-all">
+                              {sn.cidr}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 text-xs font-mono-num">
+                            <div>
+                              {sn.active_hosts_count}/{sn.scanned_hosts}
+                            </div>
+                            <div className="text-[var(--text-muted)]">
+                              {(sn.duration_ms / 1000).toFixed(1)}s
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]">
+                          <span className="text-xs text-amber-600 dark:text-amber-400 font-mono-num">
+                            {sn.rogue_count} no registrados
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDiffA(sn.id)}
+                              className={`min-h-11 min-w-11 rounded-xl text-xs font-medium inline-flex items-center justify-center cursor-pointer ${
+                                diffA === sn.id
+                                  ? 'btn-primary'
+                                  : 'btn-secondary text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              A
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDiffB(sn.id)}
+                              className={`min-h-11 min-w-11 rounded-xl text-xs font-medium inline-flex items-center justify-center cursor-pointer ${
+                                diffB === sn.id
+                                  ? 'btn-primary'
+                                  : 'btn-secondary text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              B
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </DataCard>
+                  ))}
+                </DataList>
+              </div>
+
+              {/* Desktop snapshot table */}
+              <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase text-[var(--text-muted)]">
@@ -793,7 +1025,7 @@ export function ScannerPage({
                         setDiffLoading(false);
                       }
                     }}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+                    className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary cursor-pointer"
                   >
                     {diffLoading ? 'Comparando…' : 'Ver diferencias'}
                   </button>
@@ -830,6 +1062,77 @@ export function ScannerPage({
           )}
         </div>
       )}
+
+      <FilterSheet
+        open={hostFiltersOpen}
+        onClose={() => setHostFiltersOpen(false)}
+        title="Filtros de hosts"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTypeFilter('all');
+                setPortFilter('');
+                setOnlyUnregistered(false);
+                saveOnlyUnregistered(false);
+              }}
+              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              onClick={() => setHostFiltersOpen(false)}
+              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
+            >
+              Aplicar
+            </button>
+          </div>
+        }
+      >
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Tipo
+          </div>
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="all">Todos los tipos</option>
+            {discoveredTypes.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Puerto
+          </div>
+          <input
+            value={portFilter}
+            onChange={(e) => setPortFilter(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
+            placeholder="Ej. 445"
+            className="w-full h-11 px-3 rounded-xl text-xs font-mono-num input-field"
+          />
+        </div>
+        <label className="flex items-center gap-3 h-11 text-xs text-[var(--text-secondary)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={onlyUnregistered}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setOnlyUnregistered(next);
+              saveOnlyUnregistered(next);
+            }}
+            className="h-4 w-4"
+          />
+          Solo no registrados
+        </label>
+      </FilterSheet>
 
       <Modal open={schedModal} onClose={() => setSchedModal(false)} title="Nueva auditoría programada" maxWidth="max-w-md">
         <form onSubmit={handleCreateSchedule} className="space-y-3">

@@ -1,0 +1,309 @@
+import React, { useEffect } from 'react';
+import { Filter, X } from 'lucide-react';
+
+/** Minimum touch target for primary mobile controls. */
+export const TOUCH_TARGET =
+  'min-h-11 min-w-11 md:min-h-0 md:min-w-0 inline-flex items-center justify-center';
+
+/**
+ * Page root layout contract.
+ * - document: page scrolls as one flow on mobile; nested panes only on md+
+ * - list: fixed chrome + one nested scrollport (shellMode)
+ */
+export function PageShell({
+  mode = 'list',
+  children,
+  className = '',
+}: {
+  mode?: 'document' | 'list';
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const base =
+    mode === 'document'
+      ? 'h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain'
+      : 'h-full min-h-0 flex flex-col overflow-hidden';
+  return <div className={`${base} ${className}`}>{children}</div>;
+}
+
+/** Single nested scroll region for list/shell pages. */
+export function ScrollRegion({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex-1 min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function DataCard({
+  onClick,
+  children,
+  className = '',
+  active,
+}: {
+  onClick?: () => void;
+  children: React.ReactNode;
+  className?: string;
+  active?: boolean;
+}) {
+  const Comp = onClick ? 'button' : 'div';
+  return (
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`w-full text-left surface-card rounded-[var(--radius-panel)] px-3 py-3 text-[15px] leading-snug transition-colors [&_.meta]:text-xs ${
+        onClick ? 'cursor-pointer active:bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]/50' : ''
+      } ${active ? 'ring-1 ring-[var(--border-strong)]' : ''} ${className}`}
+    >
+      {children}
+    </Comp>
+  );
+}
+
+export function DataList({
+  children,
+  className = '',
+  empty,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  empty?: React.ReactNode;
+}) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  if (items.length === 0 && empty) {
+    return <>{empty}</>;
+  }
+  return <div className={`flex flex-col gap-2 ${className}`}>{items}</div>;
+}
+
+export function FilterSheet({
+  open,
+  onClose,
+  title = 'Filtros',
+  children,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center no-print md:hidden">
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative z-10 w-full sm:max-w-md max-h-[min(88dvh,640px)] flex flex-col rounded-t-[20px] sm:rounded-2xl surface-elevated pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="sm:hidden shrink-0 flex justify-center pt-2.5" aria-hidden>
+          <span className="sheet-handle" />
+        </div>
+        <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-hairline)]">
+          <h3 className="text-[17px] font-semibold tracking-tight leading-tight">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`${TOUCH_TARGET} h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer`}
+            aria-label="Cerrar filtros"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 text-xs [&_label]:text-xs">
+          {children}
+        </div>
+        {footer != null && (
+          <div className="shrink-0 px-4 py-3 border-t border-[var(--border-hairline)] pb-[max(0.75rem,env(safe-area-inset-bottom))] [&_button]:min-h-11">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function FilterTriggerButton({
+  onClick,
+  activeCount = 0,
+  label = 'Filtros',
+}: {
+  onClick: () => void;
+  activeCount?: number;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="md:hidden h-11 px-3.5 rounded-xl btn-secondary text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer shrink-0 touch-manipulation"
+    >
+      <Filter className="w-3.5 h-3.5" />
+      {label}
+      {activeCount > 0 && (
+        <span className="font-mono-num text-xs px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
+          {activeCount}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function SegmentedTabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  className = '',
+  variant = 'default',
+}: {
+  tabs: Array<{ id: T; label: string; badge?: number | string | null }>;
+  value: T;
+  onChange: (id: T) => void;
+  className?: string;
+  /** compact: phone shows ≤3 labels with shorter chrome; still scrollable if more */
+  variant?: 'default' | 'compact';
+}) {
+  const compact = variant === 'compact';
+  return (
+    <div
+      className={`shrink-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden pb-0.5 ${className}`}
+      role="tablist"
+    >
+      {tabs.map((tab) => {
+        const active = value === tab.id;
+        const label =
+          compact && tab.label.length > 14 ? `${tab.label.slice(0, 12)}…` : tab.label;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            title={tab.label}
+            onClick={() => onChange(tab.id)}
+            className={`snap-start shrink-0 min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
+              active
+                ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            {compact ? <span className="md:hidden">{label}</span> : null}
+            <span className={compact ? 'hidden md:inline' : undefined}>{tab.label}</span>
+            {tab.badge != null && tab.badge !== '' && (
+              <span
+                className={`font-mono-num text-xs ${
+                  active ? 'opacity-75' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {tab.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PageHeaderMobile({
+  title,
+  titleMobile,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  /** Shorter title shown below md; falls back to `title`. */
+  titleMobile?: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0 flex-1">
+        <h1 className="font-semibold tracking-tight leading-tight text-[var(--text-display)] md:text-[var(--text-xl,1.25rem)]">
+          <span className="md:hidden line-clamp-2">{titleMobile ?? title}</span>
+          <span className="hidden md:inline truncate">{title}</span>
+        </h1>
+        {subtitle && (
+          <p className="hidden md:block text-[var(--text-label)] text-[var(--text-secondary)] mt-1 leading-snug max-w-2xl">
+            {subtitle}
+          </p>
+        )}
+      </div>
+      {actions && (
+        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto [&_button]:min-h-11 md:[&_button]:min-h-0">
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Alias — prefer PageHeader in new code (Linear page title). */
+export function PageHeader(props: {
+  title: string;
+  titleMobile?: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}) {
+  return <PageHeaderMobile {...props} />;
+}
+
+export function ActiveFilterChips({
+  chips,
+  onClearAll,
+}: {
+  chips: Array<{ id: string; label: string; onClear: () => void }>;
+  onClearAll?: () => void;
+}) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 md:hidden">
+      {chips.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={c.onClear}
+          className="min-h-11 md:min-h-0 h-11 md:h-8 pl-2.5 pr-2 rounded-full text-xs bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
+        >
+          {c.label}
+          <X className="w-3 h-3 text-[var(--text-muted)]" />
+        </button>
+      ))}
+      {onClearAll && (
+        <button
+          type="button"
+          onClick={onClearAll}
+          className="min-h-11 md:min-h-0 h-11 md:h-8 px-2 text-xs text-[var(--text-muted)] cursor-pointer"
+        >
+          Limpiar
+        </button>
+      )}
+    </div>
+  );
+}

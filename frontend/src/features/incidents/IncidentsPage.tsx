@@ -1,14 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  Bell,
-  BookOpen,
-  CalendarClock,
   Check,
   CheckCircle2,
-  FileText,
-  GitFork,
-  ListChecks,
   Pause,
   Pencil,
   Play,
@@ -16,7 +10,6 @@ import {
   RefreshCw,
   Send,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type {
@@ -38,6 +31,15 @@ import {
   formatRelativeTime,
   Modal,
 } from '../../components/ui/Primitives';
+import {
+  ActiveFilterChips,
+  DataCard,
+  DataList,
+  FilterSheet,
+  FilterTriggerButton,
+  PageHeader,
+  SegmentedTabs,
+} from '../../components/ui/ResponsiveData';
 import { RunbooksPanel } from './RunbooksPanel';
 import { minutesFor, SlaBadge, useSlaTargets } from './SlaBadge';
 
@@ -90,6 +92,8 @@ export function IncidentsPage({
   }, [initialSubTab]);
   const [filter, setFilter] = useState<'active' | 'all' | 'resolved'>('active');
   const [ownerFilter, setOwnerFilter] = useState<'all' | 'mine' | 'unassigned'>('all');
+  const [sectionSheetOpen, setSectionSheetOpen] = useState(false);
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const slaTargets = useSlaTargets();
 
   const [channels, setChannels] = useState<AlertChannelRow[]>([]);
@@ -448,213 +452,244 @@ export function IncidentsPage({
     }
   }
 
+  const incidentTabs: Array<{ id: SubTab; label: string; badge?: number | string | null }> = [
+    { id: 'incidents', label: 'Incidentes' },
+    { id: 'shifts', label: 'Turnos', badge: onDuty.length || null },
+    ...(canOperate
+      ? ([
+          { id: 'runbooks', label: 'Procedimientos' },
+          { id: 'channels', label: 'Canales', badge: channels.length || null },
+          { id: 'rules', label: 'Reglas', badge: rules.length || null },
+          { id: 'templates', label: 'Plantillas', badge: templates.length || null },
+          { id: 'deliveries', label: 'Cola / Envíos' },
+          { id: 'maintenance', label: 'Mantenimiento', badge: windows.length || null },
+        ] as Array<{ id: SubTab; label: string; badge?: number | string | null }>)
+      : []),
+  ];
+
+  const emptyIncidents = (
+    <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
+      <CheckCircle2 className="w-6 h-6 mx-auto text-emerald-500" />
+      <p className="text-sm font-medium">Sin incidentes en esta vista</p>
+    </div>
+  );
+
+  function renderIncidentActions(inc: IncidentDto, mobile: boolean) {
+    if (!canOperate || inc.status === 'resolved') return null;
+    const btn = mobile
+      ? 'h-11 px-3 rounded-xl text-xs font-medium cursor-pointer'
+      : 'h-8 px-3 rounded-lg text-xs font-medium cursor-pointer';
+    return (
+      <div className={`flex flex-wrap items-center gap-2 ${mobile ? '' : 'justify-end'}`}>
+        {!inc.assigned_to && (
+          <button onClick={() => handleAction(inc, 'claim')} className={`${btn} btn-primary`}>
+            Me lo llevo
+          </button>
+        )}
+        {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
+          <button onClick={() => handleAction(inc, 'unassign')} className={`${btn} btn-secondary`}>
+            Soltar
+          </button>
+        )}
+        {inc.status === 'open' && (
+          <button onClick={() => handleAction(inc, 'acknowledge')} className={`${btn} btn-secondary`}>
+            Acusar recibo
+          </button>
+        )}
+        <button
+          onClick={() => handleAction(inc, 'resolve')}
+          className={`${btn} btn-primary inline-flex items-center gap-1`}
+        >
+          <Check className="w-3.5 h-3.5" />
+          Resolver
+        </button>
+      </div>
+    );
+  }
+
+  function renderIncidentBody(inc: IncidentDto, compact: boolean) {
+    return (
+      <div className="space-y-1 min-w-0">
+        <div className="flex items-start gap-2 min-w-0">
+          <AlertTriangle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              inc.status === 'resolved'
+                ? 'text-emerald-500'
+                : inc.status === 'acknowledged'
+                  ? 'text-amber-500'
+                  : 'text-rose-500'
+            }`}
+          />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <button
+              onClick={() => onSelectIncident(inc.id)}
+              className="text-sm font-medium hover:underline cursor-pointer text-left line-clamp-2 break-words w-full"
+              title={inc.title}
+            >
+              {inc.title}
+            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <CriticalityBadge criticality={inc.severity} />
+              <SlaBadge
+                startedAt={inc.started_at}
+                resolvedAt={inc.resolved_at}
+                status={inc.status}
+                targetMinutes={minutesFor(inc.severity, slaTargets)}
+              />
+              <span className="text-xs font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                {inc.incident_type}
+              </span>
+              {inc.escalation_level > 1 && (
+                <span className="status-chip status-chip-danger font-semibold">
+                  ESCALADO L{inc.escalation_level}
+                </span>
+              )}
+              {inc.suppressed_children_count > 0 && (
+                <span className="text-xs px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                  Causa raíz · {inc.suppressed_children_count} hijos suprimidos
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div
+          className={`text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num ${
+            compact ? 'pl-0' : 'pl-6'
+          }`}
+        >
+          <span>IP: {inc.device_ip}</span>
+          <span>
+            Dueño:{' '}
+            {inc.assigned_to_name
+              ? inc.assigned_to === currentUserId
+                ? 'tú'
+                : inc.assigned_to_name
+              : 'sin asignar'}
+          </span>
+          <span>
+            Inicio: {formatDateTime(inc.started_at)} ({formatRelativeTime(inc.started_at)})
+          </span>
+          {inc.resolved_at && <span>Resuelto: {formatDateTime(inc.resolved_at)}</span>}
+        </div>
+        {inc.resolution_note && (
+          <p className={`text-xs text-[var(--text-secondary)] line-clamp-2 ${compact ? '' : 'pl-6'}`}>
+            {inc.resolution_note}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Incidentes, Alertas y Mantenimiento</h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Incidentes, Alertas y Mantenimiento"
+        titleMobile="Incidentes"
+        subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
+      />
 
-      {/* Sub-tabs */}
-      <div className="shrink-0 flex flex-nowrap items-center gap-1 border-b border-[var(--border-hairline)] pb-2 overflow-x-auto [scrollbar-width:thin]">
-        {(
-          [
-            { id: 'incidents', label: 'Incidentes', icon: AlertTriangle },
-            { id: 'shifts', label: `Turnos (${onDuty.length})`, icon: Users },
-            ...(canOperate
-              ? [
-                  { id: 'runbooks', label: 'Procedimientos', icon: BookOpen },
-                  { id: 'channels', label: `Canales (${channels.length})`, icon: Bell },
-                  { id: 'rules', label: `Reglas (${rules.length})`, icon: GitFork },
-                  { id: 'templates', label: `Plantillas (${templates.length})`, icon: FileText },
-                  { id: 'deliveries', label: 'Cola / Envíos', icon: ListChecks },
-                  { id: 'maintenance', label: `Mantenimiento (${windows.length})`, icon: CalendarClock },
-                ]
-              : []),
-          ] as Array<{ id: SubTab; label: string; icon: React.ComponentType<{ className?: string }> }>
-        ).map((t) => {
-          const Icon = t.icon;
-          const active = subTab === t.id;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setSubTab(t.id)}
-              className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-                active
-                  ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {t.label}
-            </button>
-          );
-        })}
+      {/* Sub-tabs: sheet on phone, segmented on md+ */}
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 space-y-2">
+        <div className="md:hidden flex items-center gap-2">
+          <FilterTriggerButton
+            label={`Sección · ${incidentTabs.find((t) => t.id === subTab)?.label ?? subTab}`}
+            onClick={() => setSectionSheetOpen(true)}
+            activeCount={0}
+          />
+          {subTab === 'incidents' && (
+            <FilterTriggerButton
+              label="Filtros"
+              onClick={() => setFiltersSheetOpen(true)}
+              activeCount={(filter !== 'active' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0)}
+            />
+          )}
+        </div>
+        <div className="hidden md:block">
+          <SegmentedTabs tabs={incidentTabs} value={subTab} onChange={setSubTab} />
+        </div>
       </div>
 
       {/* TAB 1: INCIDENTS */}
       {subTab === 'incidents' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1">
-              {(['active', 'all', 'resolved'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setFilter(tab)}
-                  className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${
-                    filter === tab
-                      ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/50'
-                  }`}
-                >
-                  {tab === 'active' ? 'Activos' : tab === 'resolved' ? 'Resueltos' : 'Todos'}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  ['all', 'Cualquiera'],
-                  ['mine', 'Míos'],
-                  ['unassigned', 'Sin dueño'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  onClick={() => setOwnerFilter(id)}
-                  className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${
-                    ownerFilter === id
-                      ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/50'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+          <div className="shrink-0 flex flex-col gap-2">
+            <ActiveFilterChips
+              chips={[
+                ...(filter !== 'active'
+                  ? [
+                      {
+                        id: 'status',
+                        label:
+                          filter === 'all' ? 'Todos' : filter === 'resolved' ? 'Resueltos' : filter,
+                        onClear: () => setFilter('active'),
+                      },
+                    ]
+                  : []),
+                ...(ownerFilter !== 'all'
+                  ? [
+                      {
+                        id: 'owner',
+                        label: ownerFilter === 'mine' ? 'Míos' : 'Sin dueño',
+                        onClear: () => setOwnerFilter('all'),
+                      },
+                    ]
+                  : []),
+              ]}
+              onClearAll={() => {
+                setFilter('active');
+                setOwnerFilter('all');
+              }}
+            />
+            <div className="hidden md:flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <SegmentedTabs
+                tabs={[
+                  { id: 'active', label: 'Activos' },
+                  { id: 'all', label: 'Todos' },
+                  { id: 'resolved', label: 'Resueltos' },
+                ]}
+                value={filter}
+                onChange={setFilter}
+              />
+              <SegmentedTabs
+                tabs={[
+                  { id: 'all', label: 'Cualquiera' },
+                  { id: 'mine', label: 'Míos' },
+                  { id: 'unassigned', label: 'Sin dueño' },
+                ]}
+                value={ownerFilter}
+                onChange={setOwnerFilter}
+              />
             </div>
           </div>
 
-          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+          {/* Mobile cards */}
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {filtered.length === 0 ? (
-              <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
-                <CheckCircle2 className="w-6 h-6 mx-auto text-emerald-500" />
-                <p className="text-sm font-medium">Sin incidentes en esta vista</p>
-              </div>
+              emptyIncidents
+            ) : (
+              <DataList>
+                {filtered.map((inc) => (
+                  <DataCard key={inc.id}>
+                    <div className="space-y-3">
+                      {renderIncidentBody(inc, true)}
+                      {renderIncidentActions(inc, true)}
+                    </div>
+                  </DataCard>
+                ))}
+              </DataList>
+            )}
+          </div>
+
+          {/* Desktop list */}
+          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
+            {filtered.length === 0 ? (
+              emptyIncidents
             ) : (
               <div className="divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
                 {filtered.map((inc) => (
-                  <div
-                    key={inc.id}
-                    className="px-5 py-4 space-y-3 hover:bg-[var(--bg-hover)]/40"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-start gap-2 min-w-0">
-                        <AlertTriangle
-                          className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            inc.status === 'resolved'
-                              ? 'text-emerald-500'
-                              : inc.status === 'acknowledged'
-                              ? 'text-amber-500'
-                              : 'text-rose-500'
-                          }`}
-                        />
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <button
-                            onClick={() => onSelectIncident(inc.id)}
-                            className="text-sm font-medium hover:underline cursor-pointer text-left line-clamp-2 break-words w-full"
-                            title={inc.title}
-                          >
-                            {inc.title}
-                          </button>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <CriticalityBadge criticality={inc.severity} />
-                            <SlaBadge
-                              startedAt={inc.started_at}
-                              resolvedAt={inc.resolved_at}
-                              status={inc.status}
-                              targetMinutes={minutesFor(inc.severity, slaTargets)}
-                            />
-                            <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                              {inc.incident_type}
-                            </span>
-                            {inc.escalation_level > 1 && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500">
-                                ESCALADO L{inc.escalation_level}
-                              </span>
-                            )}
-                            {inc.suppressed_children_count > 0 && (
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
-                                Causa raíz · {inc.suppressed_children_count} hijos
-                                suprimidos
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-3 font-mono-num pl-6">
-                        <span>IP: {inc.device_ip}</span>
-                        <span>
-                          Dueño:{' '}
-                          {inc.assigned_to_name
-                            ? inc.assigned_to === currentUserId
-                              ? 'tú'
-                              : inc.assigned_to_name
-                            : 'sin asignar'}
-                        </span>
-                        <span>
-                          Inicio: {formatDateTime(inc.started_at)} (
-                          {formatRelativeTime(inc.started_at)})
-                        </span>
-                        {inc.resolved_at && (
-                          <span>Resuelto: {formatDateTime(inc.resolved_at)}</span>
-                        )}
-                      </div>
-                      {inc.resolution_note && (
-                        <p className="text-xs text-[var(--text-secondary)] pl-6 line-clamp-2">
-                          {inc.resolution_note}
-                        </p>
-                      )}
-                    </div>
-
-                    {canOperate && inc.status !== 'resolved' && (
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        {!inc.assigned_to && (
-                          <button
-                            onClick={() => handleAction(inc, 'claim')}
-                            className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
-                          >
-                            Me lo llevo
-                          </button>
-                        )}
-                        {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
-                          <button
-                            onClick={() => handleAction(inc, 'unassign')}
-                            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
-                          >
-                            Soltar
-                          </button>
-                        )}
-                        {inc.status === 'open' && (
-                          <button
-                            onClick={() => handleAction(inc, 'acknowledge')}
-                            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
-                          >
-                            Acusar recibo
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleAction(inc, 'resolve')}
-                          className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          Resolver
-                        </button>
-                      </div>
-                    )}
+                  <div key={inc.id} className="px-5 py-4 space-y-3 hover:bg-[var(--bg-hover)]/40">
+                    {renderIncidentBody(inc, false)}
+                    {renderIncidentActions(inc, false)}
                   </div>
                 ))}
               </div>
@@ -677,7 +712,7 @@ export function IncidentsPage({
             {isAdmin && (
               <button
                 onClick={openCreateChannel}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Añadir canal
@@ -686,7 +721,7 @@ export function IncidentsPage({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 min-h-0 overflow-auto content-start">
             {channels.length === 0 ? (
-              <div className="md:col-span-3 surface-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
+              <div className="md:col-span-3 surface-card p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin canales externos configurados.
               </div>
             ) : (
@@ -701,7 +736,7 @@ export function IncidentsPage({
                 const destKind =
                   ch.channel_type === 'whatsapp' && cfg.dest_kind === 'group' ? 'grupo' : null;
                 return (
-                  <div key={ch.id} className="surface-card rounded-2xl p-4 space-y-3">
+                  <div key={ch.id} className="surface-card p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-sm font-medium">{ch.name}</div>
@@ -787,14 +822,14 @@ export function IncidentsPage({
                   setTplEnabled(true);
                   setTemplateModal(true);
                 }}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0 touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nueva / editar
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {templates.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin plantillas (se usarán textos por defecto).
@@ -849,14 +884,14 @@ export function IncidentsPage({
                   setRuleModal(true);
                 }}
                 disabled={channels.length === 0}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nueva regla
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {rules.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin reglas personalizadas (se usa la criticidad mínima de cada canal).
@@ -886,12 +921,57 @@ export function IncidentsPage({
       {subTab === 'deliveries' && canOperate && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex justify-end">
-            <button onClick={loadExtras} className="h-8 px-3 rounded-lg text-xs btn-secondary inline-flex items-center gap-1.5 cursor-pointer">
+            <button
+              onClick={loadExtras}
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+            >
               <RefreshCw className="w-3.5 h-3.5" />
               Actualizar cola
             </button>
           </div>
-          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            {deliveries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+                Sin envíos registrados en la cola.
+              </div>
+            ) : (
+              <DataList>
+                {deliveries.map((d) => (
+                  <DataCard key={d.id}>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono-num text-[var(--text-muted)]">
+                          {formatDateTime(d.created_at)}
+                        </span>
+                        <span
+                          className={
+                            d.status === 'sent'
+                              ? 'status-chip status-chip-ok uppercase'
+                              : d.status === 'failed'
+                                ? 'status-chip status-chip-danger uppercase'
+                                : 'status-chip status-chip-warn uppercase'
+                          }
+                        >
+                          {d.status}
+                        </span>
+                      </div>
+                      <div className="text-sm font-medium truncate">{d.channel_name}</div>
+                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{d.subject}</p>
+                      <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                        Intentos: {d.attempts}
+                      </div>
+                      {d.last_error ? (
+                        <p className="text-xs text-rose-500 line-clamp-2">{d.last_error}</p>
+                      ) : null}
+                    </div>
+                  </DataCard>
+                ))}
+              </DataList>
+            )}
+          </div>
+
+          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
             <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
@@ -921,13 +1001,13 @@ export function IncidentsPage({
                         <td className="py-2 px-4 max-w-xs truncate">{d.subject}</td>
                         <td className="py-2 px-4 whitespace-nowrap">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] uppercase font-medium ${
+                            className={
                               d.status === 'sent'
-                                ? 'bg-emerald-500/10 text-emerald-500'
+                                ? 'status-chip status-chip-ok uppercase'
                                 : d.status === 'failed'
-                                ? 'bg-rose-500/10 text-rose-500'
-                                : 'bg-amber-500/10 text-amber-500'
-                            }`}
+                                  ? 'status-chip status-chip-danger uppercase'
+                                  : 'status-chip status-chip-warn uppercase'
+                            }
                           >
                             {d.status}
                           </span>
@@ -959,14 +1039,14 @@ export function IncidentsPage({
             {isAdmin && (
               <button
                 onClick={() => setShiftModal(true)}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nuevo turno
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {shifts.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin turnos programados.
@@ -1019,13 +1099,13 @@ export function IncidentsPage({
             </p>
             <button
               onClick={() => setMwModal(true)}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
             >
               <Plus className="w-3.5 h-3.5" />
               Programar ventana
             </button>
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {windows.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin ventanas de mantenimiento programadas.
@@ -1051,6 +1131,120 @@ export function IncidentsPage({
         </div>
       )}
 
+      <FilterSheet
+        open={sectionSheetOpen}
+        onClose={() => setSectionSheetOpen(false)}
+        title="Sección"
+      >
+        <div className="flex flex-col gap-1.5">
+          {incidentTabs.map((tab) => {
+            const active = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setSubTab(tab.id);
+                  setSectionSheetOpen(false);
+                }}
+                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer inline-flex items-center justify-between gap-2 ${
+                  active
+                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                    : 'btn-secondary'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge != null && tab.badge !== '' && (
+                  <span className="font-mono-num text-xs opacity-80">{tab.badge}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </FilterSheet>
+
+      <FilterSheet
+        open={filtersSheetOpen}
+        onClose={() => setFiltersSheetOpen(false)}
+        title="Filtros"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setFilter('active');
+                setOwnerFilter('all');
+              }}
+              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersSheetOpen(false)}
+              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
+            >
+              Aplicar
+            </button>
+          </div>
+        }
+      >
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Estado
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {(
+              [
+                { id: 'active' as const, label: 'Activos' },
+                { id: 'all' as const, label: 'Todos' },
+                { id: 'resolved' as const, label: 'Resueltos' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilter(opt.id)}
+                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer ${
+                  filter === opt.id
+                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                    : 'btn-secondary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Dueño
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {(
+              [
+                { id: 'all' as const, label: 'Cualquiera' },
+                { id: 'mine' as const, label: 'Míos' },
+                { id: 'unassigned' as const, label: 'Sin dueño' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOwnerFilter(opt.id)}
+                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer ${
+                  ownerFilter === opt.id
+                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                    : 'btn-secondary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </FilterSheet>
+
       {/* MODAL: CHANNEL CREATE / EDIT */}
       <Modal
         open={channelModal}
@@ -1066,9 +1260,9 @@ export function IncidentsPage({
             <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Nombre del canal</label>
             <input required value={chName} onChange={(e) => setChName(e.target.value)} placeholder="Ej. Grupo TI WhatsApp / Guardia Telegram" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
               <select
                 value={chType}
                 disabled={!!editingChannelId}

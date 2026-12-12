@@ -44,7 +44,9 @@ Compilacion.txt
 
 # Agent / IDE skill packs (no forman parte del producto MON-RED)
 /.agents/
-/.cursor/
+/.cursor/*
+!/.cursor/rules/
+!/.cursor/rules/**
 /skills-lock.json
 
 # OS / Editor

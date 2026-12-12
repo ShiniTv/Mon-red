@@ -337,12 +337,12 @@ export function DeviceDrawer({
               <DeviceTypeBadge type={dev.device_type} />
             </div>
             {canOperate && (
-              <div className="flex items-center gap-1.5">
+              <div className="grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-2 w-full md:w-auto">
                 <button
                   onClick={handlePingNow}
                   disabled={checking}
                   title="Ejecutar ping / servicios / SNMP ahora"
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                   Sondear
@@ -351,7 +351,7 @@ export function DeviceDrawer({
                   type="button"
                   onClick={() => handleDiagnose('ping')}
                   disabled={diagTool !== null}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                 >
                   {diagTool === 'ping' ? 'Ping…' : 'Ping'}
                 </button>
@@ -359,7 +359,7 @@ export function DeviceDrawer({
                   type="button"
                   onClick={() => handleDiagnose('traceroute')}
                   disabled={diagTool !== null}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                 >
                   {diagTool === 'traceroute' ? 'Ruta…' : 'Ruta'}
                 </button>
@@ -370,41 +370,46 @@ export function DeviceDrawer({
                       ? 'Reanudar monitoreo'
                       : 'Pausar en modo mantenimiento'
                   }
-                  className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-11 md:h-8 md:w-8 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   {dev.status === 'maintenance' ? (
                     <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
                   ) : (
                     <PauseCircle className="w-3.5 h-3.5" />
                   )}
+                  <span className="md:hidden text-xs">
+                    {dev.status === 'maintenance' ? 'Reanudar' : 'Pausar'}
+                  </span>
                 </button>
                 <button
                   onClick={() => onEdit(dev)}
                   title="Editar ficha"
-                  className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-11 md:h-8 md:w-8 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
+                  <span className="md:hidden text-xs">Editar</span>
                 </button>
                 <button
                   onClick={handleDelete}
                   title="Eliminar equipo"
-                  className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                  className="h-11 md:h-8 md:w-8 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 text-rose-500 cursor-pointer touch-manipulation"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
+                  <span className="md:hidden text-xs">Eliminar</span>
                 </button>
               </div>
             )}
           </div>
 
           {diag && (
-            <pre className="text-[11px] font-mono-num whitespace-pre-wrap break-all p-3 rounded-xl surface-card max-h-48 overflow-auto">
+            <pre className="text-[11px] font-mono-num whitespace-pre-wrap break-all p-3 rounded-[var(--radius-panel)] surface-card max-h-48 overflow-auto">
               {diag.timed_out ? 'Tiempo agotado\n' : ''}
               {diag.output}
             </pre>
           )}
 
-          {/* Live Metrics */}
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* Live Metrics — 1 col on phone */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <MetricMini
               label="Latencia / Jitter"
               value={dev.last_latency_ms != null ? `${dev.last_latency_ms.toFixed(1)} ms` : '—'}
@@ -455,7 +460,7 @@ export function DeviceDrawer({
             </div>
 
             {showAddSvc && (
-              <form onSubmit={handleAddService} className="p-3 rounded-xl bg-[var(--bg-subtle)] space-y-2.5">
+              <form onSubmit={handleAddService} className="p-3 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     required
@@ -505,7 +510,7 @@ export function DeviceDrawer({
             )}
 
             {(detail?.services?.length ?? 0) > 0 && (
-              <div className="rounded-xl surface-card divide-y divide-[var(--border-hairline)] text-xs">
+              <div className="rounded-[var(--radius-panel)] surface-card divide-y divide-[var(--border-hairline)] text-xs">
                 {detail!.services.map((s) => (
                   <div key={s.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -573,7 +578,7 @@ export function DeviceDrawer({
               </div>
 
               {agentCmd && (
-                <div className="p-3 rounded-xl bg-violet-500/10 border border-violet-500/30 space-y-1.5 text-xs">
+                <div className="p-3 rounded-[var(--radius-panel)] bg-violet-500/10 border border-violet-500/30 space-y-1.5 text-xs">
                   <div className="font-semibold text-violet-600 dark:text-violet-300 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Comando mon-red-agent (copia ahora, no se vuelve a mostrar)
@@ -585,7 +590,7 @@ export function DeviceDrawer({
               )}
 
               {latestMetric && (
-                <div className="p-3.5 rounded-xl surface-card space-y-2.5">
+                <div className="p-3 rounded-[var(--radius-panel)] surface-card space-y-2.5">
                   {latestMetric.cpu_pct != null && (
                     <MetricProgressBar label="CPU" value={latestMetric.cpu_pct} />
                   )}
@@ -620,7 +625,7 @@ export function DeviceDrawer({
                 </div>
               )}
 
-              <div className="p-3.5 rounded-xl surface-card space-y-3">
+              <div className="p-3 rounded-[var(--radius-panel)] surface-card space-y-3">
                 <Sparkline
                   label="CPU"
                   unit="%"
@@ -644,7 +649,7 @@ export function DeviceDrawer({
               </div>
 
               {(detail?.interfaces?.length ?? 0) > 0 && (
-                <div className="rounded-xl surface-card overflow-hidden">
+                <div className="rounded-[var(--radius-panel)] surface-card overflow-hidden">
                   <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                     Interfaces SNMP ({detail!.interfaces.length})
                   </div>
@@ -675,7 +680,7 @@ export function DeviceDrawer({
             </div>
 
           {/* Remote Access Hub */}
-          <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-3">
+          <div className="p-3 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
@@ -763,7 +768,7 @@ export function DeviceDrawer({
           {/* Latency Chart */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold">Latencia reciente</h3>
-            <div className="p-3.5 rounded-xl surface-card">
+            <div className="p-3 rounded-[var(--radius-panel)] surface-card">
               <LatencySparkline samples={detail?.recent_checks ?? []} />
             </div>
           </div>
@@ -771,7 +776,7 @@ export function DeviceDrawer({
           {/* 30-day Uptime */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold">Historial diario (últimos 30 días)</h3>
-            <div className="p-3.5 rounded-xl surface-card">
+            <div className="p-3 rounded-[var(--radius-panel)] surface-card">
               <UptimeBarStrip stats={detail?.daily_stats ?? []} />
             </div>
           </div>
@@ -815,7 +820,7 @@ export function DeviceDrawer({
 
             {svcFormOpen && canOperate && (
               <form
-                className="p-3 rounded-xl surface-card space-y-2"
+                className="p-3 rounded-[var(--radius-panel)] surface-card space-y-2"
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (svcSchedule && !svcScheduledAt.trim()) {
@@ -921,7 +926,7 @@ export function DeviceDrawer({
                 {serviceRows.map((s) => (
                   <div key={s.id} className="relative pl-4 pb-3 last:pb-0">
                     <div className="absolute left-0 top-1.5 w-2.5 h-2.5 rounded-full bg-[var(--bg-surface)] border-2 border-[var(--accent)]" />
-                    <div className="rounded-xl surface-card p-2.5 space-y-1.5">
+                    <div className="rounded-[var(--radius-panel)] surface-card p-2.5 space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-medium truncate">{s.title}</div>
@@ -994,7 +999,7 @@ export function DeviceDrawer({
             <div className="space-y-2">
               <h3 className="text-xs font-semibold">Comandos remotos (agente)</h3>
               <form
-                className="p-3.5 rounded-xl surface-card space-y-2"
+                className="p-3 rounded-[var(--radius-panel)] surface-card space-y-2"
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setCmdBusy(true);
@@ -1053,7 +1058,7 @@ export function DeviceDrawer({
                 </button>
               </form>
               {remoteJobs.length > 0 && (
-                <div className="rounded-xl surface-card divide-y divide-[var(--border-hairline)] max-h-40 overflow-auto text-[11px]">
+                <div className="rounded-[var(--radius-panel)] surface-card divide-y divide-[var(--border-hairline)] max-h-40 overflow-auto text-[11px]">
                   {remoteJobs.slice(0, 8).map((j) => (
                     <div key={j.id} className="px-3 py-2">
                       <div className="font-mono-num">
@@ -1076,7 +1081,7 @@ export function DeviceDrawer({
           {/* Asset Metadata */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold">Ficha Técnica y Auditoría</h3>
-            <div className="rounded-xl surface-card divide-y divide-[var(--border-hairline)] text-xs">
+            <div className="rounded-[var(--radius-panel)] surface-card divide-y divide-[var(--border-hairline)] text-xs">
               <MetaRow label="Código de activo" value={dev.asset_tag} mono />
               <MetaRow label="Dirección IP" value={dev.ip_address} mono />
               <MetaRow label="MAC" value={dev.mac_address} mono />
@@ -1112,7 +1117,7 @@ export function DeviceDrawer({
                 {logs.map((l) => (
                   <div
                     key={l.id}
-                    className="p-3 rounded-xl surface-card text-xs space-y-1"
+                    className="p-3 rounded-[var(--radius-panel)] surface-card text-xs space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{l.actor_username}</span>
@@ -1134,10 +1139,10 @@ export function DeviceDrawer({
 
 function MetricMini({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="p-3 rounded-xl surface-card">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+    <div className="p-3 rounded-[var(--radius-panel)] surface-card">
+      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
       <div className="text-base font-semibold font-mono-num mt-1">{value}</div>
-      <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">{sub}</div>
+      <div className="text-xs text-[var(--text-muted)] line-clamp-2 mt-0.5">{sub}</div>
     </div>
   );
 }

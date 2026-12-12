@@ -9,6 +9,7 @@ import {
 import { api } from '../../api/client';
 import type { IssueSummaryRow, ServicePriority, ServiceRecordDto, ServiceStatus } from '../../types';
 import { formatRelativeTime } from '../../components/ui/Primitives';
+import { SegmentedTabs } from '../../components/ui/ResponsiveData';
 
 const POLL_MS = 18_000;
 const TV_ROTATE_MS = 10_000;
@@ -67,7 +68,7 @@ function SlaChip({ row }: { row: ServiceRecordDto }) {
     s.tone === 'breached'
       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
       : s.tone === 'soon'
-        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+        ? 'status-chip status-chip-warn'
         : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
   return (
     <span className={`text-[10px] font-medium font-mono-num px-1.5 py-0.5 rounded-md ${tone}`}>
@@ -96,7 +97,7 @@ function PriorityDot({ priority }: { priority: ServicePriority }) {
 function StatusChip({ status }: { status: ServiceStatus }) {
   const tone =
     status === 'in_progress'
-      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+      ? 'status-chip status-chip-warn'
       : status === 'scheduled'
         ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400'
         : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]';
@@ -292,8 +293,8 @@ export function TicketsDashboardPage({
     breachedCount > 0
       ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25'
       : highPriorityCount > 0
-        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25'
-        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25';
+        ? 'status-chip status-chip-warn border'
+        : 'status-chip status-chip-ok border';
 
   const filters: Array<{ id: QueueFilter; label: string }> = [
     { id: 'all', label: 'Todos' },
@@ -319,80 +320,126 @@ export function TicketsDashboardPage({
   ];
 
   return (
-    <div className={`h-full min-h-0 flex flex-col overflow-hidden ${tvMode ? 'gap-5' : 'gap-4'}`}>
+    <div
+      className={`h-full min-h-0 flex flex-col ${
+        tvMode
+          ? 'overflow-hidden gap-5'
+          : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4'
+      }`}
+    >
       <div
-        className={`shrink-0 surface-card rounded-2xl flex flex-wrap items-center justify-between gap-3 ${
-          tvMode ? 'p-5 sm:p-6' : 'p-4 sm:p-5'
+        className={`shrink-0 surface-card rounded-[var(--radius-panel)] flex flex-col gap-3 ${
+          tvMode ? 'p-5 md:p-6' : 'p-3 md:p-4'
         }`}
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div
-            className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${headlineTone}`}
-          >
-            {breachedCount > 0 ? (
-              <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
-            ) : (
-              <ClipboardList className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
-            )}
-          </div>
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
-              className={`${
-                tvMode ? 'text-xs' : 'text-[11px]'
-              } uppercase tracking-wider text-[var(--text-muted)] font-medium`}
+              className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-[var(--radius-panel)] flex items-center justify-center shrink-0 ${headlineTone}`}
             >
-              Mesa de servicio · {orgName}
+              {breachedCount > 0 ? (
+                <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
+              ) : (
+                <ClipboardList className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
+              )}
             </div>
-            <div
-              className={`${
-                tvMode ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'
-              } font-semibold tracking-tight truncate`}
-            >
-              {headline}
+            <div className="min-w-0">
+              <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium line-clamp-1">
+                Mesa de servicio · {orgName}
+              </div>
+              <h1
+                className={`${
+                  tvMode
+                    ? 'text-2xl md:text-3xl'
+                    : 'text-[var(--text-display)] md:text-[var(--text-xl,1.25rem)]'
+                } font-semibold tracking-tight line-clamp-2`}
+              >
+                {headline}
+              </h1>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div
-            className={`font-mono-num tabular-nums ${
-              tvMode ? 'text-2xl' : 'text-lg'
-            } font-semibold tracking-tight`}
-          >
-            {clock.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          {/* Phone: clock + actions on one compact row */}
+          {!tvMode && (
+            <div className="flex md:hidden w-full items-center gap-2">
+              <div className="font-mono-num text-lg font-semibold leading-none tabular-nums">
+                {clock.toLocaleTimeString('es-ES', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+              </div>
+              <div className="flex items-center gap-1.5 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => load()}
+                  className="min-h-11 min-w-11 h-11 w-11 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer"
+                  title="Actualizar"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenQueue}
+                  className="min-h-11 h-11 px-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  Cola
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="min-h-11 h-11 px-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  TV
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={`${tvMode ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 sm:gap-3`}>
+            <div
+              className={`font-mono-num tabular-nums ${
+                tvMode ? 'text-2xl' : 'text-lg'
+              } font-semibold tracking-tight`}
+            >
+              {clock.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </div>
+            {!tvMode && (
+              <button
+                type="button"
+                onClick={() => load()}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+                title="Actualizar"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Actualizar</span>
+              </button>
+            )}
+            {!tvMode && (
+              <button
+                type="button"
+                onClick={onOpenQueue}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              >
+                Ir a cola
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className={`${
+                tvMode ? 'h-10 px-3' : 'min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5'
+              } rounded-[var(--radius-panel)] md:rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 cursor-pointer ${
+                tvMode
+                  ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] border-transparent'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              {tvMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {tvMode ? 'Salir TV' : 'Pantalla TV'}
+            </button>
           </div>
-          {!tvMode && (
-            <button
-              type="button"
-              onClick={() => load()}
-              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5"
-              title="Actualizar"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Actualizar
-            </button>
-          )}
-          {!tvMode && (
-            <button
-              type="button"
-              onClick={onOpenQueue}
-              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-            >
-              Ir a cola
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className={`h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 ${
-              tvMode
-                ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] border-transparent'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-            }`}
-          >
-            {tvMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            {tvMode ? 'Salir TV' : 'Pantalla TV'}
-          </button>
         </div>
       </div>
 
@@ -400,9 +447,9 @@ export function TicketsDashboardPage({
         {kpis.map((k) => (
           <div
             key={k.label}
-            className={`surface-card rounded-xl ${tvMode ? 'p-4' : 'p-3'} flex flex-col gap-1`}
+            className={`surface-card rounded-[var(--radius-panel)] ${tvMode ? 'p-4' : 'p-3'} flex flex-col gap-1`}
           >
-            <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-medium">
+            <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium">
               {k.label}
             </div>
             <div className={`font-mono-num font-semibold tabular-nums ${tvMode ? 'text-3xl' : 'text-2xl'} ${k.tone}`}>
@@ -427,7 +474,7 @@ export function TicketsDashboardPage({
                   key={item.key}
                   type="button"
                   onClick={() => setIssueFilter((prev) => (prev === item.key ? null : item.key))}
-                  className={`surface-card rounded-xl text-left cursor-pointer ${
+                  className={`surface-card rounded-[var(--radius-panel)] text-left cursor-pointer min-h-11 md:min-h-0 ${
                     tvMode ? 'p-2' : 'p-2.5'
                   } ${selected ? 'ring-1 ring-[var(--text-primary)]' : ''}`}
                 >
@@ -447,24 +494,13 @@ export function TicketsDashboardPage({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col gap-3">
+      <div className="md:flex-1 md:min-h-0 flex flex-col gap-3">
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors ${
-                  filter === f.id
-                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            tabs={filters.map((f) => ({ id: f.id, label: f.label }))}
+            value={filter}
+            onChange={setFilter}
+          />
           <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
             {filtered.length} en cola
             {tvMode && pageCount > 1 ? ` · pág. ${page + 1}/${pageCount}` : ''}
@@ -474,13 +510,13 @@ export function TicketsDashboardPage({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
           {loading && rows.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-[var(--text-muted)]">
+            <div className="md:h-full flex items-center justify-center text-sm text-[var(--text-muted)] py-10">
               Cargando tickets…
             </div>
           ) : visible.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-center px-4">
+            <div className="md:h-full flex flex-col items-center justify-center gap-2 text-center px-4 py-10">
               <ClipboardList className="w-8 h-8 text-[var(--text-muted)] opacity-50" />
               <div className="text-sm font-medium">Sin tickets en esta vista</div>
               <div className="text-xs text-[var(--text-muted)]">
@@ -496,8 +532,8 @@ export function TicketsDashboardPage({
                     key={row.id}
                     type="button"
                     onClick={() => onSelectTicket(row.id)}
-                    className={`text-left surface-card rounded-xl border transition-colors hover:bg-[var(--bg-hover)] ${
-                      tvMode ? 'p-4' : 'p-3.5'
+                    className={`text-left surface-card rounded-[var(--radius-panel)] border transition-colors hover:bg-[var(--bg-hover)] ${
+                      tvMode ? 'p-4' : 'p-3'
                     } ${
                       breached
                         ? 'border-rose-500/35'

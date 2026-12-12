@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Calendar,
   CheckCircle2,
   Download,
   FileSpreadsheet,
-  FileText,
   Plus,
   Printer,
   Search,
-  Shield,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -28,6 +25,14 @@ import {
   Modal,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import {
+  DataCard,
+  DataList,
+  PageHeader,
+  SegmentedTabs,
+} from '../../components/ui/ResponsiveData';
+
+type AuditTab = 'logs' | 'report' | 'scheduled';
 
 export function AuditPage({
   isAdmin,
@@ -36,7 +41,7 @@ export function AuditPage({
   isAdmin: boolean;
   onToast?: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }) {
-  const [tab, setTab] = useState<'logs' | 'report' | 'scheduled'>('logs');
+  const [tab, setTab] = useState<AuditTab>('logs');
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [search, setSearch] = useState('');
   const [onlyRemote, setOnlyRemote] = useState(false);
@@ -143,120 +148,123 @@ export function AuditPage({
     ? logs.filter((l) => l.action.startsWith('remote.'))
     : logs;
 
+  const logsEmpty =
+    loading && displayedLogs.length === 0
+      ? 'Cargando bitácora...'
+      : displayedLogs.length === 0
+        ? 'No hay registros de auditoría para este filtro.'
+        : null;
+
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-4 no-print">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Auditoría, SLA y Reportes</h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/api/reports/inventory.csv"
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Inventario CSV
-          </a>
-          <a
-            href="/api/reports/audit.csv"
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Bitácora CSV
-          </a>
-          <a
-            href={`/api/reports/executive.xlsx?days=${reportDays}`}
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
-            Excel (.xlsx)
-          </a>
-          {tab === 'report' && (
-            <button
-              onClick={() => window.print()}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Imprimir / PDF
-            </button>
-          )}
-        </div>
+      <div className="no-print">
+        <PageHeader
+          title="Auditoría, SLA y Reportes"
+          titleMobile="Auditoría"
+          subtitle="Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF."
+          actions={
+            <div className="flex flex-col w-full gap-2 sm:flex-row sm:w-auto sm:flex-wrap sm:items-center">
+              <a
+                href="/api/reports/inventory.csv"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Inventario CSV</span>
+                <span className="sm:hidden">Inventario CSV</span>
+              </a>
+              <a
+                href="/api/reports/audit.csv"
+                className="hidden sm:inline-flex h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Bitácora CSV
+              </a>
+              <a
+                href={`/api/reports/executive.xlsx?days=${reportDays}`}
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
+                <span className="hidden sm:inline">Excel (.xlsx)</span>
+                <span className="sm:hidden">Excel</span>
+              </a>
+              {tab === 'report' && (
+                <button
+                  onClick={() => window.print()}
+                  className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Imprimir / PDF</span>
+                  <span className="sm:hidden">PDF</span>
+                </button>
+              )}
+            </div>
+          }
+        />
       </div>
 
-      {/* Tabs */}
-      <div className="shrink-0 flex flex-wrap items-center gap-1 border-b border-[var(--border-hairline)] pb-2 no-print">
-        <button
-          onClick={() => setTab('logs')}
-          className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-            tab === 'logs'
-              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <Shield className="w-3.5 h-3.5" />
-          Bitácora SHA-256
-        </button>
-        <button
-          onClick={() => setTab('report')}
-          className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-            tab === 'report'
-              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          Reporte Ejecutivo (SLA / MTTR)
-        </button>
-        <button
-          onClick={() => setTab('scheduled')}
-          className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-            tab === 'scheduled'
-              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <Calendar className="w-3.5 h-3.5" />
-          Reportes Programados
-        </button>
+      {/* Tabs: native select on phone (no horizontal scroll nav) */}
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 no-print">
+        <label className="md:hidden block">
+          <span className="sr-only">Vista</span>
+          <select
+            value={tab}
+            onChange={(e) => setTab(e.target.value as AuditTab)}
+            className="w-full h-11 px-3 rounded-xl text-[15px] input-field select-field"
+            aria-label="Vista"
+          >
+            <option value="logs">Bitácora SHA-256</option>
+            <option value="report">Reporte SLA / MTTR</option>
+            <option value="scheduled">Programados</option>
+          </select>
+        </label>
+        <div className="hidden md:block">
+          <SegmentedTabs
+            tabs={[
+              { id: 'logs', label: 'Bitácora SHA-256' },
+              { id: 'report', label: 'Reporte SLA / MTTR' },
+              { id: 'scheduled', label: 'Programados' },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        </div>
       </div>
 
       {/* TAB 1: AUDIT LOGS */}
       {tab === 'logs' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
+          <div className="shrink-0 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 loadLogs();
               }}
-              className="relative w-full sm:w-80"
+              className="relative flex-1 min-w-0 sm:max-w-80"
             >
               <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar usuario, equipo, IP o acción..."
-                className="w-full h-8 pl-8 pr-3 rounded-lg text-xs input-field"
+                className="w-full h-11 md:h-8 pl-8 pr-3 rounded-xl md:rounded-lg text-xs input-field"
               />
             </form>
-            <div className="flex items-center gap-3 flex-wrap">
-              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer h-11 md:h-8">
                 <input
                   type="checkbox"
                   checked={onlyRemote}
                   onChange={(e) => setOnlyRemote(e.target.checked)}
                 />
-                Solo sesiones remotas
+                Solo remotas
               </label>
               <button
                 onClick={handleVerifyChain}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                Verificar integridad SHA-256
+                <span className="hidden sm:inline">Verificar integridad SHA-256</span>
+                <span className="sm:hidden">Verificar</span>
               </button>
             </div>
           </div>
@@ -280,7 +288,82 @@ export function AuditPage({
             </div>
           )}
 
-          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+          {/* Mobile card list */}
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            {logsEmpty ? (
+              <div className="py-10 text-center text-xs text-[var(--text-muted)]">{logsEmpty}</div>
+            ) : (
+              <DataList>
+                {displayedLogs.map((entry) => {
+                  const hasDiff = Boolean(entry.before_json || entry.after_json);
+                  const expanded = expandedLogId === entry.id;
+                  return (
+                    <DataCard
+                      key={entry.id}
+                      onClick={hasDiff ? () => setExpandedLogId(expanded ? null : entry.id) : undefined}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-mono-num text-[var(--text-muted)]">
+                            {formatDateTime(entry.created_at)}
+                          </span>
+                          <span className="font-mono-num text-xs text-[var(--text-muted)]">
+                            {entry.entry_hash ? entry.entry_hash.slice(0, 10) : '—'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-medium">{entry.actor_username}</span>
+                          {entry.client_ip && (
+                            <span className="text-xs font-mono-num text-[var(--text-muted)]">
+                              {entry.client_ip}
+                            </span>
+                          )}
+                        </div>
+                        <span className="inline-block px-2 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-xs text-[var(--text-secondary)]">
+                          {entry.action}
+                        </span>
+                        <p
+                          className={`text-xs text-[var(--text-secondary)] ${
+                            expanded ? '' : 'line-clamp-2'
+                          }`}
+                        >
+                          {entry.summary}
+                        </p>
+                        {hasDiff && (
+                          <span className="text-xs text-sky-500">
+                            {expanded ? 'ocultar diff' : 'ver diff'}
+                          </span>
+                        )}
+                        {expanded && (
+                          <div className="grid grid-cols-1 gap-2 text-xs font-mono-num pt-1">
+                            {entry.before_json && (
+                              <div>
+                                <div className="text-xs uppercase text-[var(--text-muted)] mb-1">Antes</div>
+                                <pre className="p-2 rounded bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
+                                  {entry.before_json}
+                                </pre>
+                              </div>
+                            )}
+                            {entry.after_json && (
+                              <div>
+                                <div className="text-xs uppercase text-[var(--text-muted)] mb-1">Después</div>
+                                <pre className="p-2 rounded bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
+                                  {entry.after_json}
+                                </pre>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </DataCard>
+                  );
+                })}
+              </DataList>
+            )}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
             <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
@@ -293,16 +376,10 @@ export function AuditPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
-                  {loading && displayedLogs.length === 0 ? (
+                  {logsEmpty ? (
                     <tr>
                       <td colSpan={5} className="py-10 text-center text-[var(--text-muted)]">
-                        Cargando bitácora...
-                      </td>
-                    </tr>
-                  ) : displayedLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-[var(--text-muted)]">
-                        No hay registros de auditoría para este filtro.
+                        {logsEmpty}
                       </td>
                     </tr>
                   ) : (
@@ -381,13 +458,13 @@ export function AuditPage({
       {/* TAB 2: EXECUTIVE REPORT */}
       {tab === 'report' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-end gap-2 no-print">
-            <span className="text-xs text-[var(--text-muted)]">Período de análisis:</span>
+          <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 no-print">
+            <span className="text-xs text-[var(--text-muted)] w-full sm:w-auto">Período de análisis:</span>
             {[7, 30, 90].map((d) => (
               <button
                 key={d}
                 onClick={() => setReportDays(d)}
-                className={`h-7 px-2.5 rounded-md text-xs cursor-pointer ${
+                className={`min-h-11 md:min-h-0 h-11 md:h-7 px-3 md:px-2.5 rounded-xl md:rounded-md text-xs cursor-pointer ${
                   reportDays === d ? 'btn-primary' : 'btn-secondary'
                 }`}
               >
@@ -396,7 +473,7 @@ export function AuditPage({
             ))}
           </div>
 
-          <div className="surface-card rounded-2xl p-8 space-y-8 print-container flex-1 min-h-0 overflow-auto">
+          <div className="surface-card p-8 space-y-8 print-container flex-1 min-h-0 overflow-auto">
             {!report ? (
               <div className="py-12 text-center text-xs text-[var(--text-muted)]">
                 Generando reporte ejecutivo...
@@ -439,15 +516,43 @@ export function AuditPage({
                   <SummaryCell label="Hallazgos Seg." value={String(report.totals.open_findings)} />
                 </div>
 
-                {/* Inventory Table */}
+                {/* Inventory: DataCard list on phone, table on md+ */}
                 <div className="space-y-2.5">
                   <h3 className="text-sm font-semibold">
                     1. Inventario y Disponibilidad SLA ({report.period_days} días)
                   </h3>
-                  <div className="overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
+                  <div className="md:hidden">
+                    <DataList>
+                      {report.devices.map((d) => (
+                        <DataCard key={d.id}>
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium truncate">{d.display_name}</div>
+                                <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                                  {d.asset_tag || '—'} · {d.ip_address}
+                                </div>
+                              </div>
+                              <StatusBadge status={d.status} />
+                            </div>
+                            <div className="text-xs text-[var(--text-secondary)]">
+                              {DEVICE_TYPE_META[d.device_type]?.label ?? d.device_type}
+                              {' · '}
+                              {[d.site_name, d.department].filter(Boolean).join(' · ') || '—'}
+                            </div>
+                            <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                              SLA:{' '}
+                              {d.uptime_30d_pct != null ? `${d.uptime_30d_pct.toFixed(2)}%` : '—'}
+                            </div>
+                          </div>
+                        </DataCard>
+                      ))}
+                    </DataList>
+                  </div>
+                  <div className="hidden md:block overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-[var(--border-hairline)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        <tr className="border-b border-[var(--border-hairline)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
                           <th className="py-2.5 px-3">Código</th>
                           <th className="py-2.5 px-3">Equipo</th>
                           <th className="py-2.5 px-3">Tipo</th>
@@ -575,7 +680,7 @@ export function AuditPage({
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {scheduled.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin reportes programados.
@@ -629,7 +734,7 @@ export function AuditPage({
 function SummaryCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
       <div className="text-xl font-semibold font-mono-num mt-1">{value}</div>
     </div>
   );

@@ -33,6 +33,15 @@ import type {
   ServiceType,
 } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import {
+  ActiveFilterChips,
+  DataCard,
+  DataList,
+  FilterSheet,
+  FilterTriggerButton,
+  SegmentedTabs,
+  TOUCH_TARGET,
+} from '../../components/ui/ResponsiveData';
 import { SERVICE_DEPARTMENTS } from './departments';
 
 function slaState(row: { status: ServiceStatus; sla_due_at?: string | null }) {
@@ -57,7 +66,7 @@ function SlaChip({ row }: { row: { status: ServiceStatus; sla_due_at?: string | 
     s.tone === 'breached'
       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
       : s.tone === 'soon'
-        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+        ? 'status-chip status-chip-warn'
         : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
   return (
     <span className={`text-[10px] font-medium font-mono-num px-1.5 py-0.5 rounded-md ${tone}`}>
@@ -142,7 +151,7 @@ function StatusChip({ status }: { status: ServiceStatus }) {
     status === 'closed'
       ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
       : status === 'in_progress'
-        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+        ? 'status-chip status-chip-warn'
         : status === 'scheduled'
           ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400'
           : status === 'cancelled'
@@ -220,6 +229,7 @@ export function ServicesPage({
   const [uploading, setUploading] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const detailMedia = detail?.media || [];
@@ -494,55 +504,110 @@ export function ServicesPage({
     return rows.filter((r) => slaState(r)?.tone === 'breached');
   }, [rows, slaOnlyBreached]);
 
+  const activeFilterCount =
+    (filterCategory !== 'all' ? 1 : 0) +
+    (filterPriority !== 'all' ? 1 : 0) +
+    (filterStatus !== 'all' ? 1 : 0) +
+    (filterAssignee !== 'all' ? 1 : 0) +
+    (filterDevice ? 1 : 0) +
+    (fromDate ? 1 : 0) +
+    (toDate ? 1 : 0);
+
+  function clearListFilters() {
+    setFilterCategory('all');
+    setFilterPriority('all');
+    setFilterStatus('all');
+    setFilterAssignee('all');
+    setFilterDevice('');
+    setFromDate('');
+    setToDate('');
+  }
+
+  const emptyTickets = (
+    <div className="py-16 text-center text-[var(--text-muted)] text-sm">
+      No hay tickets con estos filtros.
+    </div>
+  );
+
+  type AgendaTab = 'all' | ServiceAgendaFilter | 'sla';
+  const agendaTabValue: AgendaTab = slaOnlyBreached ? 'sla' : agenda || 'all';
+
+  function applyAgendaTab(id: AgendaTab) {
+    if (id === 'sla') {
+      setSlaOnlyBreached(true);
+      setAgenda('');
+      load({ agenda: '' });
+      return;
+    }
+    const next = (id === 'all' ? '' : id) as '' | ServiceAgendaFilter;
+    setAgenda(next);
+    setSlaOnlyBreached(false);
+    load({ agenda: next });
+  }
+
   return (
     <div className="h-full min-h-0 flex flex-col helpdesk-shell">
-      <header className="shrink-0 px-5 pt-5 pb-3 border-b border-[var(--border-hairline)]">
+      <header className="shrink-0 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b border-[var(--border-hairline)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 text-[var(--text-muted)] text-[11px] uppercase tracking-[0.14em] mb-1">
               <ClipboardList className="w-3.5 h-3.5" />
               Mesa de servicio
             </div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
+            <h1 className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
               Registro de Servicios
             </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
+            <p className="hidden sm:block text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
               Cola de tickets de la empresa: fallas, mantenimientos y solicitudes. {openCount} activos.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => load()}
-              className="h-9 px-3 rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Actualizar
+              <span className="hidden sm:inline">Actualizar</span>
             </button>
             {canOperate && (
               <>
                 <button
                   type="button"
                   onClick={() => openCreate(undefined, true)}
-                  className="h-9 px-3 rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <CalendarClock className="w-3.5 h-3.5" />
-                  Programar
+                  <span className="hidden sm:inline">Programar</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openCreate()}
-                  className="h-9 px-3.5 rounded-lg btn-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 md:h-9 px-3.5 rounded-xl md:rounded-lg btn-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Nuevo ticket
+                  Nuevo
                 </button>
               </>
             )}
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
+        <div className="mt-3 md:hidden">
+          <SegmentedTabs
+            tabs={[
+              { id: 'all', label: 'Todos' },
+              { id: 'due', label: 'Vencidas' },
+              { id: 'upcoming', label: '7 días' },
+              { id: 'scheduled', label: 'Programados' },
+              { id: 'sla', label: 'SLA' },
+            ]}
+            value={agendaTabValue}
+            onChange={applyAgendaTab}
+          />
+        </div>
+
+        <div className="mt-4 hidden md:flex flex-wrap gap-1.5">
           {(
             [
               ['', 'Todos'],
@@ -586,7 +651,87 @@ export function ServicesPage({
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-2 items-center">
+        {/* Mobile search + filter trigger */}
+        <div className="mt-3 flex md:hidden items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && load()}
+              placeholder="Buscar título, solicitante…"
+              className="w-full h-11 pl-8 pr-3 rounded-xl text-xs input-field"
+            />
+          </div>
+          <FilterTriggerButton
+            onClick={() => setFiltersOpen(true)}
+            activeCount={activeFilterCount}
+          />
+        </div>
+
+        <ActiveFilterChips
+          chips={[
+            ...(filterCategory !== 'all'
+              ? [
+                  {
+                    id: 'category',
+                    label: CATEGORY_LABELS[filterCategory as ServiceCategory] ?? filterCategory,
+                    onClear: () => setFilterCategory('all'),
+                  },
+                ]
+              : []),
+            ...(filterPriority !== 'all'
+              ? [
+                  {
+                    id: 'priority',
+                    label: PRIORITY_LABELS[filterPriority as ServicePriority] ?? filterPriority,
+                    onClear: () => setFilterPriority('all'),
+                  },
+                ]
+              : []),
+            ...(filterStatus !== 'all'
+              ? [
+                  {
+                    id: 'status',
+                    label: STATUS_LABELS[filterStatus as ServiceStatus] ?? filterStatus,
+                    onClear: () => setFilterStatus('all'),
+                  },
+                ]
+              : []),
+            ...(filterAssignee !== 'all'
+              ? [
+                  {
+                    id: 'assignee',
+                    label:
+                      operators.find((o) => o.id === filterAssignee)?.full_name ?? 'Asignado',
+                    onClear: () => setFilterAssignee('all'),
+                  },
+                ]
+              : []),
+            ...(filterDevice
+              ? [
+                  {
+                    id: 'device',
+                    label:
+                      devices.find((d) => d.id === filterDevice)?.display_name ||
+                      devices.find((d) => d.id === filterDevice)?.hostname ||
+                      'Equipo',
+                    onClear: () => setFilterDevice(''),
+                  },
+                ]
+              : []),
+            ...(fromDate
+              ? [{ id: 'from', label: `Desde ${fromDate}`, onClear: () => setFromDate('') }]
+              : []),
+            ...(toDate
+              ? [{ id: 'to', label: `Hasta ${toDate}`, onClear: () => setToDate('') }]
+              : []),
+          ]}
+          onClearAll={clearListFilters}
+        />
+
+        {/* Desktop filters */}
+        <div className="mt-3 hidden md:flex flex-wrap gap-2 items-center">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
@@ -679,13 +824,93 @@ export function ServicesPage({
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 overflow-auto">
+      {/* Mobile ticket cards */}
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
+        {visibleRows.length === 0 && !loading ? (
+          emptyTickets
+        ) : (
+          <DataList>
+            {visibleRows.map((row) => (
+              <DataCard key={row.id} onClick={() => openDetail(row.id)}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <PriorityDot priority={row.priority || 'medium'} />
+                      <StatusChip status={row.status} />
+                      <SlaChip row={row} />
+                    </div>
+                    <div className="mt-1.5 font-medium text-[13px] text-[var(--text-primary)] line-clamp-2">
+                      {row.title}
+                    </div>
+                    <div className="mt-1 text-[11px] text-[var(--text-muted)] flex flex-wrap gap-x-2 items-center">
+                      <span>{PRIORITY_LABELS[row.priority] || row.priority}</span>
+                      <span>· {CATEGORY_LABELS[row.category] || row.category}</span>
+                      {row.requester_name && <span>· {row.requester_name}</span>}
+                      {isOverdue(row) && <span className="text-rose-500">Cita vencida</span>}
+                    </div>
+                    {(row.comment_count > 0 || row.media_count > 0) && (
+                      <div className="mt-1.5 text-[10px] text-[var(--text-muted)] inline-flex items-center gap-2">
+                        {row.comment_count > 0 && (
+                          <span className="inline-flex items-center gap-0.5">
+                            <MessageSquare className="w-3 h-3" />
+                            {row.comment_count}
+                          </span>
+                        )}
+                        {row.media_count > 0 && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md status-chip status-chip-info font-medium">
+                            <Camera className="w-3 h-3" />
+                            {row.media_count}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {canOperate && (
+                  <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex gap-2">
+                    {row.status === 'open' && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleQuickStatus(row.id, 'in_progress');
+                        }}
+                        className="flex-1 h-11 rounded-xl text-[11px] font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        Iniciar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(row.id);
+                      }}
+                      className={`${row.status === 'open' ? 'h-11 w-11' : 'flex-1 h-11'} rounded-xl btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer text-rose-500`}
+                      aria-label="Eliminar"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {row.status !== 'open' && (
+                        <span className="text-[11px] font-medium">Eliminar</span>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </DataCard>
+            ))}
+          </DataList>
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:block flex-1 min-h-0 overflow-auto">
         <table className="w-full text-sm helpdesk-table">
           <thead className="sticky top-0 z-10 bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
             <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] border-b border-[var(--border-hairline)]">
               <th className="py-2.5 pl-5 pr-2 font-medium w-8" />
               <th className="py-2.5 px-2 font-medium">Ticket</th>
-              <th className="py-2.5 px-2 font-medium hidden md:table-cell">Categoría</th>
+              <th className="py-2.5 px-2 font-medium">Categoría</th>
               <th className="py-2.5 px-2 font-medium">Estado</th>
               <th className="py-2.5 px-2 font-medium hidden lg:table-cell">Solicitante</th>
               <th className="py-2.5 px-2 font-medium hidden lg:table-cell">Asignado</th>
@@ -714,7 +939,7 @@ export function ServicesPage({
                   <div className="font-medium text-[var(--text-primary)] tracking-tight group-hover:underline decoration-[var(--border-strong)] underline-offset-2 flex flex-wrap items-center gap-2">
                     <span>{row.title}</span>
                     {(row.description || '').includes('[Portal público]') && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded status-chip status-chip-info">
                         Portal público
                       </span>
                     )}
@@ -726,7 +951,7 @@ export function ServicesPage({
                     {isOverdue(row) && <span className="text-rose-500">Cita vencida</span>}
                   </div>
                 </td>
-                <td className="py-3 px-2 align-middle hidden md:table-cell text-[var(--text-secondary)] text-xs">
+                <td className="py-3 px-2 align-middle text-[var(--text-secondary)] text-xs">
                   {CATEGORY_LABELS[row.category] || row.category}
                 </td>
                 <td className="py-3 px-2 align-middle">
@@ -748,7 +973,7 @@ export function ServicesPage({
                   {formatDateTime(row.updated_at)}
                 </td>
                 <td className="py-3 pr-5 pl-2 align-middle" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-end gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     {(row.comment_count > 0 || row.media_count > 0) && (
                       <span className="text-[10px] text-[var(--text-muted)] mr-1 inline-flex items-center gap-1">
                         {row.comment_count > 0 && (
@@ -758,7 +983,7 @@ export function ServicesPage({
                           </span>
                         )}
                         {row.media_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-500 font-medium">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md status-chip status-chip-info font-medium">
                             <Camera className="w-3 h-3" />
                             {row.media_count} foto{row.media_count === 1 ? '' : 's'}
                           </span>
@@ -793,9 +1018,146 @@ export function ServicesPage({
         </table>
       </div>
 
-      {/* Detail drawer */}
+      <FilterSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filtros de tickets"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={clearListFilters}
+              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                load();
+                setFiltersOpen(false);
+              }}
+              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
+            >
+              Aplicar
+            </button>
+          </div>
+        }
+      >
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Categoría
+          </div>
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="all">Todas</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Prioridad
+          </div>
+          <select
+            value={filterPriority}
+            onChange={(e) => setFilterPriority(e.target.value)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="all">Todas</option>
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {PRIORITY_LABELS[p]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Estado
+          </div>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="all">Todos</option>
+            {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Asignado
+          </div>
+          <select
+            value={filterAssignee}
+            onChange={(e) => setFilterAssignee(e.target.value)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="all">Todos</option>
+            {operators.map((op) => (
+              <option key={op.id} value={op.id}>
+                {op.full_name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Equipo
+          </div>
+          <select
+            value={filterDevice}
+            onChange={(e) => setFilterDevice(e.target.value)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="">Cualquiera</option>
+            {devices.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.display_name || d.hostname}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+              Desde
+            </div>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl text-xs input-field"
+            />
+          </div>
+          <div>
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+              Hasta
+            </div>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl text-xs input-field"
+            />
+          </div>
+        </div>
+      </FilterSheet>
+
+      {/* Detail drawer — bottom sheet on phone, side drawer on md+ */}
       {detailId && (
-        <div className="fixed inset-0 z-40 flex justify-end">
+        <div className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end">
           <button
             type="button"
             className="absolute inset-0 bg-black/30 backdrop-blur-[2px] cursor-pointer"
@@ -807,7 +1169,10 @@ export function ServicesPage({
               setLightboxZoom(1);
             }}
           />
-          <aside className="relative w-full max-w-xl h-full bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in">
+          <aside className="relative w-full md:max-w-xl max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in rounded-t-2xl md:rounded-none pb-[env(safe-area-inset-bottom)]">
+            <div className="md:hidden shrink-0 flex justify-center pt-2 pb-1" aria-hidden>
+              <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
             <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border-hairline)]">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
@@ -829,20 +1194,21 @@ export function ServicesPage({
                   setLightboxIndex(null);
                   setLightboxZoom(1);
                 }}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer"
+                className={`${TOUCH_TARGET} h-11 w-11 rounded-xl hover:bg-[var(--bg-hover)] cursor-pointer`}
+                aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {detailLoading && (
                 <div className="text-sm text-[var(--text-muted)]">Cargando detalle…</div>
               )}
               {detail && (
                 <>
                   {(detail.description || '').includes('[Portal público]') && (
-                    <span className="inline-flex text-[10px] font-semibold px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">
+                    <span className="inline-flex text-[10px] font-semibold px-2 py-0.5 rounded status-chip status-chip-info">
                       Origen: portal público (IP / inventario en la descripción)
                     </span>
                   )}
@@ -882,11 +1248,11 @@ export function ServicesPage({
                   </div>
 
                   {canOperate && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => openEdit(detail)}
-                        className="h-8 px-3 rounded-lg btn-secondary text-xs cursor-pointer"
+                        className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                       >
                         Editar
                       </button>
@@ -894,7 +1260,7 @@ export function ServicesPage({
                         <button
                           type="button"
                           onClick={() => handleQuickStatus(detail.id, 'in_progress')}
-                          className="h-8 px-3 rounded-lg btn-secondary text-xs cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                         >
                           En progreso
                         </button>
@@ -903,7 +1269,7 @@ export function ServicesPage({
                         <button
                           type="button"
                           onClick={() => handleQuickStatus(detail.id, 'closed')}
-                          className="h-8 px-3 rounded-lg btn-primary text-xs cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-primary text-xs cursor-pointer touch-manipulation"
                         >
                           Cerrar
                         </button>
@@ -912,7 +1278,7 @@ export function ServicesPage({
                         <button
                           type="button"
                           onClick={() => onSelectDevice(detail.device_id!)}
-                          className="h-8 px-3 rounded-lg btn-secondary text-xs cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                         >
                           Ver equipo
                         </button>
@@ -998,7 +1364,7 @@ export function ServicesPage({
                         <select
                           value={uploadKind}
                           onChange={(e) => setUploadKind(e.target.value as ServiceMediaKind)}
-                          className="h-8 px-2 rounded-lg text-xs input-field"
+                          className="h-11 md:h-8 px-2 rounded-xl md:rounded-lg text-xs input-field"
                         >
                           {(Object.keys(KIND_LABELS) as ServiceMediaKind[]).map((k) => (
                             <option key={k} value={k}>
@@ -1010,7 +1376,7 @@ export function ServicesPage({
                           value={uploadCaption}
                           onChange={(e) => setUploadCaption(e.target.value)}
                           placeholder="Leyenda"
-                          className="h-8 px-2 rounded-lg text-xs input-field flex-1 min-w-[120px]"
+                          className="h-11 md:h-8 px-2 rounded-xl md:rounded-lg text-xs input-field flex-1 min-w-[120px]"
                         />
                         <input
                           ref={fileRef}
@@ -1024,7 +1390,7 @@ export function ServicesPage({
                           type="button"
                           disabled={uploading}
                           onClick={() => fileRef.current?.click()}
-                          className="h-8 px-3 rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {uploading ? (
                             <Upload className="w-3.5 h-3.5 animate-pulse" />
@@ -1067,12 +1433,12 @@ export function ServicesPage({
                         value={commentBody}
                         onChange={(e) => setCommentBody(e.target.value)}
                         placeholder="Escribe una actualización…"
-                        className="flex-1 h-9 px-3 rounded-lg text-sm input-field"
+                        className="flex-1 h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                       />
                       <button
                         type="submit"
                         disabled={commentSaving || !commentBody.trim()}
-                        className="h-9 px-3 rounded-lg btn-primary text-xs cursor-pointer"
+                        className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg btn-primary text-xs cursor-pointer"
                       >
                         Enviar
                       </button>

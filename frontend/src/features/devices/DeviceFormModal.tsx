@@ -290,7 +290,7 @@ export function DeviceFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+            className="h-11 md:h-8 px-4 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
           >
             Cancelar
           </button>
@@ -298,7 +298,7 @@ export function DeviceFormModal({
             type="submit"
             form="device-form-modal"
             disabled={saving}
-            className="h-9 px-4 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+            className="h-11 md:h-8 px-4 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary cursor-pointer touch-manipulation"
           >
             {saving ? 'Guardando...' : editingDevice ? 'Guardar cambios' : 'Registrar equipo'}
           </button>
@@ -307,9 +307,7 @@ export function DeviceFormModal({
     >
       <form id="device-form-modal" onSubmit={handleSubmit} className="space-y-6">
         {error && (
-          <div className="text-xs px-3 py-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
-            {error}
-          </div>
+          <div className="callout callout-danger">{error}</div>
         )}
 
         {!editingDevice && templates.length > 0 && (
@@ -476,7 +474,7 @@ export function DeviceFormModal({
           <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Monitoreo, Umbrales y SNMP
           </h4>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Field label="Método">
               <select
                 value={checkMethod}
@@ -546,7 +544,7 @@ export function DeviceFormModal({
             </Field>
           </div>
 
-          <div className="p-3 rounded-xl bg-[var(--bg-subtle)] space-y-2.5">
+          <div className="p-3 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] space-y-2.5">
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
               <input
                 type="checkbox"
@@ -707,7 +705,7 @@ export function DeviceFormModal({
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-[var(--bg-subtle)] space-y-2.5">
+            <div className="p-3 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] space-y-2.5">
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input
                   type="checkbox"
@@ -717,25 +715,25 @@ export function DeviceFormModal({
                 Habilitar Escritorio Remoto (RDP)
               </label>
               {rdpEnabled && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="number"
                     value={rdpPort}
                     onChange={(e) => setRdpPort(Number(e.target.value))}
                     placeholder="3389"
-                    className="h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="h-11 md:h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
                   />
                   <input
                     value={rdpUsername}
                     onChange={(e) => setRdpUsername(e.target.value)}
                     placeholder="DOMINIO\usuario"
-                    className="h-8 px-2.5 rounded-lg text-xs input-field"
+                    className="h-11 md:h-8 px-2.5 rounded-lg text-xs input-field"
                   />
                 </div>
               )}
             </div>
 
-            <div className="p-3 rounded-xl bg-[var(--bg-subtle)] space-y-2.5">
+            <div className="p-3 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] space-y-2.5">
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input
                   type="checkbox"
@@ -745,13 +743,13 @@ export function DeviceFormModal({
                 Habilitar SSH (Linux / Router / Switch)
               </label>
               {sshEnabled && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="number"
                     value={sshPort}
                     onChange={(e) => setSshPort(Number(e.target.value))}
                     placeholder="22"
-                    className="h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="h-11 md:h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
                   />
                   <input
                     value={sshUsername}

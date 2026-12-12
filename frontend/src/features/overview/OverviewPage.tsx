@@ -17,6 +17,7 @@ import {
   formatRelativeTime,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import { PageHeader } from '../../components/ui/ResponsiveData';
 
 export function OverviewPage({
   overview,
@@ -57,41 +58,38 @@ export function OverviewPage({
   const openIncidents = incidents.filter((i) => i.status !== 'resolved');
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden gap-4 sm:gap-5">
-      {/* Header */}
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Resumen de Red</h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad.
-          </p>
-        </div>
-        {canOperate && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onCheckAll}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Verificar flota
-            </button>
-            <button
-              onClick={onOpenScanner}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Radar className="w-3.5 h-3.5" />
-              Auditar subred
-            </button>
-            <button
-              onClick={onOpenNewDevice}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Registrar equipo
-            </button>
-          </div>
-        )}
-      </div>
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 sm:gap-5 overscroll-contain [scrollbar-gutter:stable]">
+      <PageHeader
+        title="Resumen de Red"
+        subtitle="Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad."
+        actions={
+          canOperate ? (
+            <>
+              <button
+                onClick={onCheckAll}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Verificar
+              </button>
+              <button
+                onClick={onOpenScanner}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Radar className="w-3.5 h-3.5" />
+                Auditar
+              </button>
+              <button
+                onClick={onOpenNewDevice}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Registrar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
       {/* KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -133,24 +131,24 @@ export function OverviewPage({
         />
       </div>
 
-      {/* Two-column main content — each panel scrolls internally */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+      {/* Two-column main content — page scrolls on mobile; panels scroll on md+ */}
+      <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Critical & Server Spotlight */}
-        <div className="lg:col-span-2 surface-card rounded-2xl overflow-hidden flex flex-col min-h-0">
-          <div className="shrink-0 px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold">Infraestructura Crítica y Core de Red</h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
+        <div className="lg:col-span-2 surface-card rounded-2xl overflow-hidden flex flex-col md:min-h-0">
+          <div className="shrink-0 px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold line-clamp-2">Infraestructura Crítica y Core de Red</h2>
+              <p className="hidden sm:block text-[11px] text-[var(--text-muted)]">
                 Routers, firewalls, servidores y equipos con fallas activas
               </p>
             </div>
-            <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+            <span className="text-[11px] font-mono-num text-[var(--text-muted)] shrink-0">
               {criticalDevices.length} equipos
             </span>
           </div>
 
           {criticalDevices.length === 0 ? (
-            <div className="flex-1 min-h-0 p-10 text-center space-y-3 flex flex-col items-center justify-center">
+            <div className="md:flex-1 md:min-h-0 p-8 sm:p-10 text-center space-y-3 flex flex-col items-center justify-center">
               <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--bg-subtle)]">
                 <Activity className="w-5 h-5 text-[var(--text-muted)]" />
               </div>
@@ -172,16 +170,16 @@ export function OverviewPage({
                 )}
               </div>
               {canOperate && devices.length === 0 && (
-                <div className="flex items-center justify-center gap-2 pt-1">
+                <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
                   <button
                     onClick={onOpenScanner}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                    className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                   >
                     Descubrir red
                   </button>
                   <button
                     onClick={onOpenNewDevice}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+                    className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary cursor-pointer"
                   >
                     Añadir primer equipo
                   </button>
@@ -189,12 +187,12 @@ export function OverviewPage({
               )}
             </div>
           ) : (
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] [scrollbar-gutter:stable]">
+            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] md:[scrollbar-gutter:stable]">
               {criticalDevices.map((d) => (
                 <button
                   key={d.id}
                   onClick={() => onSelectDevice(d.id)}
-                  className="w-full px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)]/60 transition-colors text-left cursor-pointer"
+                  className="w-full px-4 sm:px-5 py-3.5 min-h-14 flex items-center justify-between gap-3 sm:gap-4 hover:bg-[var(--bg-hover)]/60 transition-colors text-left cursor-pointer"
                 >
                   <div className="min-w-0 flex items-center gap-3">
                     <StatusBadge status={d.status} pulse />
@@ -229,19 +227,19 @@ export function OverviewPage({
         </div>
 
         {/* Active Incidents */}
-        <div className="surface-card rounded-2xl overflow-hidden flex flex-col min-h-0">
-          <div className="shrink-0 px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
-            <div className="flex items-center gap-2">
+        <div className="surface-card rounded-2xl overflow-hidden flex flex-col md:min-h-0">
+          <div className="shrink-0 px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <AlertTriangle
-                className={`w-4 h-4 ${
+                className={`w-4 h-4 shrink-0 ${
                   openIncidents.length > 0 ? 'text-rose-500' : 'text-[var(--text-muted)]'
                 }`}
               />
-              <h2 className="text-sm font-semibold">Incidentes Activos</h2>
+              <h2 className="text-sm font-semibold line-clamp-2">Incidentes Activos</h2>
             </div>
             <button
               onClick={onOpenIncidents}
-              className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-0.5 cursor-pointer"
+              className="h-11 md:h-auto px-2 md:px-0 rounded-xl md:rounded-none text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
             >
               Ver todos
               <ArrowUpRight className="w-3 h-3" />
@@ -249,7 +247,7 @@ export function OverviewPage({
           </div>
 
           {openIncidents.length === 0 ? (
-            <div className="flex-1 min-h-0 p-8 flex flex-col items-center justify-center text-center space-y-1.5">
+            <div className="md:flex-1 md:min-h-0 p-8 flex flex-col items-center justify-center text-center space-y-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <p className="text-xs font-medium">Todos los sistemas estables</p>
               <p className="text-[11px] text-[var(--text-muted)]">
@@ -257,14 +255,14 @@ export function OverviewPage({
               </p>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] [scrollbar-gutter:stable]">
+            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] md:[scrollbar-gutter:stable]">
               {openIncidents.map((inc) => (
                 <button
                   key={inc.id}
                   onClick={() =>
                     onSelectIncident ? onSelectIncident(inc.id) : onSelectDevice(inc.device_id)
                   }
-                  className="w-full px-5 py-3.5 text-left hover:bg-[var(--bg-hover)]/60 transition-colors space-y-1 cursor-pointer"
+                  className="w-full px-4 sm:px-5 py-3.5 min-h-14 text-left hover:bg-[var(--bg-hover)]/60 transition-colors space-y-1 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium truncate">{inc.device_name}</span>
@@ -310,9 +308,9 @@ function KpiCard({
       : 'text-[var(--text-primary)]';
 
   return (
-    <div className="surface-card rounded-2xl p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">
+    <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2">
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
           {label}
         </span>
         {icon}
@@ -320,7 +318,7 @@ function KpiCard({
       <div className={`text-2xl font-semibold tracking-tight font-mono-num ${valClass}`}>
         {value}
       </div>
-      <p className="text-[11px] text-[var(--text-secondary)] truncate">{detail}</p>
+      <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{detail}</p>
     </div>
   );
 }

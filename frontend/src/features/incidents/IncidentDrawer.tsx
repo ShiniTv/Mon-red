@@ -277,6 +277,9 @@ export function IncidentDrawer({
   const timeline = ctx?.timeline ?? [];
   const detailEntries = detailRows(ctx?.details);
 
+  const touchBtn =
+    'h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs font-medium cursor-pointer';
+
   return (
     <SlideDrawer
       open={Boolean(incidentId)}
@@ -287,7 +290,7 @@ export function IncidentDrawer({
       {loading && !inc ? (
         <div className="py-16 text-center text-xs text-[var(--text-muted)]">Abriendo consola…</div>
       ) : inc && ctx ? (
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 pb-24 md:pb-0">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <CriticalityBadge criticality={inc.severity} />
@@ -401,7 +404,7 @@ export function IncidentDrawer({
                     type="button"
                     onClick={() => act('claim')}
                     disabled={busy !== null}
-                    className="h-8 px-2.5 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+                    className={`${touchBtn} btn-primary`}
                   >
                     Me lo llevo
                   </button>
@@ -411,7 +414,7 @@ export function IncidentDrawer({
                     type="button"
                     onClick={() => act('unassign')}
                     disabled={busy !== null}
-                    className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                    className={`${touchBtn} btn-secondary`}
                   >
                     Soltar
                   </button>
@@ -421,7 +424,7 @@ export function IncidentDrawer({
                     <select
                       value={assignTo}
                       onChange={(e) => setAssignTo(e.target.value)}
-                      className="h-8 px-2 rounded-lg text-xs input-field min-w-[10rem]"
+                      className="h-11 md:h-8 px-2 rounded-xl md:rounded-lg text-xs input-field min-w-0 flex-1 sm:min-w-[10rem] sm:flex-none"
                     >
                       <option value="">Pasar a…</option>
                       {operators
@@ -436,7 +439,7 @@ export function IncidentDrawer({
                       type="button"
                       disabled={busy !== null || !assignTo}
                       onClick={() => act('assign')}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                      className={`${touchBtn} btn-secondary`}
                     >
                       Asignar
                     </button>
@@ -452,7 +455,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={probe}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                className={`${touchBtn} btn-secondary inline-flex items-center gap-1.5`}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${busy === 'probe' ? 'animate-spin' : ''}`} />
                 Sondear ahora
@@ -461,7 +464,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => diagnose('ping')}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'ping' ? 'Ping…' : 'Ping'}
               </button>
@@ -469,7 +472,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => diagnose('traceroute')}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'traceroute' ? 'Ruta…' : 'Traceroute'}
               </button>
@@ -477,7 +480,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => diagnose('dns')}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'dns' ? 'DNS…' : 'DNS'}
               </button>
@@ -485,7 +488,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => diagnose('tcp')}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'tcp' ? 'TCP…' : 'TCP'}
               </button>
@@ -493,7 +496,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => diagnose('http')}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'http' ? 'HTTP…' : 'HTTP'}
               </button>
@@ -501,7 +504,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => diagnose('compare-neighbors')}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'compare-neighbors' ? 'Vecinos…' : 'Comparar vecinos'}
               </button>
@@ -509,7 +512,7 @@ export function IncidentDrawer({
                 <button
                   type="button"
                   onClick={() => onOpenSyslog(inc.device_ip)}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className={`${touchBtn} btn-secondary`}
                 >
                   Syslog en vivo
                 </button>
@@ -517,7 +520,7 @@ export function IncidentDrawer({
               <button
                 type="button"
                 onClick={() => onOpenDevice(inc.device_id)}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                className={`${touchBtn} btn-secondary inline-flex items-center gap-1.5`}
               >
                 <Server className="w-3.5 h-3.5" />
                 Ficha
@@ -526,7 +529,7 @@ export function IncidentDrawer({
                 type="button"
                 onClick={() => exportForensic()}
                 disabled={busy !== null}
-                className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'export' ? 'Exportando…' : 'Export forense'}
               </button>
@@ -721,9 +724,10 @@ export function IncidentDrawer({
                 onChange={(e) => setNote(e.target.value)}
                 rows={3}
                 placeholder="Qué se hizo para dejar constancia"
-                className="w-full px-3 py-2 rounded-lg text-xs input-field"
+                className="w-full px-3 py-2 rounded-xl md:rounded-lg text-xs input-field"
               />
-              <div className="flex flex-wrap gap-2">
+              {/* Desktop CTAs (inline) */}
+              <div className="hidden md:flex flex-wrap gap-2">
                 {inc.status === 'open' && (
                   <button
                     type="button"
@@ -748,6 +752,33 @@ export function IncidentDrawer({
           )}
           {inc.resolution_note && inc.status === 'resolved' && (
             <p className="text-xs text-[var(--text-secondary)]">{inc.resolution_note}</p>
+          )}
+
+          {/* Mobile sticky primary CTAs */}
+          {canOperate && inc.status !== 'resolved' && (
+            <div className="md:hidden sticky bottom-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+              <div className="flex gap-2">
+                {inc.status === 'open' && (
+                  <button
+                    type="button"
+                    onClick={() => act('acknowledge')}
+                    disabled={busy !== null}
+                    className="flex-1 h-11 rounded-xl text-xs font-medium btn-secondary cursor-pointer"
+                  >
+                    Acusar recibo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => act('resolve')}
+                  disabled={busy !== null}
+                  className="flex-1 h-11 rounded-xl text-xs font-medium btn-primary inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Resolver
+                </button>
+              </div>
+            </div>
           )}
         </div>
       ) : null}
@@ -783,7 +814,7 @@ function RemoteRow({
           type="button"
           disabled={busy !== null}
           onClick={() => onLaunch(tool)}
-          className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer uppercase"
+          className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs font-medium btn-secondary cursor-pointer uppercase"
         >
           {tool}
         </button>

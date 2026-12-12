@@ -47,60 +47,58 @@ export const STATUS_META: Record<
   online: {
     label: 'Online',
     dot: 'bg-emerald-500',
-    badge: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+    badge: 'status-chip status-chip-ok',
   },
   degraded: {
     label: 'Degradado',
     dot: 'bg-amber-500',
-    badge: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+    badge: 'status-chip status-chip-warn',
   },
   offline: {
     label: 'Offline',
     dot: 'bg-rose-500',
-    badge: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
+    badge: 'status-chip status-chip-danger',
   },
   unreachable: {
     label: 'Inalcanzable',
     dot: 'bg-orange-500',
-    badge: 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20',
+    badge: 'status-chip status-chip-warn',
   },
   maintenance: {
     label: 'Mantenimiento',
     dot: 'bg-indigo-500',
-    badge: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+    badge: 'status-chip status-chip-info',
   },
   unknown: {
     label: 'Pendiente',
     dot: 'bg-zinc-400',
-    badge: 'text-zinc-500 dark:text-zinc-400 bg-zinc-500/10 border-zinc-500/20',
+    badge: 'status-chip status-chip-neutral',
   },
 };
 
 export const CRITICALITY_META: Record<Criticality, { label: string; cls: string }> = {
   critical: {
     label: 'Crítico',
-    cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
+    cls: 'status-chip status-chip-danger',
   },
   high: {
     label: 'Alto',
-    cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+    cls: 'status-chip status-chip-warn',
   },
   warning: {
     label: 'Alerta',
-    cls: 'text-yellow-600 dark:text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+    cls: 'status-chip status-chip-warn',
   },
   normal: {
     label: 'Normal',
-    cls: 'text-[var(--text-secondary)] bg-[var(--bg-subtle)] border-[var(--border-hairline)]',
+    cls: 'status-chip status-chip-neutral',
   },
 };
 
 export function StatusBadge({ status, pulse }: { status: DeviceStatus; pulse?: boolean }) {
   const m = STATUS_META[status] ?? STATUS_META.unknown;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${m.badge}`}
-    >
+    <span className={m.badge}>
       <span className="relative flex h-1.5 w-1.5">
         {pulse && status === 'offline' && (
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
@@ -114,13 +112,7 @@ export function StatusBadge({ status, pulse }: { status: DeviceStatus; pulse?: b
 
 export function CriticalityBadge({ criticality }: { criticality: Criticality }) {
   const m = CRITICALITY_META[criticality] ?? CRITICALITY_META.normal;
-  return (
-    <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${m.cls}`}
-    >
-      {m.label}
-    </span>
-  );
+  return <span className={m.cls}>{m.label}</span>;
 }
 
 export function DeviceTypeBadge({ type }: { type: DeviceType }) {
@@ -294,41 +286,57 @@ export function SlideDrawer({
   title,
   subtitle,
   children,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end no-print">
+    <div className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end no-print">
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
       />
-      <aside className="relative z-50 w-full max-w-[600px] h-full max-h-[100dvh] bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-4 sm:py-5 border-b border-[var(--border-hairline)]">
+      {/* Phone: bottom sheet · Desktop: side drawer */}
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative z-50 w-full md:max-w-[600px] max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col rounded-t-[var(--radius-sheet)] md:rounded-none pb-[env(safe-area-inset-bottom)] md:pt-[env(safe-area-inset-top)]"
+      >
+        <div className="md:hidden shrink-0 flex justify-center pt-2.5 pb-1" aria-hidden>
+          <span className="sheet-handle" />
+        </div>
+        <div className="shrink-0 flex items-start justify-between gap-4 px-4 md:px-6 py-3 md:py-5 border-b border-[var(--border-hairline)]">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight truncate">{title}</h2>
+            <h2 className="text-[var(--text-title)] font-semibold tracking-tight truncate leading-tight">{title}</h2>
             {subtitle && (
-              <p className="text-xs text-[var(--text-muted)] font-mono-num mt-0.5 truncate">
+              <p className="text-[var(--text-label)] text-[var(--text-secondary)] font-mono-num mt-0.5 truncate">
                 {subtitle}
               </p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            className="h-11 w-11 md:h-8 md:w-8 -mr-1 md:mr-0 rounded-[var(--radius-panel)] md:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer inline-flex items-center justify-center shrink-0 touch-manipulation"
             aria-label="Cerrar panel"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-6 py-4 md:py-5">
           {children}
         </div>
+        {footer != null && (
+          <div className="shrink-0 px-4 md:px-6 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </aside>
     </div>
   );
@@ -351,28 +359,37 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] no-print overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 no-print">
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-[3px]"
         onClick={onClose}
       />
       <div
-        className={`relative z-10 w-full ${maxWidth} my-2 sm:my-0 max-h-[min(90vh,100dvh)] flex flex-col rounded-2xl surface-elevated overflow-hidden`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`relative z-10 w-full ${maxWidth} max-h-[90dvh] md:max-h-[min(90vh,100dvh)] flex flex-col rounded-t-[var(--radius-sheet)] md:rounded-[var(--radius-panel)] surface-elevated overflow-hidden pb-[env(safe-area-inset-bottom)] md:pb-0 overscroll-contain`}
       >
-        <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-[var(--border-hairline)]">
-          <h3 className="text-sm font-semibold tracking-tight truncate pr-3">{title}</h3>
+        <div className="md:hidden shrink-0 flex justify-center pt-2.5 pb-0.5" aria-hidden>
+          <span className="sheet-handle" />
+        </div>
+        <div className="shrink-0 flex items-center justify-between px-5 md:px-6 py-3.5 border-b border-[var(--border-hairline)]">
+          <h3 className="text-[var(--text-title)] md:text-sm font-semibold tracking-tight truncate pr-3 leading-tight">
+            {title}
+          </h3>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+            className="h-11 w-11 md:h-8 md:w-8 -mr-2 md:mr-0 rounded-[var(--radius-panel)] md:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center touch-manipulation"
+            aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 sm:py-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 md:px-6 py-4 md:py-5">
           {children}
         </div>
         {footer != null && (
-          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <div className="shrink-0 px-5 md:px-6 py-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pb-[max(0.875rem,env(safe-area-inset-bottom))]">
             {footer}
           </div>
         )}
