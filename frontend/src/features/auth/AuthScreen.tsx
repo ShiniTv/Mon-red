@@ -216,7 +216,7 @@ export function AuthScreen({
           </button>
         </form>
 
-        <p className="text-center text-[11px] text-[var(--text-muted)]">
+        <p className="text-center text-xs text-[var(--text-secondary)]">
           Despliegue local seguro · Todas las acciones quedan registradas en bitácora de auditoría.
         </p>
       </div>

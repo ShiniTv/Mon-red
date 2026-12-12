@@ -13,10 +13,20 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'mobile-android', use: { ...devices['Pixel 5'], viewport: { width: 360, height: 800 } } },
-    { name: 'mobile-ios', use: { ...devices['iPhone 12'], viewport: { width: 390, height: 844 } } },
-    { name: 'tablet', use: { viewport: { width: 768, height: 1024 } } },
-    { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'mobile-android',
+      use: { ...devices['Pixel 5'], browserName: 'chromium', viewport: { width: 360, height: 800 } },
+    },
+    {
+      name: 'mobile-ios',
+      use: {
+        ...devices['iPhone 12'],
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+      },
+    },
+    { name: 'tablet', use: { browserName: 'chromium', viewport: { width: 768, height: 1024 } } },
+    { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } } },
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
