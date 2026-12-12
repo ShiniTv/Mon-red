@@ -66,7 +66,7 @@ function SlaChip({ row }: { row: { status: ServiceStatus; sla_due_at?: string | 
     s.tone === 'breached'
       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
       : s.tone === 'soon'
-        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+        ? 'status-chip status-chip-warn'
         : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
   return (
     <span className={`text-[10px] font-medium font-mono-num px-1.5 py-0.5 rounded-md ${tone}`}>
@@ -151,7 +151,7 @@ function StatusChip({ status }: { status: ServiceStatus }) {
     status === 'closed'
       ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
       : status === 'in_progress'
-        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+        ? 'status-chip status-chip-warn'
         : status === 'scheduled'
           ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400'
           : status === 'cancelled'
@@ -857,7 +857,7 @@ export function ServicesPage({
                           </span>
                         )}
                         {row.media_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-500 font-medium">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md status-chip status-chip-info font-medium">
                             <Camera className="w-3 h-3" />
                             {row.media_count}
                           </span>
@@ -939,7 +939,7 @@ export function ServicesPage({
                   <div className="font-medium text-[var(--text-primary)] tracking-tight group-hover:underline decoration-[var(--border-strong)] underline-offset-2 flex flex-wrap items-center gap-2">
                     <span>{row.title}</span>
                     {(row.description || '').includes('[Portal público]') && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded status-chip status-chip-info">
                         Portal público
                       </span>
                     )}
@@ -983,7 +983,7 @@ export function ServicesPage({
                           </span>
                         )}
                         {row.media_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/10 text-sky-500 font-medium">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md status-chip status-chip-info font-medium">
                             <Camera className="w-3 h-3" />
                             {row.media_count} foto{row.media_count === 1 ? '' : 's'}
                           </span>
@@ -1208,7 +1208,7 @@ export function ServicesPage({
               {detail && (
                 <>
                   {(detail.description || '').includes('[Portal público]') && (
-                    <span className="inline-flex text-[10px] font-semibold px-2 py-0.5 rounded bg-sky-500/15 text-sky-500">
+                    <span className="inline-flex text-[10px] font-semibold px-2 py-0.5 rounded status-chip status-chip-info">
                       Origen: portal público (IP / inventario en la descripción)
                     </span>
                   )}

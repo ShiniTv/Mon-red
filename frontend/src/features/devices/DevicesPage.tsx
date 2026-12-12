@@ -644,7 +644,7 @@ export function DevicesPage({
             className="w-full p-3 rounded-lg text-xs font-mono-num input-field"
           />
           {importErrors.length > 0 && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-500 space-y-1 max-h-32 overflow-y-auto">
+            <div className="callout callout-danger text-xs space-y-1 max-h-32 overflow-y-auto">
               {importErrors.map((e, i) => (
                 <div key={i}>{e}</div>
               ))}

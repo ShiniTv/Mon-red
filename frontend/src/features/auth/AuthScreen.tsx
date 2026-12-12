@@ -90,9 +90,7 @@ export function AuthScreen({
           </div>
 
           {error && (
-            <div className="text-xs px-3 py-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
-              {error}
-            </div>
+            <div className="callout callout-danger">{error}</div>
           )}
 
           <div className="space-y-3">

@@ -540,7 +540,7 @@ export function IncidentsPage({
                 {inc.incident_type}
               </span>
               {inc.escalation_level > 1 && (
-                <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500">
+                <span className="status-chip status-chip-danger font-semibold">
                   ESCALADO L{inc.escalation_level}
                 </span>
               )}
@@ -945,13 +945,13 @@ export function IncidentsPage({
                           {formatDateTime(d.created_at)}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-xs uppercase font-medium ${
+                          className={
                             d.status === 'sent'
-                              ? 'bg-emerald-500/10 text-emerald-500'
+                              ? 'status-chip status-chip-ok uppercase'
                               : d.status === 'failed'
-                                ? 'bg-rose-500/10 text-rose-500'
-                                : 'bg-amber-500/10 text-amber-500'
-                          }`}
+                                ? 'status-chip status-chip-danger uppercase'
+                                : 'status-chip status-chip-warn uppercase'
+                          }
                         >
                           {d.status}
                         </span>
@@ -1001,13 +1001,13 @@ export function IncidentsPage({
                         <td className="py-2 px-4 max-w-xs truncate">{d.subject}</td>
                         <td className="py-2 px-4 whitespace-nowrap">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] uppercase font-medium ${
+                            className={
                               d.status === 'sent'
-                                ? 'bg-emerald-500/10 text-emerald-500'
+                                ? 'status-chip status-chip-ok uppercase'
                                 : d.status === 'failed'
-                                  ? 'bg-rose-500/10 text-rose-500'
-                                  : 'bg-amber-500/10 text-amber-500'
-                            }`}
+                                  ? 'status-chip status-chip-danger uppercase'
+                                  : 'status-chip status-chip-warn uppercase'
+                            }
                           >
                             {d.status}
                           </span>

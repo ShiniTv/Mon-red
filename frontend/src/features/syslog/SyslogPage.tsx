@@ -10,14 +10,14 @@ import {
 } from '../../components/ui/ResponsiveData';
 
 const SEV_COLOR: Record<number, string> = {
-  0: 'bg-rose-600/20 text-rose-500 border-rose-500/30',
-  1: 'bg-rose-500/20 text-rose-500 border-rose-500/30',
-  2: 'bg-rose-500/15 text-rose-500 border-rose-500/30',
-  3: 'bg-orange-500/15 text-orange-500 border-orange-500/30',
-  4: 'bg-amber-500/15 text-amber-500 border-amber-500/30',
-  5: 'bg-sky-500/10 text-sky-500 border-sky-500/20',
-  6: 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)]',
-  7: 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-hairline)]',
+  0: 'status-chip status-chip-danger',
+  1: 'status-chip status-chip-danger',
+  2: 'status-chip status-chip-danger',
+  3: 'status-chip status-chip-warn',
+  4: 'status-chip status-chip-warn',
+  5: 'status-chip status-chip-info',
+  6: 'status-chip status-chip-neutral',
+  7: 'status-chip status-chip-neutral',
 };
 
 export function SyslogPage({

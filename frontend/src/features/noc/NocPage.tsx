@@ -186,10 +186,10 @@ export function NocPage({
             <div
               className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${
                 downDevices.length > 0
-                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25'
+                  ? 'status-chip status-chip-danger border'
                   : degradedDevices.length > 0
-                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25'
-                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'
+                  ? 'status-chip status-chip-warn border'
+                  : 'status-chip status-chip-ok border'
               }`}
             >
               {downDevices.length > 0 ? (

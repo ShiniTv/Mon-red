@@ -47,60 +47,58 @@ export const STATUS_META: Record<
   online: {
     label: 'Online',
     dot: 'bg-emerald-500',
-    badge: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+    badge: 'status-chip status-chip-ok',
   },
   degraded: {
     label: 'Degradado',
     dot: 'bg-amber-500',
-    badge: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+    badge: 'status-chip status-chip-warn',
   },
   offline: {
     label: 'Offline',
     dot: 'bg-rose-500',
-    badge: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
+    badge: 'status-chip status-chip-danger',
   },
   unreachable: {
     label: 'Inalcanzable',
     dot: 'bg-orange-500',
-    badge: 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20',
+    badge: 'status-chip status-chip-warn',
   },
   maintenance: {
     label: 'Mantenimiento',
     dot: 'bg-indigo-500',
-    badge: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+    badge: 'status-chip status-chip-info',
   },
   unknown: {
     label: 'Pendiente',
     dot: 'bg-zinc-400',
-    badge: 'text-zinc-500 dark:text-zinc-400 bg-zinc-500/10 border-zinc-500/20',
+    badge: 'status-chip status-chip-neutral',
   },
 };
 
 export const CRITICALITY_META: Record<Criticality, { label: string; cls: string }> = {
   critical: {
     label: 'Crítico',
-    cls: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
+    cls: 'status-chip status-chip-danger',
   },
   high: {
     label: 'Alto',
-    cls: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+    cls: 'status-chip status-chip-warn',
   },
   warning: {
     label: 'Alerta',
-    cls: 'text-yellow-600 dark:text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+    cls: 'status-chip status-chip-warn',
   },
   normal: {
     label: 'Normal',
-    cls: 'text-[var(--text-secondary)] bg-[var(--bg-subtle)] border-[var(--border-hairline)]',
+    cls: 'status-chip status-chip-neutral',
   },
 };
 
 export function StatusBadge({ status, pulse }: { status: DeviceStatus; pulse?: boolean }) {
   const m = STATUS_META[status] ?? STATUS_META.unknown;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${m.badge}`}
-    >
+    <span className={m.badge}>
       <span className="relative flex h-1.5 w-1.5">
         {pulse && status === 'offline' && (
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
@@ -114,13 +112,7 @@ export function StatusBadge({ status, pulse }: { status: DeviceStatus; pulse?: b
 
 export function CriticalityBadge({ criticality }: { criticality: Criticality }) {
   const m = CRITICALITY_META[criticality] ?? CRITICALITY_META.normal;
-  return (
-    <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${m.cls}`}
-    >
-      {m.label}
-    </span>
-  );
+  return <span className={m.cls}>{m.label}</span>;
 }
 
 export function DeviceTypeBadge({ type }: { type: DeviceType }) {

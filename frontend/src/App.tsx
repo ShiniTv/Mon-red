@@ -27,6 +27,7 @@ import {
   VolumeX as VolumeXIcon,
   X as XIcon,
 } from 'lucide';
+import { Button } from './components/ui/Button';
 import { MorphIconToggle } from './components/ui/MorphIconToggle';
 import {
   isDocumentSection,
@@ -877,10 +878,17 @@ export function App() {
         {/* Footer Controls & Profile */}
         <div className="p-3 border-t border-[var(--border-hairline)] space-y-2">
           <div className="flex items-center justify-between gap-1 px-1">
-            <button
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1"
               onClick={() => setSoundEnabled((s) => !s)}
-              title={soundEnabled ? 'Alarma sonora activa (clic para silenciar)' : 'Alarma sonora silenciada'}
-              className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
+              title={
+                soundEnabled
+                  ? 'Alarma sonora activa (clic para silenciar)'
+                  : 'Alarma sonora silenciada'
+              }
             >
               <MorphIconToggle
                 icon={soundEnabled ? Volume2Icon : VolumeXIcon}
@@ -888,11 +896,14 @@ export function App() {
                 className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
               />
               {soundEnabled ? 'Audio ON' : 'Silencio'}
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1"
               onClick={handleEnableNotifications}
               title="Notificaciones de escritorio"
-              className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
             >
               <MorphIconToggle
                 icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
@@ -902,7 +913,7 @@ export function App() {
                 }
               />
               {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
-            </button>
+            </Button>
           </div>
           <div className="flex items-center justify-between px-1.5">
             <div className="min-w-0">
@@ -1133,10 +1144,11 @@ export function App() {
               </nav>
               <div className="p-3 border-t border-[var(--border-hairline)] space-y-2">
                 <div className="flex items-center gap-1.5">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    className="flex-1"
                     onClick={() => setSoundEnabled((s) => !s)}
-                    className="flex-1 h-11 rounded-xl bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <MorphIconToggle
                       icon={soundEnabled ? Volume2Icon : VolumeXIcon}
@@ -1144,11 +1156,12 @@ export function App() {
                       className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
                     />
                     {soundEnabled ? 'Audio ON' : 'Silencio'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="secondary"
+                    className="flex-1"
                     onClick={handleEnableNotifications}
-                    className="flex-1 h-11 rounded-xl bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <MorphIconToggle
                       icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
@@ -1160,7 +1173,7 @@ export function App() {
                       }
                     />
                     {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex items-center justify-between px-1">
                   <div className="min-w-0">

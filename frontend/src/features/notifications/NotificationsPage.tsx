@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, ShieldAlert } from 'lucide-react';
 import { api } from '../../api/client';
 import type { AlertPolicyRow, DeviceDto } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
 import { PageHeader } from '../../components/ui/ResponsiveData';
 
 type IncidentsDeepTab = 'channels' | 'templates' | 'deliveries' | 'rules';
@@ -84,7 +86,7 @@ export function NotificationsPage({
 
   if (!canOperate) {
     return (
-      <div className="p-6 text-sm text-[var(--text-muted)]">
+      <div className="p-6 text-sm text-[var(--text-secondary)]">
         Se requiere rol técnico o administrador para ver políticas de notificación.
       </div>
     );
@@ -94,65 +96,57 @@ export function NotificationsPage({
     <div className="h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-contain">
       <PageHeader
         title="Notificaciones"
-        subtitle="WhatsApp es un canal de acción. Por defecto solo P1 (crítico de negocio) envía mensajes. Activar más opciones satura el grupo y puede poner en riesgo el número — hazlo solo a mano cuando haga falta."
+        subtitle="WhatsApp es canal de acción: por defecto solo P1 envía. Activa más rangos solo si el grupo aguanta el volumen."
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => onOpenIncidentsTab('channels')}
-              className="min-h-11 h-11 md:h-8 w-full md:w-auto px-3 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation text-xs"
-            >
+            <Button type="button" variant="secondary" onClick={() => onOpenIncidentsTab('channels')}>
               Canales <ExternalLink className="w-3 h-3" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => onOpenIncidentsTab('templates')}
-              className="min-h-11 h-11 md:h-8 w-full md:w-auto px-3 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation text-xs"
             >
               Plantillas <ExternalLink className="w-3 h-3" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => onOpenIncidentsTab('deliveries')}
-              className="min-h-11 h-11 md:h-8 w-full md:w-auto px-3 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation text-xs"
             >
               Entregas <ExternalLink className="w-3 h-3" />
-            </button>
+            </Button>
           </>
         }
       />
 
       {criticalUplinkCount === 0 && (
-        <div className="shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 flex gap-2 items-start">
-          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-          <div>
-            No hay router/firewall marcado como <strong>critical</strong>. Para que P1 cubra bien la
-            caída de Internet, marca el gateway como criticidad crítica (y padre en topología si
-            aplica).
-          </div>
-        </div>
+        <Callout tone="warning" icon={ShieldAlert}>
+          No hay router/firewall marcado como <strong>critical</strong>. Para que P1 cubra bien la
+          caída de Internet, marca el gateway como criticidad crítica (y padre en topología si
+          aplica).
+        </Callout>
       )}
 
       {loading ? (
-        <div className="text-xs text-[var(--text-muted)]">Cargando políticas…</div>
+        <div className="text-xs text-[var(--text-secondary)]">Cargando políticas…</div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           {policies.map((p) => {
             const events = parseJsonList(p.event_types_json);
             const types = parseJsonList(p.device_types_json);
             const on = p.is_enabled === 1;
+            const busy = busyId === p.id;
             return (
               <div
                 key={p.id}
                 className={`surface-card rounded-[var(--radius-panel)] p-3 flex flex-col gap-3 border ${
-                  on
-                    ? 'border-emerald-500/30'
-                    : 'border-[var(--border-hairline)] opacity-95'
+                  on ? 'border-emerald-500/30' : 'border-[var(--border-hairline)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">
+                    <div className="text-xs uppercase tracking-wide text-[var(--text-secondary)]">
                       Relevancia {p.relevance_rank}
                     </div>
                     <h2 className="text-sm font-semibold">{p.name}</h2>
@@ -160,36 +154,40 @@ export function NotificationsPage({
                       {p.description}
                     </p>
                   </div>
-                  <label className="shrink-0 min-h-11 inline-flex items-center gap-2 text-xs cursor-pointer select-none px-1">
-                    <span className="text-[var(--text-muted)]">
-                      {on ? 'Activa' : 'Apagada'}
+                  <label
+                    className={`shrink-0 min-h-11 inline-flex items-center gap-2 text-xs select-none px-1 ${
+                      isAdmin && !busy ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'
+                    }`}
+                  >
+                    <span className="text-[var(--text-secondary)]">{on ? 'Activa' : 'Apagada'}</span>
+                    <span className="switch-track" data-on={on ? 'true' : 'false'} aria-hidden>
+                      <span className="switch-thumb" />
                     </span>
                     <input
                       type="checkbox"
-                      className="accent-emerald-500 h-5 w-5 md:h-4 md:w-4"
+                      className="sr-only"
                       checked={on}
-                      disabled={!isAdmin || busyId === p.id}
+                      disabled={!isAdmin || busy}
                       onChange={(e) => togglePolicy(p, e.target.checked)}
+                      aria-label={on ? 'Desactivar política' : 'Activar política'}
                     />
                   </label>
                 </div>
 
                 {!on && p.relevance_rank > 1 && (
-                  <div className="text-xs text-[var(--text-muted)]">
+                  <div className="text-xs text-[var(--text-secondary)]">
                     Desactivado — activar manualmente solo si el grupo puede absorber el volumen.
                   </div>
                 )}
 
-                <div className="text-xs text-[var(--text-muted)] space-y-1">
+                <div className="text-xs text-[var(--text-secondary)] space-y-1">
                   <div>
                     Eventos:{' '}
-                    <span className="font-mono-num text-[var(--text-secondary)]">
-                      {events.join(', ') || '—'}
-                    </span>
+                    <span className="font-mono-num">{events.join(', ') || '—'}</span>
                   </div>
                   <div>
                     Tipos equipo:{' '}
-                    <span className="font-mono-num text-[var(--text-secondary)]">
+                    <span className="font-mono-num">
                       {types.length ? types.join(', ') : 'cualquiera'}
                     </span>
                   </div>

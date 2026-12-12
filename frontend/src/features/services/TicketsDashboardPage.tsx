@@ -68,7 +68,7 @@ function SlaChip({ row }: { row: ServiceRecordDto }) {
     s.tone === 'breached'
       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
       : s.tone === 'soon'
-        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+        ? 'status-chip status-chip-warn'
         : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
   return (
     <span className={`text-[10px] font-medium font-mono-num px-1.5 py-0.5 rounded-md ${tone}`}>
@@ -97,7 +97,7 @@ function PriorityDot({ priority }: { priority: ServicePriority }) {
 function StatusChip({ status }: { status: ServiceStatus }) {
   const tone =
     status === 'in_progress'
-      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+      ? 'status-chip status-chip-warn'
       : status === 'scheduled'
         ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400'
         : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]';
@@ -293,8 +293,8 @@ export function TicketsDashboardPage({
     breachedCount > 0
       ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25'
       : highPriorityCount > 0
-        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25'
-        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25';
+        ? 'status-chip status-chip-warn border'
+        : 'status-chip status-chip-ok border';
 
   const filters: Array<{ id: QueueFilter; label: string }> = [
     { id: 'all', label: 'Todos' },
