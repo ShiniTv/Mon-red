@@ -825,7 +825,7 @@ export function IncidentsPage({
                   setTplEnabled(true);
                   setTemplateModal(true);
                 }}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0 touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nueva / editar
@@ -1102,7 +1102,7 @@ export function IncidentsPage({
             </p>
             <button
               onClick={() => setMwModal(true)}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
             >
               <Plus className="w-3.5 h-3.5" />
               Programar ventana
