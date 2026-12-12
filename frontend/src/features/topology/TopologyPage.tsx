@@ -6,7 +6,7 @@ import { DEVICE_TYPE_META, STATUS_META } from '../../components/ui/Primitives';
 import {
   DataCard,
   DataList,
-  PageHeaderMobile,
+  PageHeader,
 } from '../../components/ui/ResponsiveData';
 
 interface PositionedNode extends TopologyNode {
@@ -462,7 +462,7 @@ export function TopologyPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden gap-2 md:gap-3">
-      <PageHeaderMobile
+      <PageHeader
         title="Mapa de Topología de Red"
         subtitle={
           layout.mode === 'tree'
@@ -622,7 +622,7 @@ export function TopologyPage({
         onPointerMove={onCanvasPointerMove}
         onPointerUp={onCanvasPointerUp}
         onPointerCancel={onCanvasPointerUp}
-        className={`surface-card rounded-2xl overflow-auto p-3 md:p-4 flex-1 min-h-0 [scrollbar-gutter:stable] touch-pan-x touch-pan-y ${
+        className={`surface-card overflow-auto p-3 md:p-4 flex-1 min-h-0 [scrollbar-gutter:stable] touch-pan-x touch-pan-y ${
           mobileView === 'list' ? 'hidden md:block' : ''
         }`}
         style={{ WebkitOverflowScrolling: 'touch' }}

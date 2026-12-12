@@ -17,6 +17,7 @@ import {
   formatRelativeTime,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import { PageHeader } from '../../components/ui/ResponsiveData';
 
 export function OverviewPage({
   overview,
@@ -57,41 +58,38 @@ export function OverviewPage({
   const openIncidents = incidents.filter((i) => i.status !== 'resolved');
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 sm:gap-5 overscroll-contain [scrollbar-gutter:stable] phone-island-pad">
-      {/* Header */}
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Resumen de Red</h1>
-          <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
-            Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad.
-          </p>
-        </div>
-        {canOperate && (
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto [&_button]:min-h-11 sm:[&_button]:min-h-0">
-            <button
-              onClick={onCheckAll}
-              className="min-h-11 h-11 sm:min-h-0 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Verificar
-            </button>
-            <button
-              onClick={onOpenScanner}
-              className="min-h-11 h-11 sm:min-h-0 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Radar className="w-3.5 h-3.5" />
-              Auditar
-            </button>
-            <button
-              onClick={onOpenNewDevice}
-              className="min-h-11 h-11 sm:min-h-0 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Registrar
-            </button>
-          </div>
-        )}
-      </div>
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 sm:gap-5 overscroll-contain [scrollbar-gutter:stable]">
+      <PageHeader
+        title="Resumen de Red"
+        subtitle="Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad."
+        actions={
+          canOperate ? (
+            <>
+              <button
+                onClick={onCheckAll}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Verificar
+              </button>
+              <button
+                onClick={onOpenScanner}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Radar className="w-3.5 h-3.5" />
+                Auditar
+              </button>
+              <button
+                onClick={onOpenNewDevice}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Registrar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
       {/* KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -310,7 +308,7 @@ function KpiCard({
       : 'text-[var(--text-primary)]';
 
   return (
-    <div className="surface-card rounded-2xl p-3.5 space-y-2">
+    <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2">
       <div className="flex items-center justify-between gap-1">
         <span className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
           {label}

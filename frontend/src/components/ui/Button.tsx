@@ -1,0 +1,49 @@
+import React from 'react';
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+
+const VARIANT: Record<Variant, string> = {
+  primary: 'btn-primary text-[var(--accent-fg)]',
+  secondary: 'btn-secondary',
+  ghost:
+    'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent',
+  danger: 'bg-rose-500 text-white hover:bg-rose-600 border border-transparent',
+};
+
+export function Button({
+  variant = 'secondary',
+  className = '',
+  children,
+  type = 'button',
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex items-center justify-center gap-1.5 font-medium transition-colors cursor-pointer touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed min-h-11 px-3.5 rounded-[var(--radius-panel)] text-[13px] md:min-h-8 md:px-2.5 md:rounded-lg md:text-xs ${VARIANT[variant]} ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function IconButton({
+  className = '',
+  children,
+  type = 'button',
+  label,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button
+      type={type}
+      aria-label={label}
+      title={label}
+      className={`inline-flex items-center justify-center touch-manipulation cursor-pointer disabled:opacity-50 min-h-11 min-w-11 rounded-[var(--radius-panel)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] md:min-h-8 md:min-w-8 md:rounded-lg ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}

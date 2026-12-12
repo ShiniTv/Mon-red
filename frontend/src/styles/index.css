@@ -17,19 +17,20 @@
   --shadow-elevated: 0 14px 36px rgba(24, 24, 22, 0.1), 0 1px 3px rgba(24, 24, 22, 0.06);
   --chrome-blur: saturate(180%) blur(16px);
   --chrome-bg: rgba(247, 247, 245, 0.82);
-  --radius-control: 12px;
-  --radius-sheet: 20px;
-  /* Type scale (Operate) */
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-sheet: 16px;
+  /* Type scale (Linear Operate) */
   --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --text-display: 1.375rem; /* 22px page titles phone */
-  --text-title: 1.0625rem; /* 17px */
-  --text-body: 0.9375rem; /* 15px */
-  --text-label: 0.8125rem; /* 13px */
-  --text-caption: 0.75rem; /* 12px */
+  --text-display: 1.25rem;
+  --text-title: 1.125rem;
+  --text-body: 0.875rem;
+  --text-label: 0.8125rem;
+  --text-caption: 0.75rem;
   --leading-tight: 1.25;
   --leading-body: 1.45;
-  --tracking-tight: -0.02em;
+  --tracking-tight: -0.015em;
 }
 
 .dark {
@@ -58,6 +59,11 @@ html {
   overscroll-behavior: none;
 }
 
+html {
+  /* Keep 16px root so Tailwind rem utilities (min-h-11 = 44px) stay correct */
+  font-size: 16px;
+}
+
 html,
 body,
 #root {
@@ -71,12 +77,16 @@ body,
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  letter-spacing: var(--tracking-tight);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+body,
+#root {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-tight);
 }
 
 button,
@@ -108,17 +118,34 @@ button:active:not(:disabled),
   -webkit-overflow-scrolling: touch;
 }
 
-/* Floating dynamic-island clearance — pad the scroller, not a dead flex gap */
+/* Phone tab clearance — applied on scrollers; zero at md+ */
 :root {
-  --island-clearance: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  --chrome-clearance: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-sheet: 16px;
 }
 .pb-mobile-tab,
-.phone-island-pad {
-  padding-bottom: var(--island-clearance);
+.phone-tab-pad,
+.{
+  padding-bottom: var(--chrome-clearance);
 }
 @media (min-width: 768px) {
   .pb-mobile-tab,
-  .phone-island-pad {
+  .phone-tab-pad,
+  .{
     padding-bottom: 0;
   }
 }
@@ -128,222 +155,43 @@ button:active:not(:disabled),
   font-variant-numeric: tabular-nums;
 }
 
-/* Phone chrome — native ops shell */
-.phone-header {
+/* Phone chrome — Linear density (no fixed display that fights md:hidden) */
+.phone-topbar {
   background: var(--chrome-bg);
   -webkit-backdrop-filter: var(--chrome-blur);
   backdrop-filter: var(--chrome-blur);
   border-bottom: 1px solid var(--border-hairline);
 }
 
-/* Single dynamic island — brand + nav + actions in one surface */
-.phone-island-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 35;
-  display: flex;
-  justify-content: center;
-  padding: 0 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
-  pointer-events: none;
-}
-
-.phone-island {
-  pointer-events: auto;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 22.75rem);
-  padding: 0.375rem;
-  border-radius: 1.75rem;
+.phone-tabbar {
   background: var(--chrome-bg);
   -webkit-backdrop-filter: var(--chrome-blur);
   backdrop-filter: var(--chrome-blur);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-elevated);
-  transition: border-radius 180ms ease;
+  border-top: 1px solid var(--border-hairline);
 }
 
-.phone-island[data-expanded='false'] {
-  border-radius: 9999px;
-}
-
-.dark .phone-island {
-  background: rgba(20, 20, 22, 0.92);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-.phone-island-tabs {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 0.125rem;
-  padding: 0.125rem 0.125rem 0.375rem;
-  border-bottom: 1px solid var(--border-hairline);
-  margin-bottom: 0.25rem;
-}
-
-.phone-island-tab {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.75rem;
-  border: none;
-  border-radius: 0.875rem;
-  background: transparent;
+.phone-tab {
   color: var(--text-muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
-  cursor: pointer;
-  touch-action: manipulation;
-  padding: 0.2rem 0.1rem;
+  transition: color 120ms ease;
 }
 
-.phone-island-tab[data-active='true'] {
+.phone-tab[data-active='true'] {
   color: var(--text-primary);
-  background: var(--bg-hover);
 }
 
-.phone-island-tab span {
-  font-size: 0.625rem;
+.phone-tab-label {
+  font-size: var(--text-caption);
   font-weight: 500;
   letter-spacing: 0.01em;
-  line-height: 1;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.phone-island-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  min-height: 2.75rem;
-}
-
-.phone-island-home {
-  flex-shrink: 0;
-  width: 2.75rem;
-  height: 2.75rem;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 9999px;
-  background: var(--accent-bg);
-  color: var(--accent-fg);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  border: none;
-}
-
-.phone-island-meta {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1rem;
-  padding: 0 0.2rem;
-  background: transparent;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-  color: inherit;
-}
-
-.phone-island-brand {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
   line-height: 1.1;
-  color: var(--text-primary);
 }
 
-.phone-island-section {
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.15;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.phone-island-action {
-  flex-shrink: 0;
-  width: 2.75rem;
+.phone-icon-btn {
   height: 2.75rem;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 9999px;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.phone-island-action:active {
-  background: var(--bg-hover);
-}
-
-.phone-island-action[data-open='true'] {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.phone-island-menu {
-  position: absolute;
-  right: 0.375rem;
-  bottom: calc(100% + 0.5rem);
-  z-index: 40;
-  width: 14rem;
-  border-radius: 1rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-elevated);
-  padding: 0.375rem 0;
-  overflow: hidden;
-}
-
-.phone-island-menu button {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0 0.875rem;
-  border: none;
-  background: transparent;
-  text-align: left;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-primary);
-  cursor: pointer;
-  touch-action: manipulation;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.phone-island-menu button:active {
-  background: var(--bg-hover);
-}
-
-.phone-header-btn {
-  height: 2.5rem;
-  width: 2.5rem;
+  width: 2.75rem;
   min-height: 44px;
   min-width: 44px;
-  border-radius: 9999px;
+  border-radius: var(--radius-panel);
   border: 1px solid var(--border-hairline);
   background: transparent;
   color: var(--text-secondary);
@@ -354,7 +202,7 @@ button:active:not(:disabled),
   touch-action: manipulation;
 }
 
-.phone-header-btn:active {
+.phone-icon-btn:active {
   background: var(--bg-hover);
 }
 
@@ -384,12 +232,15 @@ select.input-field,
 .surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-subtle);
+  border-radius: var(--radius-panel);
+  /* Linear: border OR shadow — cards use border only */
+  box-shadow: none;
 }
 
 .surface-elevated {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-elevated);
 }
 

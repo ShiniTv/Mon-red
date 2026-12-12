@@ -104,7 +104,9 @@ export function RolesPermissionsPanel({
         <div className="flex items-center gap-2 min-w-0">
           <Shield className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-2xl font-semibold tracking-tight">Roles y permisos</h2>
+            <h2 className="text-[var(--text-display)] md:text-[1.25rem] font-semibold tracking-tight">
+              Roles y permisos
+            </h2>
             <p className="hidden sm:block text-xs text-[var(--text-muted)] mt-1">
               Define qué puede ver y hacer cada rol. Los cambios se aplican en el servidor.
             </p>

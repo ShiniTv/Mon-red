@@ -6,7 +6,7 @@ import { CriticalityBadge, formatDateTime, Modal } from '../../components/ui/Pri
 import {
   DataCard,
   DataList,
-  PageHeaderMobile,
+  PageHeader,
 } from '../../components/ui/ResponsiveData';
 
 const SEV_COLOR: Record<number, string> = {
@@ -146,7 +146,7 @@ export function SyslogPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeaderMobile
+      <PageHeader
         title="Receptor Syslog de Red"
         titleMobile="Syslog de Red"
         subtitle="Recibe eventos en vivo (UDP) desde routers MikroTik, Cisco, switches, firewalls y servidores con reglas de alerta automática."
@@ -177,7 +177,7 @@ export function SyslogPage({
       {rules.length > 0 ? (
         <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
           {rules.map((r) => (
-            <div key={r.id} className="surface-card rounded-xl p-3.5 flex items-start justify-between gap-2">
+            <div key={r.id} className="surface-card p-3.5 flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold truncate">{r.name}</span>
@@ -201,7 +201,7 @@ export function SyslogPage({
         </div>
       ) : (
         isAdmin && (
-          <div className="shrink-0 surface-card rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="shrink-0 surface-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium">Sin reglas de alerta Syslog</p>
               <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -250,7 +250,7 @@ export function SyslogPage({
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {events.length === 0 ? (
           emptyState
         ) : (
@@ -319,7 +319,7 @@ export function SyslogPage({
       </div>
 
       {/* Desktop Events Table */}
-      <div className="hidden md:flex surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+      <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
         {events.length === 0 ? (
           emptyState
         ) : (

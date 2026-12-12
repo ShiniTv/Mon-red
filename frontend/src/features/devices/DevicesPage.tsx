@@ -23,7 +23,7 @@ import {
   DataList,
   FilterSheet,
   FilterTriggerButton,
-  PageHeaderMobile,
+  PageHeader,
 } from '../../components/ui/ResponsiveData';
 
 const TYPE_FILTERS: Array<{ id: 'all' | DeviceType; label: string }> = [
@@ -159,7 +159,7 @@ export function DevicesPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeaderMobile
+      <PageHeader
         title="Inventario de Equipos"
         subtitle="Supervisión continua, telemetría SNMP/Agente, ficha técnica y acceso remoto auditado."
         actions={
@@ -167,7 +167,7 @@ export function DevicesPage({
             <>
               <button
                 onClick={() => setImportOpen(true)}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span className="hidden xs:inline sm:inline">Importar CSV</span>
@@ -175,7 +175,7 @@ export function DevicesPage({
               </button>
               <button
                 onClick={onNewDevice}
-                className="h-11 md:h-8 px-3.5 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Registrar
@@ -290,7 +290,7 @@ export function DevicesPage({
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {filtered.length === 0 ? (
           emptyState
         ) : (
@@ -374,7 +374,7 @@ export function DevicesPage({
       </div>
 
       {/* Desktop table */}
-      <div className="hidden md:flex surface-card rounded-xl sm:rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+      <div className="hidden md:flex surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-0 flex-col">
         {filtered.length === 0 ? (
           emptyState
         ) : (

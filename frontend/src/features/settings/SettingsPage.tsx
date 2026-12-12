@@ -36,7 +36,7 @@ import type {
 } from '../../types';
 import { hasPermission } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
-import { DataCard, DataList } from '../../components/ui/ResponsiveData';
+import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
 import { RolesPermissionsPanel } from './RolesPermissionsPanel';
 
 const METRIC_LABELS: Record<string, string> = {
@@ -586,13 +586,12 @@ export function SettingsPage({
   }
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain gap-4 phone-island-pad">
-      <div className="shrink-0">
-        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Configuración del Sistema</h1>
-        <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
-          Motor MON-RED 2.0, perfiles SNMP cifrados, respaldo en caliente SQLite (`VACUUM INTO`), RBAC y seguridad de cuenta.
-        </p>
-      </div>
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain gap-4">
+      <PageHeader
+        title="Configuración del Sistema"
+        titleMobile="Sistema"
+        subtitle="Motor MON-RED 2.0, perfiles SNMP cifrados, respaldo en caliente SQLite (`VACUUM INTO`), RBAC y seguridad de cuenta."
+      />
 
       <div className="md:flex-1 md:min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 md:overflow-hidden">
         {/* Section: select on phone, scroll rail on md+ */}
@@ -636,12 +635,10 @@ export function SettingsPage({
         {/* Active panel scrolls internally */}
         <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain space-y-5 md:pr-1 md:[scrollbar-gutter:stable]">
       {settingsTab === 'instancia' && (
-      <div className="surface-card rounded-2xl p-6 space-y-5">
+      <div className="surface-card p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center">
-              <Database className="w-4 h-4" />
-            </div>
+            <Database className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <div>
               <h2 className="text-sm font-semibold">Instancia Local MON-RED</h2>
               <p className="text-xs text-[var(--text-muted)]">
@@ -924,7 +921,7 @@ export function SettingsPage({
 
       {/* Scanner Subnets & Subnet Mask Config */}
       {settingsTab === 'subredes' && isAdmin && (
-        <div className="surface-card rounded-2xl p-6 space-y-4">
+        <div className="surface-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">Subredes y Máscara del Escáner de Red</h2>
@@ -1051,12 +1048,10 @@ export function SettingsPage({
       {/* Widget / Secondary Screen */}
       {settingsTab === 'widget' && (
       <div className="space-y-5">
-      <div className="surface-card rounded-2xl p-6 space-y-4">
+      <div className="surface-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center">
-              <Monitor className="w-4 h-4" />
-            </div>
+            <Monitor className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <div>
               <h2 className="text-sm font-semibold">Widget / Pantalla de pared (TV)</h2>
               <p className="text-xs text-[var(--text-muted)]">
@@ -1103,7 +1098,7 @@ export function SettingsPage({
         )}
       </div>
 
-      <div className="surface-card rounded-2xl p-5 space-y-3">
+      <div className="surface-card p-5 space-y-3">
         <div className="flex items-center gap-2">
           <Tv className="w-4 h-4 text-[var(--text-secondary)]" />
           <h2 className="text-sm font-semibold">Modo NOC / TV (wallboard operativo)</h2>
@@ -1124,7 +1119,7 @@ export function SettingsPage({
 
       {settingsTab === 'umbrales' && (
       <>
-      <form onSubmit={handleSaveSla} className="surface-card rounded-2xl p-5 space-y-4">
+      <form onSubmit={handleSaveSla} className="surface-card p-5 space-y-4">
         <div>
           <h2 className="text-base font-semibold">Plazos de atención</h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -1165,7 +1160,7 @@ export function SettingsPage({
         )}
       </form>
 
-      <form onSubmit={handleSaveServiceSla} className="surface-card rounded-2xl p-5 space-y-4">
+      <form onSubmit={handleSaveServiceSla} className="surface-card p-5 space-y-4">
         <div>
           <h2 className="text-base font-semibold">SLA de tickets (mesa de servicio)</h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -1207,7 +1202,7 @@ export function SettingsPage({
         )}
       </form>
 
-      <div className="surface-card rounded-2xl p-5 space-y-4">
+      <div className="surface-card p-5 space-y-4">
         <div>
           <h2 className="text-base font-semibold">Umbrales de telemetría</h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -1302,12 +1297,12 @@ export function SettingsPage({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {snmpProfiles.length === 0 ? (
-            <div className="md:col-span-3 surface-card rounded-2xl p-6 text-center text-xs text-[var(--text-muted)]">
+            <div className="md:col-span-3 surface-card p-6 text-center text-xs text-[var(--text-muted)]">
               Sin perfiles SNMP. Asigna un perfil v2c o v3 antes de habilitar SNMP en un equipo (ya no hay fallback a &quot;public&quot;).
             </div>
           ) : (
             snmpProfiles.map((p) => (
-              <div key={p.id} className="surface-card rounded-2xl p-4 flex items-center justify-between gap-2">
+              <div key={p.id} className="surface-card p-4 flex items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-medium">{p.name}</div>
                   <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
@@ -1339,7 +1334,7 @@ export function SettingsPage({
       {settingsTab === 'seguridad' && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="space-y-4">
-          <form onSubmit={handleChangePassword} className="surface-card rounded-2xl p-5 space-y-3">
+          <form onSubmit={handleChangePassword} className="surface-card p-5 space-y-3">
             <div className="flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-[var(--text-secondary)]" />
               <h2 className="text-sm font-semibold">Cambiar mi contraseña</h2>
@@ -1366,7 +1361,7 @@ export function SettingsPage({
             </button>
           </form>
 
-          <div className="surface-card rounded-2xl p-5 space-y-3">
+          <div className="surface-card p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[var(--text-secondary)]" />
@@ -1459,7 +1454,7 @@ export function SettingsPage({
           </div>
         </div>
 
-        <div className="surface-card rounded-2xl p-5 space-y-3">
+        <div className="surface-card p-5 space-y-3">
           <h2 className="text-sm font-semibold">Mis sesiones activas ({sessions.length})</h2>
           <div className="divide-y divide-[var(--border-hairline)] text-xs max-h-48 overflow-y-auto">
             {sessions.map((s) => (
@@ -1486,7 +1481,7 @@ export function SettingsPage({
       )}
 
       {settingsTab === 'reportes' && isAdmin && (
-        <div className="surface-card rounded-2xl p-5 space-y-4">
+        <div className="surface-card p-5 space-y-4">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-[var(--text-secondary)]" />
             <div>
@@ -1658,7 +1653,7 @@ export function SettingsPage({
           </div>
 
           {users.length === 0 ? (
-            <div className="surface-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="surface-card p-8 text-center text-xs text-[var(--text-muted)]">
               No hay usuarios registrados.
             </div>
           ) : (
@@ -1772,7 +1767,7 @@ export function SettingsPage({
                 </DataList>
               </div>
 
-              <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
+              <div className="hidden md:block surface-card overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
@@ -1895,7 +1890,7 @@ export function SettingsPage({
           )}
         </div>
       ) : (
-        <div className="surface-card rounded-2xl p-6 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+        <div className="surface-card p-6 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           Tu rol actual es <strong className="uppercase">{currentUser.role}</strong>. La gestión de usuarios y respaldos requiere rol Administrador.
         </div>

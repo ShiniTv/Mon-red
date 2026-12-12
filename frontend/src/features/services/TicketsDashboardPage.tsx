@@ -324,18 +324,18 @@ export function TicketsDashboardPage({
       className={`h-full min-h-0 flex flex-col ${
         tvMode
           ? 'overflow-hidden gap-5'
-          : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4 phone-island-pad'
+          : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4'
       }`}
     >
       <div
-        className={`shrink-0 surface-card rounded-2xl flex flex-col gap-3 ${
-          tvMode ? 'p-5 sm:p-6' : 'p-3.5 sm:p-5'
+        className={`shrink-0 surface-card rounded-[var(--radius-panel)] flex flex-col gap-3 ${
+          tvMode ? 'p-5 md:p-6' : 'p-3 md:p-4'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
-              className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${headlineTone}`}
+              className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-[var(--radius-panel)] flex items-center justify-center shrink-0 ${headlineTone}`}
             >
               {breachedCount > 0 ? (
                 <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
@@ -347,13 +347,15 @@ export function TicketsDashboardPage({
               <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium line-clamp-1">
                 Mesa de servicio · {orgName}
               </div>
-              <div
+              <h1
                 className={`${
-                  tvMode ? 'text-2xl sm:text-3xl' : 'text-base sm:text-2xl'
+                  tvMode
+                    ? 'text-2xl md:text-3xl'
+                    : 'text-[var(--text-display)] md:text-[var(--text-xl,1.25rem)]'
                 } font-semibold tracking-tight line-clamp-2`}
               >
                 {headline}
-              </div>
+              </h1>
             </div>
           </div>
 
@@ -371,7 +373,7 @@ export function TicketsDashboardPage({
                 <button
                   type="button"
                   onClick={() => load()}
-                  className="min-h-11 min-w-11 h-11 w-11 rounded-xl border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer"
+                  className="min-h-11 min-w-11 h-11 w-11 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer"
                   title="Actualizar"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -379,14 +381,14 @@ export function TicketsDashboardPage({
                 <button
                   type="button"
                   onClick={onOpenQueue}
-                  className="min-h-11 h-11 px-3 rounded-xl border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                  className="min-h-11 h-11 px-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                 >
                   Cola
                 </button>
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className="min-h-11 h-11 px-3 rounded-xl border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-11 h-11 px-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                   TV
@@ -407,7 +409,7 @@ export function TicketsDashboardPage({
               <button
                 type="button"
                 onClick={() => load()}
-                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
                 title="Actualizar"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -418,7 +420,7 @@ export function TicketsDashboardPage({
               <button
                 type="button"
                 onClick={onOpenQueue}
-                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 Ir a cola
               </button>
@@ -428,7 +430,7 @@ export function TicketsDashboardPage({
               onClick={toggleFullscreen}
               className={`${
                 tvMode ? 'h-10 px-3' : 'min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5'
-              } rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 cursor-pointer ${
+              } rounded-[var(--radius-panel)] md:rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 cursor-pointer ${
                 tvMode
                   ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] border-transparent'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
@@ -445,7 +447,7 @@ export function TicketsDashboardPage({
         {kpis.map((k) => (
           <div
             key={k.label}
-            className={`surface-card rounded-xl ${tvMode ? 'p-4' : 'p-3.5'} flex flex-col gap-1`}
+            className={`surface-card rounded-[var(--radius-panel)] ${tvMode ? 'p-4' : 'p-3'} flex flex-col gap-1`}
           >
             <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium">
               {k.label}
@@ -472,7 +474,7 @@ export function TicketsDashboardPage({
                   key={item.key}
                   type="button"
                   onClick={() => setIssueFilter((prev) => (prev === item.key ? null : item.key))}
-                  className={`surface-card rounded-xl text-left cursor-pointer min-h-11 md:min-h-0 ${
+                  className={`surface-card rounded-[var(--radius-panel)] text-left cursor-pointer min-h-11 md:min-h-0 ${
                     tvMode ? 'p-2' : 'p-2.5'
                   } ${selected ? 'ring-1 ring-[var(--text-primary)]' : ''}`}
                 >
@@ -530,8 +532,8 @@ export function TicketsDashboardPage({
                     key={row.id}
                     type="button"
                     onClick={() => onSelectTicket(row.id)}
-                    className={`text-left surface-card rounded-xl border transition-colors hover:bg-[var(--bg-hover)] ${
-                      tvMode ? 'p-4' : 'p-3.5'
+                    className={`text-left surface-card rounded-[var(--radius-panel)] border transition-colors hover:bg-[var(--bg-hover)] ${
+                      tvMode ? 'p-4' : 'p-3'
                     } ${
                       breached
                         ? 'border-rose-500/35'

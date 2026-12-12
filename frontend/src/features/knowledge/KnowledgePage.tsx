@@ -3,7 +3,7 @@ import { BookOpen, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { KnowledgeArticle } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
-import { DataCard, DataList, PageHeaderMobile } from '../../components/ui/ResponsiveData';
+import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
 
 function parseTags(raw: string): string[] {
   try {
@@ -114,7 +114,7 @@ export function KnowledgePage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeaderMobile
+      <PageHeader
         title="Base de conocimiento"
         subtitle="Procedimientos y notas por marca, tipo de equipo o modelo para el NOC."
         actions={
@@ -161,7 +161,7 @@ export function KnowledgePage({
 
       <div className="flex-1 min-h-0 overflow-y-auto">
         {articles.length === 0 ? (
-          <div className="surface-card rounded-2xl p-10 text-center text-xs text-[var(--text-muted)]">
+          <div className="surface-card p-10 text-center text-xs text-[var(--text-muted)]">
             <BookOpen className="w-6 h-6 mx-auto mb-2 opacity-50" />
             No hay artículos. {canOperate ? 'Crea el primero para documentar procedimientos del NOC.' : ''}
           </div>

@@ -146,7 +146,7 @@ export function RunbooksPanel({
       </div>
       <div className="flex-1 min-h-0 overflow-auto space-y-2">
         {rows.map((row) => (
-          <article key={row.id} className="surface-card rounded-2xl p-4 space-y-2">
+          <article key={row.id} className="surface-card p-4 space-y-2">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-medium">{row.name}</h3>

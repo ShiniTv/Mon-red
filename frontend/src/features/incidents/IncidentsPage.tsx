@@ -37,7 +37,7 @@ import {
   DataList,
   FilterSheet,
   FilterTriggerButton,
-  PageHeaderMobile,
+  PageHeader,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
 import { RunbooksPanel } from './RunbooksPanel';
@@ -582,7 +582,7 @@ export function IncidentsPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeaderMobile
+      <PageHeader
         title="Incidentes, Alertas y Mantenimiento"
         titleMobile="Incidentes"
         subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
@@ -663,7 +663,7 @@ export function IncidentsPage({
           </div>
 
           {/* Mobile cards */}
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {filtered.length === 0 ? (
               emptyIncidents
             ) : (
@@ -681,7 +681,7 @@ export function IncidentsPage({
           </div>
 
           {/* Desktop list */}
-          <div className="hidden md:flex surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
             {filtered.length === 0 ? (
               emptyIncidents
             ) : (
@@ -721,7 +721,7 @@ export function IncidentsPage({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 min-h-0 overflow-auto content-start">
             {channels.length === 0 ? (
-              <div className="md:col-span-3 surface-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
+              <div className="md:col-span-3 surface-card p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin canales externos configurados.
               </div>
             ) : (
@@ -736,7 +736,7 @@ export function IncidentsPage({
                 const destKind =
                   ch.channel_type === 'whatsapp' && cfg.dest_kind === 'group' ? 'grupo' : null;
                 return (
-                  <div key={ch.id} className="surface-card rounded-2xl p-4 space-y-3">
+                  <div key={ch.id} className="surface-card p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-sm font-medium">{ch.name}</div>
@@ -829,7 +829,7 @@ export function IncidentsPage({
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {templates.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin plantillas (se usarán textos por defecto).
@@ -891,7 +891,7 @@ export function IncidentsPage({
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {rules.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin reglas personalizadas (se usa la criticidad mínima de cada canal).
@@ -930,7 +930,7 @@ export function IncidentsPage({
             </button>
           </div>
 
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {deliveries.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--text-muted)]">
                 Sin envíos registrados en la cola.
@@ -971,7 +971,7 @@ export function IncidentsPage({
             )}
           </div>
 
-          <div className="hidden md:flex surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
             <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
@@ -1046,7 +1046,7 @@ export function IncidentsPage({
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {shifts.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin turnos programados.
@@ -1105,7 +1105,7 @@ export function IncidentsPage({
               Programar ventana
             </button>
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {windows.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin ventanas de mantenimiento programadas.

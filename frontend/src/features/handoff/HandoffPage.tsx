@@ -7,7 +7,7 @@ import {
   formatDateTime,
   formatRelativeTime,
 } from '../../components/ui/Primitives';
-import { DataCard, DataList, PageHeaderMobile } from '../../components/ui/ResponsiveData';
+import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
 import { SlaBadge } from '../incidents/SlaBadge';
 
 function buildFallbackSummary(
@@ -94,7 +94,7 @@ export function HandoffPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-4 overflow-y-auto md:overflow-hidden overscroll-contain">
-      <PageHeaderMobile
+      <PageHeader
         title="Pase de turno"
         subtitle="Resumen operativo para relevo: incidentes abiertos, riesgo SLA y operadores de guardia."
         actions={
@@ -127,7 +127,7 @@ export function HandoffPage({
         />
       </div>
 
-      <div className="shrink-0 surface-card rounded-2xl p-4 space-y-3">
+      <div className="shrink-0 surface-card p-4 space-y-3">
         <div className="flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-emerald-500" />
           <h2 className="text-sm font-semibold">De guardia</h2>
@@ -162,7 +162,7 @@ export function HandoffPage({
           <h2 className="text-sm font-semibold">Incidentes por atender</h2>
         </div>
         {sortedOpen.length === 0 ? (
-          <div className="md:flex-1 surface-card rounded-2xl p-10 text-center text-xs text-[var(--text-muted)]">
+          <div className="md:flex-1 surface-card p-10 text-center text-xs text-[var(--text-muted)]">
             Sin incidentes abiertos — red estable.
           </div>
         ) : (
@@ -227,7 +227,7 @@ function StatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="surface-card rounded-2xl p-4 space-y-2">
+    <div className="surface-card p-4 space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">
           {label}

@@ -59,16 +59,16 @@ export function AuthScreen({
     <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[400px] space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl surface-card mb-1">
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] mb-1">
             <Activity className="w-5 h-5" />
           </div>
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">MON-RED</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
+          <h1 className="text-[var(--text-display)] font-semibold tracking-tight leading-tight">MON-RED</h1>
+          <p className="text-[var(--text-label)] text-[var(--text-secondary)]">
             {organizationName} · Plataforma de Auditoría y Monitoreo de Red
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="surface-card p-5 md:p-6 space-y-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               {needsSetup && <ShieldCheck className="w-4 h-4 text-emerald-500" />}
@@ -201,7 +201,7 @@ export function AuthScreen({
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-11 md:h-9 rounded-xl md:rounded-lg text-xs font-medium btn-primary flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full min-h-11 h-11 md:min-h-9 md:h-9 rounded-[var(--radius-panel)] md:rounded-lg text-[13px] font-medium btn-primary flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
           >
             <span>
               {loading

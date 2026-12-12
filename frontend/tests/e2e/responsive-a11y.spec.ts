@@ -7,11 +7,42 @@ import AxeBuilder from '@axe-core/playwright';
  * Inline paragraph links are exempt from the 44×44 touch rule (WCAG 2.5.8 exception).
  */
 test.describe('Responsive & a11y', () => {
+  test('chrome contract: no phone-island; tabs vs sidebar by breakpoint', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/');
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForSelector('button, input, [role="button"]', { timeout: 30_000 });
+
+    expect(await page.locator('.phone-island-dock, .phone-island').count()).toBe(0);
+
+    const width = page.viewportSize()?.width ?? 0;
+    if (width < 768) {
+      // Auth screen may not show tabs; only assert when staff shell is present
+      const tabbar = page.locator('nav.phone-tabbar, nav[aria-label="Navegación principal"]');
+      const sidebar = page.locator('aside').filter({ hasText: 'MON-RED' }).first();
+      if ((await tabbar.count()) > 0) {
+        await expect(tabbar.first()).toBeVisible();
+      }
+      if ((await sidebar.count()) > 0) {
+        await expect(sidebar).toBeHidden();
+      }
+    } else if (width >= 768) {
+      const tabbar = page.locator('nav.phone-tabbar');
+      if ((await tabbar.count()) > 0) {
+        await expect(tabbar.first()).toBeHidden();
+      }
+    }
+    void testInfo;
+  });
+
   test('no horizontal overflow, touch targets, axe WCAG AA', async ({ page }, testInfo) => {
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');
     // Auth or app shell should paint something interactive
     await page.waitForSelector('button, input, [role="button"]', { timeout: 30_000 });
+
+    expect(await page.locator('.phone-island-dock, .phone-island').count()).toBe(0);
 
     const hasHorizontalOverflow = await page.evaluate(() => {
       return document.documentElement.scrollWidth > window.innerWidth + 1;

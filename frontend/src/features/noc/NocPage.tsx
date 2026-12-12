@@ -172,13 +172,13 @@ export function NocPage({
       className={`h-full min-h-0 flex flex-col ${
         tvMode
           ? 'overflow-hidden gap-5'
-          : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4 phone-island-pad'
+          : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4'
       }`}
     >
       {/* NOC Top Bar */}
       <div
-        className={`shrink-0 surface-card rounded-2xl flex flex-col gap-3 ${
-          tvMode ? 'p-5 sm:p-6' : 'p-3.5 sm:p-5'
+        className={`shrink-0 surface-card rounded-[var(--radius-panel)] flex flex-col gap-3 ${
+          tvMode ? 'p-5 md:p-6' : 'p-3 md:p-4'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -211,7 +211,9 @@ export function NocPage({
               </div>
               <h1
                 className={`${
-                  tvMode ? 'text-3xl sm:text-4xl' : 'text-base sm:text-2xl'
+                  tvMode
+                    ? 'text-3xl md:text-4xl'
+                    : 'text-[var(--text-display)] md:text-[var(--text-xl,1.25rem)]'
                 } font-semibold tracking-tight mt-0.5 line-clamp-2`}
               >
                 {downDevices.length > 0
@@ -251,7 +253,7 @@ export function NocPage({
                 <button
                   onClick={onToggleSound}
                   title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
-                  className="min-h-11 min-w-11 h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="min-h-11 min-w-11 h-11 w-11 rounded-[var(--radius-panel)] btn-secondary inline-flex items-center justify-center cursor-pointer"
                 >
                   {soundEnabled ? (
                     <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
@@ -262,7 +264,7 @@ export function NocPage({
                 <button
                   onClick={toggleFullscreen}
                   title="Pantalla completa (TV / Monitor NOC)"
-                  className="min-h-11 h-11 px-3 rounded-xl text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-11 h-11 px-3 rounded-[var(--radius-panel)] text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                   TV
@@ -298,7 +300,7 @@ export function NocPage({
               title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
               className={`${
                 tvMode ? 'h-10 w-10' : 'h-11 w-11 md:h-8 md:w-8'
-              } rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
+              } rounded-[var(--radius-panel)] md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
             >
               {soundEnabled ? (
                 <Volume2 className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-emerald-500`} />
@@ -311,7 +313,7 @@ export function NocPage({
               title="Pantalla completa (TV / Monitor NOC)"
               className={`${
                 tvMode ? 'h-10 px-4 text-sm btn-primary' : 'h-11 md:h-8 px-3 text-xs btn-secondary'
-              } rounded-xl md:rounded-lg inline-flex items-center gap-1.5 font-medium cursor-pointer`}
+              } rounded-[var(--radius-panel)] md:rounded-lg inline-flex items-center gap-1.5 font-medium cursor-pointer`}
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               {isFullscreen ? 'Salir' : 'Pantalla TV'}
@@ -402,9 +404,7 @@ export function NocPage({
                     <button
                       key={d.id}
                       onClick={() => onSelectDevice(d.id)}
-                      className={`${
-                        tvMode ? 'p-3.5' : 'p-4'
-                      } rounded-2xl text-left transition-colors cursor-pointer border ${
+                      className={`p-3 rounded-[var(--radius-panel)] text-left transition-colors cursor-pointer border ${
                         d.status === 'offline'
                           ? 'bg-rose-500/5 border-rose-500/30 hover:bg-rose-500/10'
                           : d.status === 'unreachable'
@@ -497,7 +497,7 @@ export function NocPage({
                   <div
                     key={inc.id}
                     className={`${
-                      tvMode ? 'p-5 space-y-2' : 'p-4 space-y-1.5'
+                      tvMode ? 'p-5 space-y-2' : 'p-3 space-y-1.5'
                     } hover:bg-[var(--bg-hover)]/60`}
                   >
                     <button
@@ -556,7 +556,7 @@ export function NocPage({
                           <button
                             type="button"
                             onClick={() => onClaim(inc.id)}
-                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs md:text-[11px] font-medium btn-primary cursor-pointer"
+                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs md:text-[11px] font-medium btn-primary cursor-pointer"
                           >
                             Me lo llevo
                           </button>
@@ -565,7 +565,7 @@ export function NocPage({
                           <button
                             type="button"
                             onClick={() => onAcknowledge(inc.id)}
-                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs md:text-[11px] font-medium btn-secondary cursor-pointer"
+                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs md:text-[11px] font-medium btn-secondary cursor-pointer"
                           >
                             Acusar recibo
                           </button>
@@ -603,7 +603,7 @@ function NocTile({
       ? 'text-emerald-600 dark:text-emerald-400'
       : 'text-[var(--text-primary)]';
   return (
-    <div className={`surface-card rounded-2xl ${large ? 'p-5 space-y-2' : 'p-3.5 space-y-1.5'}`}>
+    <div className={`surface-card rounded-[var(--radius-panel)] ${large ? 'p-5 space-y-2' : 'p-3 space-y-1.5'}`}>
       <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
         {label}
       </div>

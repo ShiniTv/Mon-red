@@ -28,7 +28,7 @@ import {
 import {
   DataCard,
   DataList,
-  PageHeaderMobile,
+  PageHeader,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
 
@@ -158,7 +158,7 @@ export function AuditPage({
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
       <div className="no-print">
-        <PageHeaderMobile
+        <PageHeader
           title="Auditoría, SLA y Reportes"
           titleMobile="Auditoría"
           subtitle="Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF."
@@ -289,7 +289,7 @@ export function AuditPage({
           )}
 
           {/* Mobile card list */}
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {logsEmpty ? (
               <div className="py-10 text-center text-xs text-[var(--text-muted)]">{logsEmpty}</div>
             ) : (
@@ -363,7 +363,7 @@ export function AuditPage({
           </div>
 
           {/* Desktop table */}
-          <div className="hidden md:flex surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
             <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
@@ -473,7 +473,7 @@ export function AuditPage({
             ))}
           </div>
 
-          <div className="surface-card rounded-2xl p-8 space-y-8 print-container flex-1 min-h-0 overflow-auto">
+          <div className="surface-card p-8 space-y-8 print-container flex-1 min-h-0 overflow-auto">
             {!report ? (
               <div className="py-12 text-center text-xs text-[var(--text-muted)]">
                 Generando reporte ejecutivo...
@@ -680,7 +680,7 @@ export function AuditPage({
               </button>
             )}
           </div>
-          <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {scheduled.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Sin reportes programados.

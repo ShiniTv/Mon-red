@@ -32,6 +32,7 @@ import {
   DataList,
   FilterSheet,
   FilterTriggerButton,
+  PageHeader,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
 import type { DeviceFormPrefill } from '../devices/DeviceFormModal';
@@ -307,12 +308,11 @@ export function ScannerPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-2.5 sm:gap-3">
-      <div className="shrink-0">
-        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Auditoría y Descubrimiento de Red</h1>
-        <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
-          Escaneo de IP, CIDR o rango · OUI, banners, intrusos, cambios de MAC y puertos no autorizados.
-        </p>
-      </div>
+      <PageHeader
+        title="Auditoría y Descubrimiento de Red"
+        titleMobile="Descubrimiento"
+        subtitle="Escaneo de IP, CIDR o rango · OUI, banners, intrusos, cambios de MAC y puertos no autorizados."
+      />
 
       {/* Tabs */}
       <SegmentedTabs

@@ -59,7 +59,7 @@ export function DataCard({
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left surface-card rounded-xl px-3.5 py-3.5 text-[15px] leading-snug transition-colors [&_.meta]:text-xs ${
+      className={`w-full text-left surface-card rounded-[var(--radius-panel)] px-3 py-3 text-[15px] leading-snug transition-colors [&_.meta]:text-xs ${
         onClick ? 'cursor-pointer active:bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]/50' : ''
       } ${active ? 'ring-1 ring-[var(--border-strong)]' : ''} ${className}`}
     >
@@ -245,12 +245,12 @@ export function PageHeaderMobile({
   return (
     <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <h1 className="font-semibold tracking-tight leading-tight text-[22px] sm:text-2xl">
+        <h1 className="font-semibold tracking-tight leading-tight text-[var(--text-display)] md:text-[var(--text-xl,1.25rem)]">
           <span className="md:hidden line-clamp-2">{titleMobile ?? title}</span>
           <span className="hidden md:inline truncate">{title}</span>
         </h1>
         {subtitle && (
-          <p className="hidden sm:block text-[13px] text-[var(--text-secondary)] mt-1.5 leading-snug max-w-2xl">
+          <p className="hidden md:block text-[var(--text-label)] text-[var(--text-secondary)] mt-1 leading-snug max-w-2xl">
             {subtitle}
           </p>
         )}
@@ -262,6 +262,16 @@ export function PageHeaderMobile({
       )}
     </div>
   );
+}
+
+/** Alias — prefer PageHeader in new code (Linear page title). */
+export function PageHeader(props: {
+  title: string;
+  titleMobile?: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}) {
+  return <PageHeaderMobile {...props} />;
 }
 
 export function ActiveFilterChips({

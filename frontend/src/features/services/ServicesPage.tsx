@@ -825,7 +825,7 @@ export function ServicesPage({
       </header>
 
       {/* Mobile ticket cards */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3 phone-island-pad">
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
         {visibleRows.length === 0 && !loading ? (
           emptyTickets
         ) : (
