@@ -5,9 +5,9 @@ import {
   Maximize2,
   Minimize2,
   ShieldAlert,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
+import { Volume2 as Volume2Icon, VolumeX as VolumeXIcon } from 'lucide';
+import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import { api } from '../../api/client';
 import type { DeviceDto, FleetOverview, IncidentDto, OnDutyOperator } from '../../types';
 import {
@@ -255,11 +255,11 @@ export function NocPage({
                   title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
                   className="min-h-11 min-w-11 h-11 w-11 rounded-[var(--radius-panel)] btn-secondary inline-flex items-center justify-center cursor-pointer"
                 >
-                  {soundEnabled ? (
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                  )}
+                  <MorphIconToggle
+                    icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                    size={14}
+                    className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+                  />
                 </button>
                 <button
                   onClick={toggleFullscreen}
@@ -302,11 +302,11 @@ export function NocPage({
                 tvMode ? 'h-10 w-10' : 'h-11 w-11 md:h-8 md:w-8'
               } rounded-[var(--radius-panel)] md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
             >
-              {soundEnabled ? (
-                <Volume2 className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-emerald-500`} />
-              ) : (
-                <VolumeX className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-[var(--text-muted)]`} />
-              )}
+              <MorphIconToggle
+                icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                size={tvMode ? 16 : 14}
+                className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+              />
             </button>
             <button
               onClick={toggleFullscreen}

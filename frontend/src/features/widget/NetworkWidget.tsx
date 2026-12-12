@@ -5,10 +5,10 @@ import {
   ExternalLink,
   Maximize2,
   Minimize2,
-  Moon,
   ShieldAlert,
-  Sun,
 } from 'lucide-react';
+import { Moon as MoonIcon, Sun as SunIcon } from 'lucide';
+import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import type { DeviceDto, FleetOverview, IncidentDto } from '../../types';
 import { formatRelativeTime } from '../../components/ui/Primitives';
 
@@ -177,7 +177,7 @@ export function NetworkWidget({
             title="Cambiar tema"
             className="h-7 w-7 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
           >
-            {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
           </button>
           <a
             href="/"

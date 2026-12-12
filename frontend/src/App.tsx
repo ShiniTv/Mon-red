@@ -3,7 +3,6 @@ import {
   Activity,
   AlertTriangle,
   Bell,
-  BellOff,
   BookOpen,
   ClipboardList,
   FileText,
@@ -18,10 +17,16 @@ import {
   Terminal,
   Tv,
   UserCheck,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
-import { Moon as MoonIcon, Sun as SunIcon, X as XIcon } from 'lucide';
+import {
+  Bell as BellIcon,
+  BellOff as BellOffIcon,
+  Moon as MoonIcon,
+  Sun as SunIcon,
+  Volume2 as Volume2Icon,
+  VolumeX as VolumeXIcon,
+  X as XIcon,
+} from 'lucide';
 import { MorphIconToggle } from './components/ui/MorphIconToggle';
 import {
   isDocumentSection,
@@ -877,11 +882,11 @@ export function App() {
               title={soundEnabled ? 'Alarma sonora activa (clic para silenciar)' : 'Alarma sonora silenciada'}
               className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
             >
-              {soundEnabled ? (
-                <Volume2 className="w-3 h-3 text-emerald-500" />
-              ) : (
-                <VolumeX className="w-3 h-3 text-[var(--text-muted)]" />
-              )}
+              <MorphIconToggle
+                icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                size={12}
+                className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+              />
               {soundEnabled ? 'Audio ON' : 'Silencio'}
             </button>
             <button
@@ -889,11 +894,13 @@ export function App() {
               title="Notificaciones de escritorio"
               className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
             >
-              {notifPermission === 'granted' ? (
-                <Bell className="w-3 h-3 text-emerald-500" />
-              ) : (
-                <BellOff className="w-3 h-3 text-[var(--text-muted)]" />
-              )}
+              <MorphIconToggle
+                icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
+                size={12}
+                className={
+                  notifPermission === 'granted' ? 'text-emerald-500' : 'text-[var(--text-muted)]'
+                }
+              />
               {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
             </button>
           </div>
@@ -1131,11 +1138,11 @@ export function App() {
                     onClick={() => setSoundEnabled((s) => !s)}
                     className="flex-1 h-11 rounded-xl bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    {soundEnabled ? (
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
-                    ) : (
-                      <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    )}
+                    <MorphIconToggle
+                      icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                      size={14}
+                      className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+                    />
                     {soundEnabled ? 'Audio ON' : 'Silencio'}
                   </button>
                   <button
@@ -1143,11 +1150,15 @@ export function App() {
                     onClick={handleEnableNotifications}
                     className="flex-1 h-11 rounded-xl bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    {notifPermission === 'granted' ? (
-                      <Bell className="w-3.5 h-3.5 text-emerald-500" />
-                    ) : (
-                      <BellOff className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    )}
+                    <MorphIconToggle
+                      icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
+                      size={14}
+                      className={
+                        notifPermission === 'granted'
+                          ? 'text-emerald-500'
+                          : 'text-[var(--text-muted)]'
+                      }
+                    />
                     {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
                   </button>
                 </div>
