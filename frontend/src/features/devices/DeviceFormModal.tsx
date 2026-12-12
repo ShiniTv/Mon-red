@@ -476,7 +476,7 @@ export function DeviceFormModal({
           <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Monitoreo, Umbrales y SNMP
           </h4>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Field label="Método">
               <select
                 value={checkMethod}
@@ -717,19 +717,19 @@ export function DeviceFormModal({
                 Habilitar Escritorio Remoto (RDP)
               </label>
               {rdpEnabled && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="number"
                     value={rdpPort}
                     onChange={(e) => setRdpPort(Number(e.target.value))}
                     placeholder="3389"
-                    className="h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="h-11 sm:h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
                   />
                   <input
                     value={rdpUsername}
                     onChange={(e) => setRdpUsername(e.target.value)}
                     placeholder="DOMINIO\usuario"
-                    className="h-8 px-2.5 rounded-lg text-xs input-field"
+                    className="h-11 sm:h-8 px-2.5 rounded-lg text-xs input-field"
                   />
                 </div>
               )}
@@ -745,13 +745,13 @@ export function DeviceFormModal({
                 Habilitar SSH (Linux / Router / Switch)
               </label>
               {sshEnabled && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="number"
                     value={sshPort}
                     onChange={(e) => setSshPort(Number(e.target.value))}
                     placeholder="22"
-                    className="h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="h-11 sm:h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
                   />
                   <input
                     value={sshUsername}

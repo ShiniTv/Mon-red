@@ -3,6 +3,18 @@ import type { AppEnv, NavSection } from '../CommandPalette';
 /** Apple HIG default touch target (pt ≈ px on CSS). */
 export const TOUCH_MIN = 44;
 
+/** Minimum body text size on phone (px). */
+export const BODY_MIN = 14;
+
+/** Minimum input font-size on phone — prevents iOS auto-zoom. */
+export const INPUT_MIN = 16;
+
+/** Minimum metadata / secondary label size on phone (px). */
+export const META_MIN = 12;
+
+/** Minimum gap between adjacent touch targets (px). */
+export const GAP_TOUCH = 8;
+
 /** Tailwind `md` — phone shell below this. */
 export const MOBILE_BREAKPOINT_PX = 768;
 

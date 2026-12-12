@@ -21,7 +21,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { Menu as MenuIcon, Moon as MoonIcon, Sun as SunIcon, X as XIcon } from 'lucide';
+import { Moon as MoonIcon, Sun as SunIcon, X as XIcon } from 'lucide';
 import { MorphIconToggle } from './components/ui/MorphIconToggle';
 import {
   isDocumentSection,
@@ -205,6 +205,7 @@ export function App() {
   const [openTicketsCount, setOpenTicketsCount] = useState(0);
   const [scannerMounted, setScannerMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [headerMoreOpen, setHeaderMoreOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('mon-red-theme');
     if (saved) return saved === 'dark';
@@ -895,22 +896,22 @@ export function App() {
                 </span>
               </span>
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap pl-4 sm:pl-0">
+            <div className="flex items-center gap-2 flex-wrap pl-4 sm:pl-0">
               <button
                 onClick={() => navigateSection('incidents')}
-                className="h-8 sm:h-7 px-2.5 rounded-md bg-rose-500 text-white hover:bg-rose-600 text-[11px] font-medium cursor-pointer"
+                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-xl sm:rounded-md bg-rose-500 text-white hover:bg-rose-600 text-xs sm:text-[11px] font-medium cursor-pointer touch-manipulation"
               >
                 Atender ahora
               </button>
               <button
                 onClick={() => navigateSection('noc')}
-                className="h-8 sm:h-7 px-2.5 rounded-md btn-secondary text-[11px] cursor-pointer"
+                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-xl sm:rounded-md btn-secondary text-xs sm:text-[11px] cursor-pointer touch-manipulation"
               >
                 Abrir NOC
               </button>
               <button
                 onClick={() => setBannerDismissed(true)}
-                className="h-8 sm:h-7 px-2 rounded-md text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2 rounded-xl sm:rounded-md text-xs sm:text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
               >
                 Ocultar
               </button>
@@ -918,59 +919,86 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Header */}
+        {/* Mobile Header — brand + overflow + theme (nav via bottom tabs / Más) */}
         <header
           className={`${
             tvMode ? 'hidden' : 'md:hidden'
-          } min-h-12 px-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
+          } min-h-12 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer shrink-0"
-              title="Menú"
-              aria-label="Abrir menú"
-              aria-expanded={mobileNavOpen}
-            >
-              <MorphIconToggle icon={mobileNavOpen ? XIcon : MenuIcon} size={18} label="Menú" />
-            </button>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold truncate">MON-RED</div>
-              <div className="text-[10px] text-[var(--text-muted)] truncate">
-                {navItems.find((i) => i.id === section)?.label ?? ''}
-              </div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold truncate tracking-tight">MON-RED</div>
+            <div className="text-[11px] text-[var(--text-muted)] truncate">
+              {navItems.find((i) => i.id === section)?.label ?? ''}
             </div>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="relative flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() =>
-                switchAppEnv(appEnv === 'network' ? 'tickets' : 'network')
-              }
-              className="h-11 px-2.5 rounded-xl btn-secondary text-[10px] font-medium cursor-pointer"
-              title="Cambiar entorno Redes / Tickets"
+              onClick={() => setHeaderMoreOpen((o) => !o)}
+              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer touch-manipulation"
+              title="Más acciones"
+              aria-label="Más acciones del encabezado"
+              aria-expanded={headerMoreOpen}
             >
-              {appEnv === 'tickets' ? 'Tickets' : 'Redes'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer"
-              title="Buscar"
-              aria-label="Buscar"
-            >
-              <Search className="w-4 h-4" />
+              <MoreHorizontal className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer"
+              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer touch-manipulation"
               title="Tema"
               aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             >
               <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
             </button>
+            {headerMoreOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setHeaderMoreOpen(false)}
+                  aria-hidden
+                />
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-xl surface-elevated py-1.5 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      switchAppEnv(appEnv === 'network' ? 'tickets' : 'network');
+                      setHeaderMoreOpen(false);
+                    }}
+                    className="w-full min-h-11 px-3 text-left text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
+                  >
+                    Cambiar a {appEnv === 'tickets' ? 'Redes' : 'Tickets'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setHeaderMoreOpen(false);
+                      setCmdOpen(true);
+                    }}
+                    className="w-full min-h-11 px-3 text-left text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center gap-2 touch-manipulation"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    Buscar
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setHeaderMoreOpen(false);
+                      setMobileNavOpen(true);
+                    }}
+                    className="w-full min-h-11 px-3 text-left text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
+                  >
+                    Todas las secciones
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </header>
 
@@ -1340,25 +1368,29 @@ export function App() {
                     }
                     navigateSection(id);
                   }}
-                  className={`flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                  className={`flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation ${
                     active
                       ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-muted)]'
                   }`}
                 >
                   <Icon className={`w-5 h-5 ${active ? 'opacity-100' : 'opacity-80'}`} />
-                  <span className="text-[10px] font-medium leading-none">{meta.label}</span>
+                  <span className="text-[11px] font-medium leading-none">{meta.label}</span>
                 </button>
               );
             })}
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer text-[var(--text-muted)]"
+              className={`flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation ${
+                mobileNavOpen || !primaryTabs.includes(section)
+                  ? 'text-[var(--text-primary)]'
+                  : 'text-[var(--text-muted)]'
+              }`}
               aria-label="Más secciones"
             >
               <MoreHorizontal className="w-5 h-5 opacity-80" />
-              <span className="text-[10px] font-medium leading-none">Más</span>
+              <span className="text-[11px] font-medium leading-none">Más</span>
             </button>
           </nav>
         )}

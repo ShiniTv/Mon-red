@@ -367,19 +367,25 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] no-print overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 no-print">
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-[3px]"
         onClick={onClose}
       />
       <div
-        className={`relative z-10 w-full ${maxWidth} my-2 sm:my-0 max-h-[min(90vh,100dvh)] flex flex-col rounded-2xl surface-elevated overflow-hidden`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`relative z-10 w-full ${maxWidth} max-h-[90dvh] sm:max-h-[min(90vh,100dvh)] flex flex-col rounded-t-2xl sm:rounded-2xl surface-elevated overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0 overscroll-contain`}
       >
+        <div className="sm:hidden shrink-0 flex justify-center pt-2 pb-0.5" aria-hidden>
+          <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+        </div>
         <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-[var(--border-hairline)]">
           <h3 className="text-sm font-semibold tracking-tight truncate pr-3">{title}</h3>
           <button
             onClick={onClose}
-            className="h-11 w-11 sm:h-8 sm:w-8 -mr-2 sm:mr-0 rounded-xl sm:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center"
+            className="h-11 w-11 sm:h-8 sm:w-8 -mr-2 sm:mr-0 rounded-xl sm:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center touch-manipulation"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />

@@ -1248,11 +1248,11 @@ export function ServicesPage({
                   </div>
 
                   {canOperate && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => openEdit(detail)}
-                        className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer"
+                        className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                       >
                         Editar
                       </button>
@@ -1260,7 +1260,7 @@ export function ServicesPage({
                         <button
                           type="button"
                           onClick={() => handleQuickStatus(detail.id, 'in_progress')}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                         >
                           En progreso
                         </button>
@@ -1269,7 +1269,7 @@ export function ServicesPage({
                         <button
                           type="button"
                           onClick={() => handleQuickStatus(detail.id, 'closed')}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-primary text-xs cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-primary text-xs cursor-pointer touch-manipulation"
                         >
                           Cerrar
                         </button>
@@ -1278,7 +1278,7 @@ export function ServicesPage({
                         <button
                           type="button"
                           onClick={() => onSelectDevice(detail.device_id!)}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer"
+                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                         >
                           Ver equipo
                         </button>

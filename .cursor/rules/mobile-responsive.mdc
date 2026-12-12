@@ -1,0 +1,225 @@
+---
+description: "Equipo multidisciplinario y reglas maestras de arquitectura, UI/UX, diseño gráfico, responsive móvil/tablet, Rust + TypeScript y QA/Auditoría para adaptar software empresarial en Cursor AI."
+globs: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.css", "**/*.scss", "**/*.rs", "**/*.html"]
+alwaysApply: true
+---
+
+# Guía Maestra y Reglas para Cursor: Adaptación Responsive Móvil/Tablet de Software Empresarial (Rust + TypeScript)
+
+Este documento reúne el estándar operativo diseñado por un equipo multidisciplinario (Arquitectura Rust/TypeScript, Diseño Gráfico y UI, Diseño y Desarrollo UX, Especialistas en Software Empresarial Responsive, Analistas y QA/Auditores UI/UX). Está estructurado para usarse directamente como regla de proyecto en **Cursor** (`.cursor/rules/mobile-responsive.mdc` o `.cursorrules`).
+
+## 1. Cómo instalar y usar este documento en Cursor
+
+1. **Formato recomendado (Cursor moderno):** Crea la carpeta `.cursor/rules/` en la raíz de tu proyecto y guarda este archivo como `.cursor/rules/mobile-responsive.mdc`. El bloque YAML superior (`---` con `description`, `globs`, `alwaysApply: true`) permite que Cursor Agent Mode aplique estas reglas automáticamente.
+2. **Formato clásico:** Si prefieres un único archivo global, cópialo en la raíz de tu repositorio como `.cursorrules`.
+3. **División modular (opcional):** Si tu monorepo separa `backend/` (Rust) y `frontend/` (TypeScript), puedes dividir las secciones 5 y 6 en archivos `.mdc` separados con `globs: ["**/*.rs"]` y `globs: ["**/*.tsx", "**/*.css"]`.
+
+## 2. Equipo Multidisciplinario Virtual (Lentes de Revisión en Cursor)
+
+Cuando trabajes en una pantalla, endpoint o componente, evalúa cada cambio bajo estos 6 roles obligatorios:
+
+| Rol | Responsabilidad Principal | Pregunta de Control |
+| :--- | :--- | :--- |
+| **Arquitecto Rust (Backend / Core / Tauri)** | Contratos API ligeros, paginación, compresión, comandos no bloqueantes e insets nativos. | ¿Este endpoint envía solo los datos necesarios para una pantalla móvil en red lenta? |
+| **Especialista TypeScript & Frontend** | Tipado estricto, estados responsive, Container Queries, CSS Grid/Flex sin desbordamientos. | ¿Existen anchos fijos o contenedores sin `min-w-0` que rompan el viewport a `360px`? |
+| **Diseñador Gráfico & UI** | Jerarquía tipográfica fluida, contraste WCAG AA, tokens de diseño, espaciado y densidad visual. | ¿Se distingue la acción principal de las secundarias sin saturar la pantalla pequeña? |
+| **Diseñador & Desarrollador UX** | Ergonomía táctil (thumb zone), objetivos de toque, flujos en 1 columna y prevención de errores. | ¿Se puede operar con una mano sin hacer zoom ni tocar botones equivocados? |
+| **Analista de Software Empresarial** | Priorización de información crítica (tablas, formularios largos, filtros, dashboards) en móvil. | ¿El usuario en terreno o tablet puede completar su tarea crítica sin usar un PC? |
+| **QA, Tester & Auditor UI/UX** | Pruebas automatizadas en viewports reales (Playwright + Axe-core) y auditoría WCAG 2.2. | ¿Pasa `360px`, `390px`, `768px` y `1024px` con 0 scroll horizontal y 0 errores de accesibilidad? |
+
+## 3. Base de Conocimiento: Repositorios GitHub y Estándares de Referencia
+
+Las reglas de este documento se fundamentan en repositorios activos y estándares oficiales de la industria:
+
+- **Cursor Rules & Estructura `.mdc`:**
+  - [PatrickJS/awesome-cursorrules](https://github.com/PatrickJS/awesome-cursorrules) — Colección de referencia para reglas `.cursor/rules/*.mdc`, convenciones TypeScript/React/Tailwind y disciplina de código.
+  - [nedcodes-ok/cursorrules-collection](https://github.com/nedcodes-ok/cursorrules-collection) — Reglas probadas para `rust.mdc`, `typescript.mdc`, React, Tailwind CSS y `shadcn/ui` (incluye validación con `cursor-doctor`).
+  - [chand1012/cursorrules](https://github.com/chand1012/cursorrules) — Estándares de código limpio, calidad y reglas específicas para Rust y TypeScript.
+- **Sistemas de Diseño Empresarial y Patrones Responsive:**
+  - [unicef/design-system (Design Guidelines)](https://github.com/unicef/design-system/blob/master/design-guidelines.md) — Principios de diseño ligero para conexiones lentas, etiquetas explícitas, verbos de acción unívocos y accesibilidad universal.
+  - [carbon-design-system/carbon-website](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fcarbon-design-system%2Fcarbon-website) — Patrones empresariales de IBM para tablas densas, indicadores de estado y adaptación en breakpoints de tablet y móvil.
+  - [shadcn-ui/ui](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fshadcn-ui%2Fui) y [mateusz-wierzbicki/shadcndesign-free](https://github.com/mateusz-wierzbicki/shadcndesign-free) — Componentes mobile-first, accesibles y solución de desbordamiento en tablas (`min-w-0` en CSS Grid).
+  - [Hack23/cia-compliance-manager (UI/UX Skill)](https://github.com/Hack23/cia-compliance-manager/blob/main/.github/skills/ui-ux-design-system.md) — Estándar de diseño empresarial con breakpoints Tailwind (`sm: 640px`, `md: 768px`, `lg: 1024px`).
+- **Arquitectura Rust + TypeScript Multiplataforma:**
+  - [Arbarwings/tauri-v2-nextjs-monorepo](https://github.com/Arbarwings/tauri-v2-nextjs-monorepo) — Monorepo con Rust/Tauri v2, TypeScript, Tailwind y `shadcn/ui` compartiendo `packages/ui` entre Web, Desktop, iOS y Android.
+  - [gronxb/tauri-native](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fgronxb%2Ftauri-native) — Preservación de contratos TypeScript, comandos no bloqueantes en Rust y manejo de `safe-area` / status-bar insets en iOS y Android.
+- **QA, Testing Responsive y Accesibilidad:**
+  - [navikt/copilot (Playwright Testing Skill)](https://github.com/navikt/copilot/blob/main/skills/playwright-testing/SKILL.md) — Pruebas E2E con Playwright para navegación, formularios, responsive y accesibilidad con `@axe-core/playwright`.
+  - [22EMME/accessibility-smoke-test](https://github.com/22EMME/accessibility-smoke-test) — Auditoría automática WCAG 2.0/2.1/2.2 Nivel A/AA en viewports desktop y móvil (`--viewport both`).
+- **Estándares Oficiales:**
+  - **WCAG 2.2:** Criterio 2.5.8 (tamaño mínimo de objetivo `24x24` CSS px), Criterio 2.5.5 (recomendado `44x44` CSS px) y Criterio 1.3.4 (soporte obligatorio de orientación portrait y landscape).
+  - **Apple Human Interface Guidelines (HIG):** Mínimo `44x44 pt` para elementos táctiles.
+  - **Google Material Design 3:** Mínimo `48x48 dp` para elementos táctiles.
+
+## 4. Reglas de Diseño Gráfico, UI y Ergonomía Móvil (OBLIGATORIAS)
+
+Al generar o refactorizar cualquier archivo HTML, CSS, Tailwind o componente TSX, aplica estas reglas sin excepción:
+
+### 4.1. Configuración Base del Viewport, Mobile-First y Breakpoints
+- **Etiqueta `<meta name="viewport">` obligatoria:** Verifica que `index.html` o el layout raíz incluya `viewport-fit=cover` para habilitar áreas seguras en iOS/Android:
+  ```html
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  ```
+- **Escribe estilos base para móvil (`320px` – `639px`)** y escala hacia arriba con `min-width` (`sm: 640px`, `md: 768px`, `lg: 1024px`, `xl: 1280px`, `2xl: 1536px`). Nunca diseñes primero en `1440px` y luego intentes "encoger" con `max-width`.
+- **Viewports de prueba mínimos:** Todo componente debe funcionar sin romperse ni cortar texto desde `360px` de ancho (Android estándar) y `390px` (iOS estándar), pasando por `768px` (tablet vertical) hasta `1280px+` (desktop).
+- **Altura dinámica del viewport:** Usa `100dvh` (`min-h-dvh` en Tailwind) en lugar de `100vh` para evitar que la barra de direcciones del navegador móvil o el teclado virtual oculten botones inferiores.
+- **Safe Areas (Notch / Isla Dinámica / Barra de Gestos):** En headers fijos, barras inferiores y modales, respeta las áreas seguras del dispositivo:
+  ```css
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  ```
+
+### 4.2. Ergonomía Táctil y Objetivos de Toque (Touch Targets)
+- **Tamaño mínimo interactivo:** Todo botón, enlace de navegación, checkbox, radio, switch o icono clickeable debe medir al menos **`44x44px`** (recomendado `48x48px` en acciones primarias). Si el icono visual mide `20x20px`, envuélvelo en un contenedor con padding suficiente (`min-w-[44px] min-h-[44px] flex items-center justify-center`).
+- **Separación entre botones:** Mantén al menos `8px` (`gap-2`) entre elementos táctiles adyacentes para evitar toques accidentales.
+- **Zona del pulgar (Thumb Zone):** Ubica las acciones primarias frecuentes (guardar, crear, navegar entre módulos) en la mitad inferior de la pantalla en móvil (`sticky bottom-0` o Bottom Navigation Bar). Deja acciones destructivas (eliminar, cerrar sesión) lejos de las acciones de confirmación.
+- **Control de `:hover` y gestos táctiles:** Envuelve efectos puramente de ratón en `@media (hover: hover)` y usa `active:scale-[0.98]` para feedback táctil inmediato. Añade `touch-action: manipulation` en botones para eliminar retrasos de toque y `overscroll-behavior: contain` en drawers/modales para evitar que el scroll arrastre el fondo.
+
+### 4.3. Tipografía, Color y Contraste
+- **Tipografía fluida:** Usa `clamp()` o escalas Tailwind (`text-base` mínimo `16px` para cuerpo de texto en móvil; nunca bajes de `14px` en metadatos y nunca bajes de `12px` en etiquetas secundarias).
+- **Prevención de auto-zoom en iOS:** Todos los `<input>`, `<select>` y `<textarea>` deben tener **`font-size: 16px` (`text-base`)** o superior en móvil; valores menores provocan zoom automático molesto en Safari iOS.
+- **Contraste WCAG AA:** Mantén un contraste mínimo de `4.5:1` para texto normal y `3:1` para texto grande e iconos de estado.
+- **Etiquetas unívocas:** Usa verbos de acción claros en botones (`Guardar factura`, `Crear orden`) en lugar de términos genéricos (`Enviar`, `Procesar`), siguiendo la guía de [unicef/design-system](https://github.com/unicef/design-system/blob/master/design-guidelines.md).
+
+## 5. Reglas UX: Adaptación de Software Empresarial a Móvil y Tablet
+
+El software empresarial suele fallar en móvil porque intenta meter interfaces de escritorio (tablas de 12 columnas, sidebars permanentes, formularios de 4 columnas) en `375px`. Aplica estas transformaciones obligatorias:
+
+### 5.1. Tablas de Datos Empresariales (Data Tables)
+Nunca dejes una `<table>` desbordando toda la página en móvil. Aplica uno de estos dos patrones según el caso:
+
+1. **Patrón Card List (Recomendado para `< 768px`):** En móvil, transforma cada fila de la tabla en una tarjeta (`Card`) apilada verticalmente con:
+   - Encabezado: Identificador principal + Badge de estado (arriba a la derecha).
+   - Cuerpo: Máximo 3–4 pares `Etiqueta: Valor` en grid de 2 columnas.
+   - Pie: Menú de acciones (`...`) o botón de acción principal de ancho completo.
+2. **Patrón Scroll Horizontal Contenedor (Para tablas comparativas o Tablet `768px`–`1023px`):**
+   - Envuelve la tabla en `overflow-x-auto w-full`.
+   - **Regla crítica de CSS Grid/Flex:** Si la tabla está dentro de un contenedor `grid` o `flex`, el padre directo del wrapper de la tabla **debe tener `min-w-0`** (`className="min-w-0"`), de lo contrario la tabla forzará el ancho de toda la pantalla y romperá el layout móvil.
+   - Fija la primera columna (`sticky left-0 bg-background z-10`) si es el identificador clave del registro.
+
+### 5.2. Navegación Multi-Dispositivo
+- **Desktop (`>= 1024px`):** Sidebar lateral izquierdo expandido (`240px`–`280px`) + Header superior con búsqueda global y perfil.
+- **Tablet (`768px` – `1023px`):** Rail de navegación colapsado (`64px`–`72px` solo iconos con tooltip) o Drawer deslizable.
+- **Móvil (`< 768px`):**
+  - Oculta el Sidebar fijo.
+  - Usa una **Bottom Navigation Bar** fija con máximo **4 o 5 destinos principales** (icono + etiqueta corta debajo).
+  - Agrupa los módulos secundarios en un **Drawer / Sheet lateral** accesible desde el botón de menú (`44x44px`).
+  - Reemplaza breadcrumbs largos por un botón claro de `← Volver` con el título de la vista actual.
+
+### 5.3. Formularios Empresariales Complejos
+- **Columna única en móvil:** Usa `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`. Todos los campos ocupan el `100%` del ancho en móvil.
+- **Formularios largos:** Divide formularios de más de 6–8 campos en pasos (**Stepper / Wizard**) o **Acordeones** colapsables con indicador de progreso y validación por paso.
+- **Teclados virtuales optimizados:** Especifica siempre `inputMode` y `type` correctos (`inputMode="numeric"`, `inputMode="decimal"`, `type="email"`, `type="tel"`, `autoComplete="off"` o el token estándar correspondiente).
+- **Barra de guardado fija:** En formularios de edición largos, mantén los botones `Cancelar` y `Guardar cambios` visibles en una barra inferior fija (`sticky bottom-0`) con fondo sólido y sombra sutil.
+
+### 5.4. Modales, Drawers y Filtros
+- **Modales:** En desktop usa Dialog centrado; en móvil (`< 640px`) renderízalo como **Bottom Sheet** (deslizable desde abajo) o modal de pantalla completa (`h-dvh w-full rounded-none`).
+- **Paneles de filtros:** En móvil, colapsa los filtros detrás de un botón `Filtros (N)` que abra un Bottom Sheet con botón `Aplicar filtros`, evitando ocupar la mitad superior de la pantalla antes de mostrar los datos.
+
+## 6. Reglas de Arquitectura y Código: Rust + TypeScript
+
+### 6.1. Rust (Backend Web: Axum / Actix-web / Rocket o Core Tauri v2)
+- **Paginación y Payloads Ligeros:** Todo endpoint de listado (`GET /api/...`) debe aceptar parámetros de paginación (`page`, `limit`, `cursor`) y filtros en servidor. Nunca devuelvas miles de registros sin paginar pensando que el navegador móvil los filtrará en memoria.
+- **DTOs específicos o proyecciones:** Si una vista móvil solo muestra 4 campos en tarjetas y el detalle completo tiene 30, separa el DTO de resumen (`SummaryDto`) del DTO de detalle (`DetailDto`) para ahorrar ancho de banda y batería en redes móviles. Mantén consistencia estricta con `#[serde(rename_all = "camelCase")]` para que TypeScript consuma contratos predecibles.
+- **Compresión y Caching:** Habilita compresión HTTP (`tower_http::compression::CompressionLayer` en Axum o middleware equivalente) y cabeceras `ETag` / `Cache-Control` apropiadas.
+- **Comandos Tauri v2 (si aplica):** Mantén los comandos `#[tauri::command]` asíncronos y no bloqueantes. Nunca bloquees el hilo principal de UI. Usa contratos tipados compartidos (por ejemplo, `ts-rs` o `specta`) para que TypeScript refleje exactamente las estructuras Rust sin desincronización.
+
+### 6.2. TypeScript & Frontend (React / Next.js / Svelte / Vite + Tailwind CSS)
+- **Prohibición de parches destructivos:** Nunca uses `overflow-x: hidden` en `html` o `body` para ocultar un layout roto. Identifica y corrige el elemento que desborda (usualmente imágenes sin `max-w-full`, texto largo sin `break-words` / `truncate`, o hijos de `flex`/`grid` sin `min-w-0`).
+- **Container Queries (`@container`):** Para tarjetas, widgets de dashboard y paneles reutilizables, prefiere Container Queries (`@container` en el padre y `@md:grid-cols-2` en el hijo) además de media queries globales, para que el componente se adapte tanto si vive en una columna estrecha como en pantalla completa.
+- **Hooks de Viewport Seguros (SSR/CSR):** Si necesitas lógica condicional en TypeScript (ej. renderizar `<MobileCardList />` vs `<DesktopDataTable />`), usa `window.matchMedia` en un hook tipado con limpieza de listeners y manejo seguro de hidratación, o mejor aún, resuélvelo con CSS responsive (`hidden md:block` / `block md:hidden`) cuando el DOM sea ligero para evitar parpadeos (CLS).
+- **Estados obligatorios en toda vista:** Todo componente que consuma datos de Rust debe implementar explícitamente 4 estados adaptados a móvil:
+  1. `Loading` (Skeleton responsive que respete la altura final para evitar Layout Shift).
+  2. `Empty` (Estado vacío con ilustración/icono claro y botón CTA grande).
+  3. `Error` (Mensaje comprensible en lenguaje humano + botón `Reintentar` de `>= 44px`).
+  4. `Success` (Datos renderizados).
+
+## 7. Checklist de Auditoría UI/UX y Pruebas Automatizadas (QA)
+
+Antes de dar por terminada cualquier tarea de frontend o refactorización responsive en Cursor, verifica cada punto de esta lista y ejecuta las pruebas automatizadas.
+
+### 7.1. Checklist de Auditoría Manual / Visual
+- [ ] **Cero scroll horizontal:** `document.documentElement.scrollWidth <= window.innerWidth` en `360x800`, `390x844`, `768x1024` y `1280x800`.
+- [ ] **Touch Targets:** Todos los elementos interactivos miden `>= 44x44px` en móvil y tienen separación `>= 8px`.
+- [ ] **Tablas y Listas:** Ninguna tabla rompe el ancho del viewport; en móvil `< 768px` usa Cards o contenedor scrollable con `min-w-0`.
+- [ ] **Formularios:** Campos en 1 columna en móvil, fuente `>= 16px` en inputs, teclado (`inputMode`) correcto y botón de guardado accesible.
+- [ ] **Navegación y Modales:** Sidebar reemplazado por Bottom Bar / Drawer en móvil; modales convertidos en Bottom Sheet o pantalla completa.
+- [ ] **Orientación y Zoom:** El contenido sigue siendo legible y usable en orientación horizontal (landscape) y con zoom de texto al `200%`.
+
+### 7.2. Plantilla de Test E2E Responsive y Accesibilidad (Playwright + Axe-core)
+Crea o actualiza pruebas en `tests/e2e/responsive-a11y.spec.ts` siguiendo el patrón de [navikt/copilot](https://github.com/navikt/copilot/blob/main/skills/playwright-testing/SKILL.md) y [22EMME/accessibility-smoke-test](https://github.com/22EMME/accessibility-smoke-test):
+
+```typescript
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const VIEWPORTS = [
+  { name: 'mobile-android', width: 360, height: 800 },
+  { name: 'mobile-ios', width: 390, height: 844 },
+  { name: 'tablet-portrait', width: 768, height: 1024 },
+  { name: 'desktop', width: 1280, height: 800 },
+];
+
+for (const vp of VIEWPORTS) {
+  test.describe(`Auditoría Responsive & WCAG 2.2 - ${vp.name} (${vp.width}x${vp.height})`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test('Sin desbordamiento horizontal y accesibilidad WCAG AA sin violaciones', async ({ page }) => {
+      await page.goto('/');
+      await page.waitForLoadState('networkidle');
+
+      // 1. Verificar ausencia de scroll horizontal accidental
+      const hasHorizontalOverflow = await page.evaluate(() => {
+        return document.documentElement.scrollWidth > window.innerWidth;
+      });
+      expect(hasHorizontalOverflow, `Desbordamiento horizontal detectado en ${vp.name}`).toBe(false);
+
+      // 2. Verificar tamaño mínimo táctil en controles (eximiendo enlaces inline dentro de párrafos según WCAG 2.2)
+      if (vp.width < 1024) {
+        const smallTargets = await page.evaluate(() => {
+          const interactive = Array.from(
+            document.querySelectorAll('button, input, select, [role="button"], nav a')
+          );
+          return interactive
+            .filter((el) => {
+              const rect = el.getBoundingClientRect();
+              const style = window.getComputedStyle(el);
+              if (rect.width === 0 || rect.height === 0 || style.display === 'none') return false;
+              return rect.width < 44 || rect.height < 44;
+            })
+            .map((el) => ({
+              tag: el.tagName,
+              text: el.textContent?.trim().slice(0, 30),
+              width: Math.round(el.getBoundingClientRect().width),
+              height: Math.round(el.getBoundingClientRect().height),
+            }));
+        });
+        expect(smallTargets, `Objetivos táctiles menores a 44x44px: ${JSON.stringify(smallTargets)}`).toEqual([]);
+      }
+
+      // 3. Auditoría automática de accesibilidad con axe-core
+      const axeResults = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(axeResults.violations).toEqual([]);
+    });
+  });
+}
+```
+
+## 8. Prompt Maestro para Usar en Cursor Chat / Composer
+
+Copia y pega este prompt en Cursor cada vez que quieras que audite y refactorice un módulo o pantalla de tu sistema Rust + TypeScript para móvil y tablet:
+
+```text
+Actúa como un equipo multidisciplinario compuesto por: Arquitecto Rust/TypeScript, Diseñador UI/UX, Especialista en Software Empresarial Responsive y Auditor QA de Accesibilidad (WCAG 2.2).
+
+Tu objetivo es auditar y refactorizar el módulo/componente seleccionado siguiendo estrictamente nuestras reglas en `.cursor/rules/mobile-responsive.mdc`:
+
+1. **Diagnóstico inicial:** Lista todos los problemas que impiden que esta vista funcione bien en móvil (360px/390px) y tablet (768px): desbordamientos horizontales, falta de `min-w-0`, tablas no adaptadas, botones < 44x44px, inputs < 16px, modales que no son Bottom Sheet o payloads de Rust sin paginación.
+2. **Plan de adaptación:** Propón la transformación exacta (ej. tabla a Card List en `< 768px`, sidebar a Bottom Nav/Drawer, formulario a 1 columna con barra inferior fija).
+3. **Implementación limpia:** Aplica los cambios en TypeScript/CSS/Tailwind (mobile-first) y, si el endpoint en Rust envía datos excesivos o sin paginar, ajusta también el DTO/paginación en Rust manteniendo contratos tipados.
+4. **Verificación:** Genera o actualiza el test de Playwright + axe-core para validar que no haya scroll horizontal, que los touch targets cumplan >= 44x44px y que no existan violaciones WCAG 2.2 AA en móvil, tablet y desktop.
+```

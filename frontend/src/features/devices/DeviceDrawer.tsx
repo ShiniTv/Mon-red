@@ -337,12 +337,12 @@ export function DeviceDrawer({
               <DeviceTypeBadge type={dev.device_type} />
             </div>
             {canOperate && (
-              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={handlePingNow}
                   disabled={checking}
                   title="Ejecutar ping / servicios / SNMP ahora"
-                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                   Sondear
@@ -351,7 +351,7 @@ export function DeviceDrawer({
                   type="button"
                   onClick={() => handleDiagnose('ping')}
                   disabled={diagTool !== null}
-                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                 >
                   {diagTool === 'ping' ? 'Ping…' : 'Ping'}
                 </button>
@@ -359,7 +359,7 @@ export function DeviceDrawer({
                   type="button"
                   onClick={() => handleDiagnose('traceroute')}
                   disabled={diagTool !== null}
-                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                 >
                   {diagTool === 'traceroute' ? 'Ruta…' : 'Ruta'}
                 </button>
@@ -370,27 +370,32 @@ export function DeviceDrawer({
                       ? 'Reanudar monitoreo'
                       : 'Pausar en modo mantenimiento'
                   }
-                  className="h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   {dev.status === 'maintenance' ? (
                     <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
                   ) : (
                     <PauseCircle className="w-3.5 h-3.5" />
                   )}
+                  <span className="sm:hidden text-xs">
+                    {dev.status === 'maintenance' ? 'Reanudar' : 'Pausar'}
+                  </span>
                 </button>
                 <button
                   onClick={() => onEdit(dev)}
                   title="Editar ficha"
-                  className="h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
+                  <span className="sm:hidden text-xs">Editar</span>
                 </button>
                 <button
                   onClick={handleDelete}
                   title="Eliminar equipo"
-                  className="h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                  className="h-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 text-rose-500 cursor-pointer touch-manipulation"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
+                  <span className="sm:hidden text-xs">Eliminar</span>
                 </button>
               </div>
             )}
@@ -403,8 +408,8 @@ export function DeviceDrawer({
             </pre>
           )}
 
-          {/* Live Metrics */}
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* Live Metrics — 1 col on phone */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <MetricMini
               label="Latencia / Jitter"
               value={dev.last_latency_ms != null ? `${dev.last_latency_ms.toFixed(1)} ms` : '—'}
@@ -1134,10 +1139,10 @@ export function DeviceDrawer({
 
 function MetricMini({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="p-3 rounded-xl surface-card">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+    <div className="p-3.5 rounded-xl surface-card">
+      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
       <div className="text-base font-semibold font-mono-num mt-1">{value}</div>
-      <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">{sub}</div>
+      <div className="text-xs text-[var(--text-muted)] line-clamp-2 mt-0.5">{sub}</div>
     </div>
   );
 }

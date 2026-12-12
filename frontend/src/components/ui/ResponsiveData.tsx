@@ -176,36 +176,44 @@ export function SegmentedTabs<T extends string>({
   value,
   onChange,
   className = '',
+  variant = 'default',
 }: {
   tabs: Array<{ id: T; label: string; badge?: number | string | null }>;
   value: T;
   onChange: (id: T) => void;
   className?: string;
+  /** compact: phone shows ≤3 labels with shorter chrome; still scrollable if more */
+  variant?: 'default' | 'compact';
 }) {
+  const compact = variant === 'compact';
   return (
     <div
-      className={`shrink-0 flex flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:thin] pb-0.5 ${className}`}
+      className={`shrink-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden pb-0.5 ${className}`}
       role="tablist"
     >
       {tabs.map((tab) => {
         const active = value === tab.id;
+        const label =
+          compact && tab.label.length > 14 ? `${tab.label.slice(0, 12)}…` : tab.label;
         return (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={active}
+            title={tab.label}
             onClick={() => onChange(tab.id)}
-            className={`snap-start shrink-0 h-10 md:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`snap-start shrink-0 min-h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
               active
                 ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            {tab.label}
+            {compact ? <span className="md:hidden">{label}</span> : null}
+            <span className={compact ? 'hidden md:inline' : undefined}>{tab.label}</span>
             {tab.badge != null && tab.badge !== '' && (
               <span
-                className={`font-mono-num text-[10px] ${
+                className={`font-mono-num text-xs ${
                   active ? 'opacity-75' : 'text-[var(--text-muted)]'
                 }`}
               >
@@ -221,17 +229,23 @@ export function SegmentedTabs<T extends string>({
 
 export function PageHeaderMobile({
   title,
+  titleMobile,
   subtitle,
   actions,
 }: {
   title: string;
+  /** Shorter title shown below md */
+  titleMobile?: string;
   subtitle?: string;
   actions?: React.ReactNode;
 }) {
   return (
     <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight truncate">{title}</h1>
+        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">
+          <span className="md:hidden">{titleMobile ?? title}</span>
+          <span className="hidden md:inline">{title}</span>
+        </h1>
         {subtitle && (
           <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">{subtitle}</p>
         )}

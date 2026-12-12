@@ -141,6 +141,26 @@ body,
   }
 }
 
+/* Kill 300ms tap delay; prefer intentional presses */
+.touch-manipulation,
+button,
+[role='button'],
+a {
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  /* Hover-only polish lives under this media query in components */
+}
+
+/* Soften scrollbars on phone; keep thin desktop chrome */
+@media (max-width: 767px) {
+  ::-webkit-scrollbar {
+    width: 3px;
+    height: 3px;
+  }
+}
+
 /* Hide scrollbar but keep scroll for chip/tab rails */
 .scroll-rail {
   overflow-x: auto;
