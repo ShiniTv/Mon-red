@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Monitor,
+  ChevronUp,
   MoreHorizontal,
   Radar,
   Search,
@@ -206,6 +207,7 @@ export function App() {
   const [scannerMounted, setScannerMounted] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [headerMoreOpen, setHeaderMoreOpen] = useState(false);
+  const [islandExpanded, setIslandExpanded] = useState(false);
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('mon-red-theme');
     if (saved) return saved === 'dark';
@@ -919,20 +921,12 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Header — quiet chrome (blur + ghost controls) */}
+        {/* Mobile Header — actions only; brand + section live in the island */}
         <header
           className={`${
             tvMode ? 'hidden' : 'md:hidden'
-          } phone-header min-h-[3.25rem] px-4 flex items-center justify-between gap-3 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
+          } phone-header min-h-[3rem] px-3 flex items-center justify-end gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
         >
-          <div className="min-w-0 flex items-baseline gap-2">
-            <span className="text-[17px] font-semibold tracking-tight truncate leading-none">
-              MON-RED
-            </span>
-            <span className="text-[13px] text-[var(--text-secondary)] truncate leading-none">
-              {navItems.find((i) => i.id === section)?.label ?? ''}
-            </span>
-          </div>
           <div className="relative flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -992,6 +986,7 @@ export function App() {
                     role="menuitem"
                     onClick={() => {
                       setHeaderMoreOpen(false);
+                      setIslandExpanded(false);
                       setMobileNavOpen(true);
                     }}
                     className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
@@ -1349,58 +1344,100 @@ export function App() {
           )}
         </main>
 
-        {/* Native-feel primary bottom tabs (phone only) */}
+        {/* Dynamic island — floating; brand + section; icon → dashboard */}
         {!tvMode && (
-          <nav
-            className="md:hidden phone-tabbar shrink-0 flex items-stretch no-print pb-[env(safe-area-inset-bottom)]"
-            aria-label="Navegación principal"
-          >
-            {primaryTabs.map((id) => {
-              const meta = tabMeta[id];
-              if (!meta) return null;
-              const Icon = meta.icon;
-              const active = section === id;
-              return (
+          <div className="md:hidden phone-island-dock no-print" aria-label="Navegación">
+            {islandExpanded && (
+              <>
                 <button
-                  key={id}
                   type="button"
-                  data-active={active}
-                  onClick={() => {
-                    if (id === 'services' || id === 'ticketsDashboard') {
-                      setServicesDeviceFilter(null);
-                    }
-                    navigateSection(id);
-                  }}
-                  className="phone-tab flex-1 min-h-[3.25rem] flex flex-col items-center justify-center gap-1 cursor-pointer touch-manipulation"
-                >
-                  <span
-                    className={`inline-flex items-center justify-center rounded-full px-3 py-0.5 ${
-                      active ? 'bg-[var(--bg-hover)]' : ''
-                    }`}
+                  className="fixed inset-0 z-0 bg-transparent"
+                  style={{ pointerEvents: 'auto' }}
+                  aria-label="Cerrar atajos"
+                  onClick={() => setIslandExpanded(false)}
+                />
+                <nav className="phone-island-rail relative z-10" aria-label="Atajos">
+                  {primaryTabs.map((id) => {
+                    const meta = tabMeta[id];
+                    if (!meta) return null;
+                    const Icon = meta.icon;
+                    const active = section === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-active={active}
+                        className="phone-island-rail-btn"
+                        onClick={() => {
+                          if (id === 'services' || id === 'ticketsDashboard') {
+                            setServicesDeviceFilter(null);
+                          }
+                          navigateSection(id);
+                          setIslandExpanded(false);
+                        }}
+                      >
+                        <Icon className="w-4 h-4" />
+                        <span>{meta.label}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="phone-island-rail-btn"
+                    data-active={mobileNavOpen || !primaryTabs.includes(section)}
+                    onClick={() => {
+                      setIslandExpanded(false);
+                      setMobileNavOpen(true);
+                    }}
                   >
-                    <Icon className="phone-tab-icon" />
-                  </span>
-                  <span className="phone-tab-label">{meta.label}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              data-active={mobileNavOpen || !primaryTabs.includes(section)}
-              onClick={() => setMobileNavOpen(true)}
-              className="phone-tab flex-1 min-h-[3.25rem] flex flex-col items-center justify-center gap-1 cursor-pointer touch-manipulation"
-              aria-label="Más secciones"
-            >
-              <span
-                className={`inline-flex items-center justify-center rounded-full px-3 py-0.5 ${
-                  mobileNavOpen || !primaryTabs.includes(section) ? 'bg-[var(--bg-hover)]' : ''
-                }`}
+                    <MoreHorizontal className="w-4 h-4" />
+                    <span>Más</span>
+                  </button>
+                </nav>
+              </>
+            )}
+            <div className="phone-island relative z-10" role="navigation">
+              <button
+                type="button"
+                className="phone-island-home"
+                title="Ir al inicio"
+                aria-label="Ir al dashboard de inicio"
+                onClick={() => {
+                  const home = appEnv === 'tickets' ? 'ticketsDashboard' : 'overview';
+                  setServicesDeviceFilter(null);
+                  setIslandExpanded(false);
+                  navigateSection(home);
+                }}
               >
-                <MoreHorizontal className="phone-tab-icon" />
-              </span>
-              <span className="phone-tab-label">Más</span>
-            </button>
-          </nav>
+                <Activity className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                className="phone-island-meta"
+                aria-expanded={islandExpanded}
+                aria-label={`MON-RED, ${navItems.find((i) => i.id === section)?.label ?? 'sección'}. Abrir atajos`}
+                onClick={() => setIslandExpanded((v) => !v)}
+              >
+                <span className="phone-island-brand">MON-RED</span>
+                <span className="phone-island-section">
+                  {navItems.find((i) => i.id === section)?.label ?? '—'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="phone-island-more"
+                data-open={islandExpanded || mobileNavOpen}
+                aria-label={islandExpanded ? 'Cerrar atajos' : 'Abrir atajos de navegación'}
+                onClick={() => setIslandExpanded((v) => !v)}
+              >
+                <ChevronUp
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    islandExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
@@ -1475,7 +1512,7 @@ export function App() {
       />
 
       {/* Minimalist Toasts */}
-      <div className="fixed bottom-[max(4.5rem,calc(3.5rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
+      <div className="fixed bottom-[max(5.5rem,calc(4.75rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
         {toasts.map((t) => (
           <div
             key={t.id}

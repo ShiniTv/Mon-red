@@ -108,9 +108,9 @@ button:active:not(:disabled),
   -webkit-overflow-scrolling: touch;
 }
 
-/* Bottom tab bar clearance on phone staff shell */
+/* Floating dynamic-island clearance on phone staff shell */
 .pb-mobile-tab {
-  padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
   .pb-mobile-tab {
@@ -131,34 +131,163 @@ button:active:not(:disabled),
   border-bottom: 1px solid var(--border-hairline);
 }
 
-.phone-tabbar {
+/* Dynamic island — floating ops chrome (Instagram-inspired) */
+.phone-island-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.875rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.phone-island {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: min(100%, 22.5rem);
+  min-height: 3.25rem;
+  padding: 0.375rem;
+  border-radius: 9999px;
   background: var(--chrome-bg);
   -webkit-backdrop-filter: var(--chrome-blur);
   backdrop-filter: var(--chrome-blur);
-  border-top: 1px solid var(--border-hairline);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-elevated);
 }
 
-.phone-tab {
-  position: relative;
-  color: var(--text-muted);
-  transition: color 140ms ease;
+.dark .phone-island {
+  background: rgba(20, 20, 22, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
-.phone-tab[data-active='true'] {
+.phone-island-home {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  border: none;
+}
+
+.phone-island-home:active {
+  transform: scale(0.96);
+}
+
+.phone-island-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0 0.25rem;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: inherit;
+}
+
+.phone-island-brand {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   color: var(--text-primary);
 }
 
-.phone-tab-icon {
-  width: 1.375rem;
-  height: 1.375rem;
-  stroke-width: 1.75;
+.phone-island-section {
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.phone-tab-label {
-  font-size: var(--text-caption);
+.phone-island-more {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: none;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.phone-island-more[data-open='true'] {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.phone-island-rail {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  width: min(100%, 22.5rem);
+  padding: 0.375rem;
+  border-radius: 1.25rem;
+  background: var(--chrome-bg);
+  -webkit-backdrop-filter: var(--chrome-blur);
+  backdrop-filter: var(--chrome-blur);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-elevated);
+}
+
+.phone-island-rail-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: none;
+  border-radius: 0.875rem;
+  background: transparent;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 0.25rem 0.125rem;
+}
+
+.phone-island-rail-btn[data-active='true'] {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.phone-island-rail-btn span {
+  font-size: 0.625rem;
   font-weight: 500;
   letter-spacing: 0.01em;
-  line-height: 1.1;
+  line-height: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .phone-header-btn {
