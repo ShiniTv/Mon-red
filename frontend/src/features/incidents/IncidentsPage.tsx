@@ -589,16 +589,20 @@ export function IncidentsPage({
       />
 
       {/* Sub-tabs: sheet on phone, segmented on md+ */}
-      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2">
-        <div className="md:hidden">
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 space-y-2">
+        <div className="md:hidden flex items-center gap-2">
           <FilterTriggerButton
-            label="Sección"
+            label={`Sección · ${incidentTabs.find((t) => t.id === subTab)?.label ?? subTab}`}
             onClick={() => setSectionSheetOpen(true)}
             activeCount={0}
           />
-          <div className="mt-1.5 text-xs text-[var(--text-muted)]">
-            {incidentTabs.find((t) => t.id === subTab)?.label ?? subTab}
-          </div>
+          {subTab === 'incidents' && (
+            <FilterTriggerButton
+              label="Filtros"
+              onClick={() => setFiltersSheetOpen(true)}
+              activeCount={(filter !== 'active' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0)}
+            />
+          )}
         </div>
         <div className="hidden md:block">
           <SegmentedTabs tabs={incidentTabs} value={subTab} onChange={setSubTab} />
@@ -609,13 +613,6 @@ export function IncidentsPage({
       {subTab === 'incidents' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex flex-col gap-2">
-            <div className="md:hidden flex items-center gap-2">
-              <FilterTriggerButton
-                label="Filtros"
-                onClick={() => setFiltersSheetOpen(true)}
-                activeCount={(filter !== 'active' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0)}
-              />
-            </div>
             <ActiveFilterChips
               chips={[
                 ...(filter !== 'active'
