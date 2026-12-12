@@ -272,7 +272,7 @@ export function TopologyPage({
   const [loading, setLoading] = useState(true);
   const [siteFilter, setSiteFilter] = useState<string>('all');
   const [zoom, setZoom] = useState(1);
-  const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
+  const [mobileView, setMobileView] = useState<'map' | 'list'>('list');
   const canvasRef = useRef<HTMLDivElement>(null);
   const fitZoomRef = useRef(1);
   const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);

@@ -115,14 +115,14 @@ export function CommandPalette({
   const showNetworkDevices = appEnv === 'network' && devices.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[14vh] px-4 no-print">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[max(1rem,env(safe-area-inset-top))] sm:pt-[min(14vh,6rem)] px-3 sm:px-4 pb-[env(safe-area-inset-bottom)] no-print overflow-y-auto">
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-[3px]"
         onClick={() => onOpenChange(false)}
       />
-      <div className="relative z-10 w-full max-w-[580px] rounded-2xl surface-elevated overflow-hidden">
-        <Command label="Paleta de comandos MON-RED">
-          <div className="flex items-center gap-2.5 px-4 border-b border-[var(--border-hairline)]">
+      <div className="relative z-10 w-full max-w-[580px] my-2 rounded-2xl surface-elevated overflow-hidden max-h-[min(85dvh,640px)] flex flex-col">
+        <Command label="Paleta de comandos MON-RED" className="flex flex-col min-h-0 max-h-[min(85dvh,640px)]">
+          <div className="shrink-0 flex items-center gap-2.5 px-4 border-b border-[var(--border-hairline)]">
             <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <Command.Input
               autoFocus
@@ -131,13 +131,13 @@ export function CommandPalette({
                   ? 'Ir a una sección de tickets o reportes...'
                   : 'Buscar equipo por nombre, IP, sede o ir a una sección...'
               }
-              className="w-full h-12 bg-transparent text-sm outline-none placeholder:text-[var(--text-muted)]"
+              className="w-full h-12 bg-transparent text-base sm:text-sm outline-none placeholder:text-[var(--text-muted)]"
             />
             <kbd className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[var(--text-muted)] font-mono-num">
               ESC
             </kbd>
           </div>
-          <Command.List className="max-h-[380px] overflow-y-auto p-2">
+          <Command.List className="flex-1 min-h-0 max-h-[min(60dvh,380px)] overflow-y-auto overscroll-contain p-2">
             <Command.Empty className="py-8 text-center text-xs text-[var(--text-muted)]">
               No se encontraron coincidencias.
             </Command.Empty>

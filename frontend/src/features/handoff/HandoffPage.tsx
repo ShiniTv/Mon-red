@@ -93,7 +93,7 @@ export function HandoffPage({
     buildFallbackSummary(openIncidents, [], sla);
 
   return (
-    <div className="h-full min-h-0 flex flex-col gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col gap-4 overflow-y-auto md:overflow-hidden overscroll-contain">
       <PageHeaderMobile
         title="Pase de turno"
         subtitle="Resumen operativo para relevo: incidentes abiertos, riesgo SLA y operadores de guardia."
@@ -157,16 +157,16 @@ export function HandoffPage({
         ) : null}
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="md:flex-1 md:min-h-0 flex flex-col gap-2 md:overflow-hidden">
         <div className="shrink-0 px-1">
           <h2 className="text-sm font-semibold">Incidentes por atender</h2>
         </div>
         {sortedOpen.length === 0 ? (
-          <div className="flex-1 surface-card rounded-2xl p-10 text-center text-xs text-[var(--text-muted)]">
+          <div className="md:flex-1 surface-card rounded-2xl p-10 text-center text-xs text-[var(--text-muted)]">
             Sin incidentes abiertos — red estable.
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
             <DataList>
               {sortedOpen.map((inc) => (
                 <DataCard key={inc.id}>

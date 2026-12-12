@@ -169,8 +169,8 @@ export function NocPage({
 
   return (
     <div
-      className={`h-full min-h-0 flex flex-col overflow-hidden ${
-        tvMode ? 'gap-5' : 'gap-4'
+      className={`h-full min-h-0 flex flex-col ${
+        tvMode ? 'overflow-hidden gap-5' : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4'
       }`}
     >
       {/* NOC Top Bar */}
@@ -307,7 +307,7 @@ export function NocPage({
       </div>
 
       {/* Main NOC Wallboard */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Problematic Devices Grid */}
         <div className="lg:col-span-2 min-h-0 flex flex-col gap-3">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
@@ -340,8 +340,8 @@ export function NocPage({
               </p>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 overflow-hidden rounded-2xl">
-              <div className="h-full min-h-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
+            <div className="md:flex-1 md:min-h-0 md:overflow-hidden rounded-2xl">
+              <div className="md:h-full md:min-h-0 md:overflow-y-auto overscroll-contain pr-1 md:[scrollbar-gutter:stable]">
                 <div
                   className={`grid gap-3 ${
                     tvMode
@@ -433,8 +433,8 @@ export function NocPage({
               />
             </div>
           </div>
-          <div className="flex-1 min-h-0 surface-card rounded-2xl overflow-hidden flex flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] [scrollbar-gutter:stable]">
+          <div className="md:flex-1 md:min-h-0 surface-card rounded-2xl overflow-hidden flex flex-col">
+            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] md:[scrollbar-gutter:stable]">
               {openIncidents.length === 0 ? (
                 <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                   {ownerFilter === 'mine'

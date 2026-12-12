@@ -294,22 +294,33 @@ export function SlideDrawer({
   title,
   subtitle,
   children,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end no-print">
+    <div className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end no-print">
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
       />
-      <aside className="relative z-50 w-full max-w-[600px] h-full max-h-[100dvh] bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-4 sm:py-5 border-b border-[var(--border-hairline)]">
+      {/* Phone: bottom sheet · Desktop: side drawer */}
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative z-50 w-full md:max-w-[600px] max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-2xl flex flex-col rounded-t-2xl md:rounded-none pb-[env(safe-area-inset-bottom)] md:pt-[env(safe-area-inset-top)]"
+      >
+        <div className="md:hidden shrink-0 flex justify-center pt-2 pb-1" aria-hidden>
+          <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <div className="shrink-0 flex items-start justify-between gap-4 px-4 sm:px-6 py-3 sm:py-5 border-b border-[var(--border-hairline)]">
           <div className="min-w-0">
             <h2 className="text-base font-semibold tracking-tight truncate">{title}</h2>
             {subtitle && (
@@ -326,9 +337,14 @@ export function SlideDrawer({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5">
           {children}
         </div>
+        {footer != null && (
+          <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </aside>
     </div>
   );

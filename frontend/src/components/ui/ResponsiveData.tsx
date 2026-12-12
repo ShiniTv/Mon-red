@@ -5,6 +5,44 @@ import { Filter, X } from 'lucide-react';
 export const TOUCH_TARGET =
   'min-h-11 min-w-11 md:min-h-0 md:min-w-0 inline-flex items-center justify-center';
 
+/**
+ * Page root layout contract.
+ * - document: page scrolls as one flow on mobile; nested panes only on md+
+ * - list: fixed chrome + one nested scrollport (shellMode)
+ */
+export function PageShell({
+  mode = 'list',
+  children,
+  className = '',
+}: {
+  mode?: 'document' | 'list';
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const base =
+    mode === 'document'
+      ? 'h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain'
+      : 'h-full min-h-0 flex flex-col overflow-hidden';
+  return <div className={`${base} ${className}`}>{children}</div>;
+}
+
+/** Single nested scroll region for list/shell pages. */
+export function ScrollRegion({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex-1 min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function DataCard({
   onClick,
   children,
@@ -21,7 +59,7 @@ export function DataCard({
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left surface-card rounded-xl px-3.5 py-3 transition-colors ${
+      className={`w-full text-left surface-card rounded-xl px-3.5 py-3.5 text-[15px] leading-snug transition-colors ${
         onClick ? 'cursor-pointer active:bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]/50' : ''
       } ${active ? 'ring-1 ring-[var(--border-strong)]' : ''} ${className}`}
     >

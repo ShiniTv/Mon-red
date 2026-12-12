@@ -56,7 +56,7 @@ export function AuthScreen({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[400px] space-y-6">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl surface-card mb-1">

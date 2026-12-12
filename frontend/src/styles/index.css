@@ -40,7 +40,9 @@ html,
 body,
 #root {
   height: 100%;
+  height: 100dvh;
   max-height: 100%;
+  max-height: 100dvh;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -49,6 +51,25 @@ body,
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Auth / public flows may opt into document scroll via this class on a root wrapper */
+.mobile-document-scroll {
+  height: 100%;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Bottom tab bar clearance on phone staff shell */
+.pb-mobile-tab {
+  padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .pb-mobile-tab {
+    padding-bottom: 0;
+  }
 }
 
 .font-mono-num {

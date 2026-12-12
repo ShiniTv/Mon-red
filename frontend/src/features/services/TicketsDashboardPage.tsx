@@ -320,7 +320,11 @@ export function TicketsDashboardPage({
   ];
 
   return (
-    <div className={`h-full min-h-0 flex flex-col overflow-hidden ${tvMode ? 'gap-5' : 'gap-4'}`}>
+    <div
+      className={`h-full min-h-0 flex flex-col ${
+        tvMode ? 'overflow-hidden gap-5' : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4'
+      }`}
+    >
       <div
         className={`shrink-0 surface-card rounded-2xl flex flex-wrap items-center justify-between gap-3 ${
           tvMode ? 'p-5 sm:p-6' : 'p-4 sm:p-5'
@@ -450,7 +454,7 @@ export function TicketsDashboardPage({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col gap-3">
+      <div className="md:flex-1 md:min-h-0 flex flex-col gap-3">
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
           <SegmentedTabs
             tabs={filters.map((f) => ({ id: f.id, label: f.label }))}
@@ -466,13 +470,13 @@ export function TicketsDashboardPage({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
           {loading && rows.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-[var(--text-muted)]">
+            <div className="md:h-full flex items-center justify-center text-sm text-[var(--text-muted)] py-10">
               Cargando tickets…
             </div>
           ) : visible.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center gap-2 text-center px-4">
+            <div className="md:h-full flex flex-col items-center justify-center gap-2 text-center px-4 py-10">
               <ClipboardList className="w-8 h-8 text-[var(--text-muted)] opacity-50" />
               <div className="text-sm font-medium">Sin tickets en esta vista</div>
               <div className="text-xs text-[var(--text-muted)]">

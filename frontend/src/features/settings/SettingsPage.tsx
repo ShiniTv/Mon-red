@@ -586,15 +586,15 @@ export function SettingsPage({
   }
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden gap-4">
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain gap-4">
       <div className="shrink-0">
         <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Configuración del Sistema</h1>
-        <p className="text-xs text-[var(--text-secondary)] mt-1">
+        <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
           Motor MON-RED 2.0, perfiles SNMP cifrados, respaldo en caliente SQLite (`VACUUM INTO`), RBAC y seguridad de cuenta.
         </p>
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden">
+      <div className="md:flex-1 md:min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 md:overflow-hidden">
         {/* Section rail */}
         <nav className="shrink-0 flex md:flex-col gap-1 overflow-x-auto scroll-rail snap-x snap-mandatory md:overflow-visible md:w-44 lg:w-52 pb-1 md:pb-0">
           {settingsTabs.map((tab) => {
@@ -619,7 +619,7 @@ export function SettingsPage({
         </nav>
 
         {/* Active panel scrolls internally */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5 pr-1 [scrollbar-gutter:stable]">
+        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain space-y-5 md:pr-1 md:[scrollbar-gutter:stable]">
       {settingsTab === 'instancia' && (
       <div className="surface-card rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">

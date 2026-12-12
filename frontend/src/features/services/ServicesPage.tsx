@@ -1155,9 +1155,9 @@ export function ServicesPage({
         </div>
       </FilterSheet>
 
-      {/* Detail drawer */}
+      {/* Detail drawer — bottom sheet on phone, side drawer on md+ */}
       {detailId && (
-        <div className="fixed inset-0 z-40 flex justify-end">
+        <div className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end">
           <button
             type="button"
             className="absolute inset-0 bg-black/30 backdrop-blur-[2px] cursor-pointer"
@@ -1169,7 +1169,10 @@ export function ServicesPage({
               setLightboxZoom(1);
             }}
           />
-          <aside className="relative w-full max-w-xl h-full bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in">
+          <aside className="relative w-full md:max-w-xl max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in rounded-t-2xl md:rounded-none pb-[env(safe-area-inset-bottom)]">
+            <div className="md:hidden shrink-0 flex justify-center pt-2 pb-1" aria-hidden>
+              <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
             <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border-hairline)]">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">

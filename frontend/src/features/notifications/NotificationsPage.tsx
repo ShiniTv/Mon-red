@@ -90,7 +90,7 @@ export function NotificationsPage({
   }
 
   return (
-    <div className="h-full min-h-0 flex flex-col gap-4 p-4 md:p-6 overflow-auto">
+    <div className="h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-contain">
       <div className="shrink-0 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0 space-y-1">

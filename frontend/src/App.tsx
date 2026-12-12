@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Monitor,
+  MoreHorizontal,
   Radar,
   Search,
   Settings,
@@ -22,6 +23,10 @@ import {
 } from 'lucide-react';
 import { Menu as MenuIcon, Moon as MoonIcon, Sun as SunIcon, X as XIcon } from 'lucide';
 import { MorphIconToggle } from './components/ui/MorphIconToggle';
+import {
+  isDocumentSection,
+  primaryTabsForEnv,
+} from './components/ui/mobileLayout';
 import { api, useRealtimeEvents } from './api/client';
 import type {
   AuthUser,
@@ -563,7 +568,7 @@ export function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
+      <div className="h-dvh flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
         Iniciando MON-RED 2.0...
       </div>
     );
@@ -571,14 +576,16 @@ export function App() {
 
   if (!user) {
     return (
-      <AuthScreen
-        needsSetup={needsSetup}
-        organizationName={orgName}
-        onAuthenticated={(u) => {
-          setNeedsSetup(false);
-          setUser(u);
-        }}
-      />
+      <div className="mobile-document-scroll bg-[var(--bg-canvas)]">
+        <AuthScreen
+          needsSetup={needsSetup}
+          organizationName={orgName}
+          onAuthenticated={(u) => {
+            setNeedsSetup(false);
+            setUser(u);
+          }}
+        />
+      </div>
     );
   }
 
@@ -600,7 +607,7 @@ export function App() {
 
   if (user && !hasPermission(user, 'app.staff')) {
     return (
-      <div className="h-screen max-h-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="h-dvh max-h-dvh overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <PortalPage
           userName={user.full_name}
           orgName={orgName}
@@ -719,8 +726,24 @@ export function App() {
     );
   }
 
+  const documentMode = isDocumentSection(section);
+  const primaryTabs = primaryTabsForEnv(appEnv).filter((id) =>
+    navItems.some((item) => item.id === id)
+  );
+  const tabMeta: Partial<
+    Record<NavSection, { label: string; icon: React.ComponentType<{ className?: string }> }>
+  > = {
+    overview: { label: 'Inicio', icon: LayoutDashboard },
+    devices: { label: 'Equipos', icon: Monitor },
+    noc: { label: 'NOC', icon: Tv },
+    incidents: { label: 'Incidentes', icon: AlertTriangle },
+    ticketsDashboard: { label: 'Inicio', icon: LayoutDashboard },
+    services: { label: 'Mesa', icon: ClipboardList },
+    knowledge: { label: 'Guías', icon: BookOpen },
+  };
+
   return (
-    <div className="h-screen max-h-screen overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="h-dvh max-h-dvh overflow-hidden flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Left Sidebar — fija; el perfil no se va al hacer scroll del contenido */}
       <aside
         className={`w-[232px] h-full shrink-0 ${
@@ -1087,25 +1110,12 @@ export function App() {
         <main
           className={`flex-1 min-h-0 w-full mx-auto ${
             tvMode ? 'max-w-none px-4 sm:px-6' : 'max-w-[1320px] px-3 sm:px-8'
-          } ${
-            section === 'scanner'
-              ? 'overflow-hidden flex flex-col py-3 sm:py-4'
-              : [
-                  'overview',
-                  'devices',
-                  'syslog',
-                  'services',
-                  'ticketsDashboard',
-                  'knowledge',
-                  'audit',
-                  'incidents',
-                  'handoff',
-                  'settings',
-                  'topology',
-                  'noc',
-                ].includes(section)
-                ? `overflow-hidden flex flex-col ${tvMode ? 'py-3' : 'py-4 sm:py-5'}`
-                : 'overflow-y-auto py-5 sm:py-6'
+          } ${tvMode ? '' : 'pb-mobile-tab md:pb-0'} ${
+            documentMode
+              ? `overflow-y-auto overscroll-contain flex flex-col ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`
+              : section === 'scanner'
+                ? 'overflow-hidden flex flex-col py-3 sm:py-4'
+                : `overflow-hidden flex flex-col ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`
           }`}
         >
           {section === 'overview' && (
@@ -1308,6 +1318,50 @@ export function App() {
             </div>
           )}
         </main>
+
+        {/* Linear-style primary bottom tabs (phone only) */}
+        {!tvMode && (
+          <nav
+            className="md:hidden shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-stretch no-print pb-[env(safe-area-inset-bottom)]"
+            aria-label="Navegación principal"
+          >
+            {primaryTabs.map((id) => {
+              const meta = tabMeta[id];
+              if (!meta) return null;
+              const Icon = meta.icon;
+              const active = section === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    if (id === 'services' || id === 'ticketsDashboard') {
+                      setServicesDeviceFilter(null);
+                    }
+                    navigateSection(id);
+                  }}
+                  className={`flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                    active
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${active ? 'opacity-100' : 'opacity-80'}`} />
+                  <span className="text-[10px] font-medium leading-none">{meta.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer text-[var(--text-muted)]"
+              aria-label="Más secciones"
+            >
+              <MoreHorizontal className="w-5 h-5 opacity-80" />
+              <span className="text-[10px] font-medium leading-none">Más</span>
+            </button>
+          </nav>
+        )}
       </div>
 
       {/* Slide-over Device Inspector */}
@@ -1381,7 +1435,7 @@ export function App() {
       />
 
       {/* Minimalist Toasts */}
-      <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
+      <div className="fixed bottom-[max(4.5rem,calc(3.5rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
         {toasts.map((t) => (
           <div
             key={t.id}
