@@ -36,6 +36,7 @@ import type {
 } from '../../types';
 import { hasPermission } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import { DataCard, DataList } from '../../components/ui/ResponsiveData';
 import { RolesPermissionsPanel } from './RolesPermissionsPanel';
 
 const METRIC_LABELS: Record<string, string> = {
@@ -1621,52 +1622,62 @@ export function SettingsPage({
       {/* Users & RBAC */}
       {settingsTab === 'usuarios' && (canManageUsers ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-[var(--text-secondary)]" />
               <h2 className="text-base font-semibold">Usuarios y Roles</h2>
             </div>
             <button
               onClick={() => setNewUserModal(true)}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Nuevo usuario
             </button>
           </div>
 
-          <div className="surface-card rounded-2xl overflow-hidden">
-            {users.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                No hay usuarios registrados.
-              </div>
-            ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
-                  <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                    <th className="py-3 px-4">Usuario</th>
-                    <th className="py-3 px-4">Nombre</th>
-                    <th className="py-3 px-4">Rol</th>
-                    <th className="py-3 px-4">Estado</th>
-                    <th className="py-3 px-4">Último acceso</th>
-                    <th className="py-3 px-4 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
+          {users.length === 0 ? (
+            <div className="surface-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
+              No hay usuarios registrados.
+            </div>
+          ) : (
+            <>
+              <div className="md:hidden">
+                <DataList>
                   {users.map((u) => (
-                    <tr key={u.id} className="hover:bg-[var(--bg-hover)]/40">
-                      <td className="py-3 px-4 font-mono-num font-medium">{u.username}</td>
-                      <td className="py-3 px-4">
-                        <div>{u.full_name}</div>
-                        <div className="text-[11px] text-[var(--text-muted)]">{u.email || ''}</div>
-                      </td>
-                      <td className="py-3 px-4">
+                    <DataCard key={u.id}>
+                      <div className="min-w-0">
+                        <div className="font-medium text-[13px] truncate">{u.full_name}</div>
+                        <div className="text-[11px] font-mono-num text-[var(--text-muted)] truncate">
+                          @{u.username}
+                          {u.email ? ` · ${u.email}` : ''}
+                        </div>
+                        <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-[11px] ${
+                              u.is_active
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                u.is_active ? 'bg-emerald-500' : 'bg-zinc-400'
+                              }`}
+                            />
+                            {u.is_active ? 'Activo' : 'Suspendido'}
+                          </span>
+                          <span className="text-[10px] text-[var(--text-muted)] font-mono-num">
+                            {formatDateTime(u.last_login_at)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-3 space-y-2">
                         <select
                           disabled={u.id === currentUser.id}
                           value={u.role}
                           onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                          className="h-7 px-2 rounded-md text-xs input-field"
+                          className="w-full h-11 px-3 rounded-xl text-xs input-field"
                         >
                           {(roles.length
                             ? roles
@@ -1682,28 +1693,10 @@ export function SettingsPage({
                             </option>
                           ))}
                         </select>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 text-[11px] ${
-                            u.is_active ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              u.is_active ? 'bg-emerald-500' : 'bg-zinc-400'
-                            }`}
-                          />
-                          {u.is_active ? 'Activo' : 'Suspendido'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-mono-num text-[11px] text-[var(--text-muted)]">
-                        {formatDateTime(u.last_login_at)}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                           {canManageRoles && (
                             <button
+                              type="button"
                               onClick={async () => {
                                 try {
                                   const [state, catalog] = await Promise.all([
@@ -1720,41 +1713,165 @@ export function SettingsPage({
                                   setPermissionUser(u);
                                 } catch (err) {
                                   onToast(
-                                    err instanceof Error ? err.message : 'No se pudieron cargar los permisos',
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'No se pudieron cargar los permisos',
                                     'error'
                                   );
                                 }
                               }}
-                              className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
+                              className="h-11 px-3 rounded-xl text-xs btn-secondary cursor-pointer"
                             >
                               Permisos
                             </button>
                           )}
-                        {u.id !== currentUser.id && (
-                          <>
-                            <button
-                              onClick={() => handleToggleActive(u)}
-                              className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
-                            >
-                              {u.is_active ? 'Suspender' : 'Activar'}
-                            </button>
-                            <button
-                              onClick={() => handleDeleteUser(u)}
-                              className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </>
-                        )}
+                          {u.id !== currentUser.id && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleActive(u)}
+                                className="h-11 px-3 rounded-xl text-xs btn-secondary cursor-pointer"
+                              >
+                                {u.is_active ? 'Suspender' : 'Activar'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUser(u)}
+                                className="h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                                aria-label="Eliminar usuario"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
-                      </td>
-                    </tr>
+                      </div>
+                    </DataCard>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            )}
-          </div>
+                </DataList>
+              </div>
+
+              <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
+                      <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                        <th className="py-3 px-4">Usuario</th>
+                        <th className="py-3 px-4">Nombre</th>
+                        <th className="py-3 px-4">Rol</th>
+                        <th className="py-3 px-4">Estado</th>
+                        <th className="py-3 px-4">Último acceso</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-hairline)]">
+                      {users.map((u) => (
+                        <tr key={u.id} className="hover:bg-[var(--bg-hover)]/40">
+                          <td className="py-3 px-4 font-mono-num font-medium">{u.username}</td>
+                          <td className="py-3 px-4">
+                            <div>{u.full_name}</div>
+                            <div className="text-[11px] text-[var(--text-muted)]">{u.email || ''}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <select
+                              disabled={u.id === currentUser.id}
+                              value={u.role}
+                              onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
+                              className="h-7 px-2 rounded-md text-xs input-field"
+                            >
+                              {(roles.length
+                                ? roles
+                                : [
+                                    { key: 'admin', name: 'Administrador' },
+                                    { key: 'technician', name: 'Técnico' },
+                                    { key: 'auditor', name: 'Auditor' },
+                                    { key: 'reporter', name: 'Reportero' },
+                                  ]
+                              ).map((role) => (
+                                <option key={role.key} value={role.key}>
+                                  {role.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-[11px] ${
+                                u.is_active
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-[var(--text-muted)]'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  u.is_active ? 'bg-emerald-500' : 'bg-zinc-400'
+                                }`}
+                              />
+                              {u.is_active ? 'Activo' : 'Suspendido'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-mono-num text-[11px] text-[var(--text-muted)]">
+                            {formatDateTime(u.last_login_at)}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              {canManageRoles && (
+                                <button
+                                  onClick={async () => {
+                                    try {
+                                      const [state, catalog] = await Promise.all([
+                                        api.getUserPermissions(u.id),
+                                        api.listPermissionCatalog(),
+                                      ]);
+                                      const next: Record<string, 'inherit' | 'grant' | 'deny'> = {};
+                                      for (const item of catalog) next[item.key] = 'inherit';
+                                      for (const item of state.overrides) {
+                                        next[item.permission] =
+                                          item.effect === 'deny' ? 'deny' : 'grant';
+                                      }
+                                      setPermissionCatalog(catalog);
+                                      setPermissionEffects(next);
+                                      setPermissionUser(u);
+                                    } catch (err) {
+                                      onToast(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'No se pudieron cargar los permisos',
+                                        'error'
+                                      );
+                                    }
+                                  }}
+                                  className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
+                                >
+                                  Permisos
+                                </button>
+                              )}
+                              {u.id !== currentUser.id && (
+                                <>
+                                  <button
+                                    onClick={() => handleToggleActive(u)}
+                                    className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
+                                  >
+                                    {u.is_active ? 'Suspender' : 'Activar'}
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteUser(u)}
+                                    className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <div className="surface-card rounded-2xl p-6 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
@@ -1769,10 +1886,10 @@ export function SettingsPage({
       {/* Modal: New User */}
       <Modal open={newUserModal} onClose={() => setNewUserModal(false)} title="Crear usuario" maxWidth="max-w-md">
         <form onSubmit={handleCreateUser} className="space-y-4">
-          <input required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario (ej. jperez)" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
-          <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre completo" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo (opcional)" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
-          <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="w-full h-9 px-3 rounded-lg text-sm input-field">
+          <input required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario (ej. jperez)" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
+          <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre completo" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo (opcional)" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
+          <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field">
             {(roles.length
               ? roles
               : [
@@ -1787,10 +1904,10 @@ export function SettingsPage({
               </option>
             ))}
           </select>
-          <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña temporal (mín. 8 caracteres)" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
+          <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña temporal (mín. 8 caracteres)" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setNewUserModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" disabled={saving} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">{saving ? 'Creando...' : 'Crear usuario'}</button>
+            <button type="button" onClick={() => setNewUserModal(false)} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
+            <button type="submit" disabled={saving} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-xs btn-primary cursor-pointer">{saving ? 'Creando...' : 'Crear usuario'}</button>
           </div>
         </form>
       </Modal>
