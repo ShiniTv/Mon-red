@@ -38,6 +38,27 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, Mutex};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
+/// Si el exe vive junto a `mon-red.toml` / `data/`, usa ese directorio como CWD
+/// (tray, acceso directo, doble clic) salvo que `MON_RED_CONFIG` o `MON_RED_DB_PATH` fijen la ruta.
+fn prefer_runtime_cwd() {
+    if std::env::var_os("MON_RED_CONFIG").is_some() || std::env::var_os("MON_RED_DB_PATH").is_some()
+    {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(dir) = exe.parent() else {
+        return;
+    };
+    if dir.join("mon-red.toml").exists()
+        || dir.join("data").join("mon-red.db").exists()
+        || dir.join("data").is_dir()
+    {
+        let _ = std::env::set_current_dir(dir);
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::registry()
@@ -48,14 +69,29 @@ async fn main() -> anyhow::Result<()> {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    let preflight_only = std::env::args().any(|a| {
+    prefer_runtime_cwd();
+
+    let args: Vec<String> = std::env::args().collect();
+    let preflight_only = args.iter().any(|a| {
         matches!(
             a.as_str(),
             "--preflight" | "--verify" | "-preflight" | "/preflight"
         )
     });
+    let reset_admin_only = args.iter().any(|a| {
+        matches!(
+            a.as_str(),
+            "--reset-admin" | "-reset-admin" | "/reset-admin"
+        )
+    });
 
     let config = AppConfig::load()?;
+
+    if reset_admin_only {
+        local_control::reset_admin(&config.database.path).await?;
+        return Ok(());
+    }
+
     match local_control::apply_pending_factory_reset(&config.database.path) {
         Ok(true) => tracing::warn!("Se aplicó factory reset pendiente antes de abrir la DB"),
         Ok(false) => {}

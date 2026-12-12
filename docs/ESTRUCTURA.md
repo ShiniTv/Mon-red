@@ -54,7 +54,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\prune-disk.ps1 -BuildArtifact
 
 Eso borra `build\`, restos viejos `backend\target` / `agent\target`, etc. **No** borra `dist\mon-red.exe` ni la base de datos.
 
-Ver también [MANTENIMIENTO-DISCO.md](MANTENIMIENTO-DISCO.md) y [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
+Ver también [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) (incluye disco / `ops.ps1 prune`). Stub histórico: [MANTENIMIENTO-DISCO.md](MANTENIMIENTO-DISCO.md).
 
 ## Manual operativo
 

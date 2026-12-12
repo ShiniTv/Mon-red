@@ -109,20 +109,20 @@ th{background:var(--soft)}
 <h2>2. Instalación y arranque</h2>
 <h3>2.1 Compilar / empaquetar</h3>
 <ol>
-  <li>En el repositorio, ejecutar <span class="k">.\\compilar.ps1</span> y luego <span class="k">.\\probar.ps1</span>.</li>
-  <li>Resultado en <span class="k">dist\\mon-red.exe</span> (+ <span class="k">mon-red.toml</span>). Si Inno Setup 6 está instalado, también <span class="k">MON-RED-Setup.exe</span>.</li>
+  <li>En el repositorio: <span class="k">powershell -ExecutionPolicy Bypass -File .\\ops.ps1 build</span> y luego <span class="k">ops.ps1 run</span> (equivalente: <span class="k">compilar.ps1</span> / <span class="k">probar.ps1</span>).</li>
+  <li>Resultado oficial: carpeta portable <span class="k">dist\\mon-red.exe</span> + <span class="k">mon-red.toml</span>. <strong>No hay Setup.exe</strong> — no uses instaladores legacy.</li>
 </ol>
-<h3>2.2 Instalador Windows (recomendado)</h3>
+<h3>2.2 Arranque portable (recomendado)</h3>
 <ol>
-  <li>Ejecutar <span class="k">MON-RED-Setup.exe</span> como Administrador.</li>
-  <li>Aceptar arranque automático y regla de firewall TCP <strong>8440</strong>.</li>
-  <li>Abrir <span class="k">http://localhost:8440</span> o <span class="k">http://IP-DEL-SERVIDOR:8440</span> desde la LAN.</li>
+  <li>Desde la raíz: <span class="k">powershell -ExecutionPolicy Bypass -File .\\ops.ps1 run</span> (o <span class="k">cd dist</span> → <span class="k">.\\mon-red.exe</span>).</li>
+  <li>Abrir <span class="k">http://127.0.0.1:8440</span> en el servidor; desde la LAN <span class="k">http://IP-DEL-SERVIDOR:8440</span>.</li>
+  <li>Completar el setup de administrador solo en localhost. Verificar: <span class="k">ops.ps1 preflight</span>.</li>
 </ol>
-<h3>2.3 Modo portable / servicio manual</h3>
+<h3>2.3 Servicio 24/7 (opcional)</h3>
 <ol>
-  <li>Copiar <span class="k">dist\\mon-red.exe</span> y <span class="k">mon-red.toml</span> a la carpeta de datos (p. ej. <span class="k">C:\\ProgramData\\MON-RED</span>).</li>
-  <li>Arrancar: <span class="k">.\\mon-red.exe</span>.</li>
-  <li>Para 24/7: <span class="k">.\\scripts\\install-windows-service.ps1 -Port 8440</span> (PowerShell Admin).</li>
+  <li>Opcional: copiar <span class="k">dist\\mon-red.exe</span> y <span class="k">mon-red.toml</span> a <span class="k">C:\\ProgramData\\MON-RED</span>.</li>
+  <li>PowerShell Admin: <span class="k">.\\scripts\\install-windows-service.ps1 -Port 8440</span>.</li>
+  <li>Resets contra esa data: <span class="k">ops.ps1 … -DataDir "C:\\ProgramData\\MON-RED\\data"</span>.</li>
 </ol>
 <h3>2.4 Configuración esencial (<span class="k">mon-red.toml</span>)</h3>
 <table>
@@ -330,7 +330,7 @@ ${img('13-sistema.png', 'Instancia: salud, respaldo y preflight')}
 <section id="c17b">
 <h2>17b. Mantenimiento de disco y comandos</h2>
 <p>Tras compilar, <span class="k">build\\</span> puede sumar varios GB. Use el script de poda; en Windows prefiera siempre <strong>Bypass</strong> si la política bloquea scripts.</p>
-<div class="box tip"><strong>Documentación detallada:</strong> en el repo, abra <span class="k">docs/COMANDOS-Y-OPERACION.md</span> y <span class="k">docs/MANTENIMIENTO-DISCO.md</span>.</div>
+<div class="box tip"><strong>Documentación detallada:</strong> orquestador <span class="k">ops.ps1</span> · cheatsheet <span class="k">docs/COMANDOS-Y-OPERACION.md</span> · guía <span class="k">docs/GUIA-INSTALACION.md</span>.</div>
 <h3>PC de desarrollo (proyecto completo)</h3>
 <ol>
   <li>Abra PowerShell en la raíz del proyecto (ej. <span class="k">C:\\Users\\...\\MON-RED</span>).</li>
@@ -348,7 +348,7 @@ ${img('13-sistema.png', 'Instancia: salud, respaldo y preflight')}
   <tr><td>NativeCommandError en cargo clean</td><td>Actualice el script y vuelva a ejecutar; a veces el backend ya quedó limpio</td></tr>
   <tr><td>ParserError / $Label:</td><td>Actualice <span class="k">scripts\\prune-disk.ps1</span> desde el repositorio</td></tr>
 </table>
-<div class="box warn"><strong>No borre</strong> <span class="k">dist\\mon-red.exe</span> ni <span class="k">dist\\data\\mon-red.db</span> al “limpiar”. Eso es wipe de producción. Para otra empresa use <span class="k">factory-reset.ps1 -ConfirmYes</span> con el servidor detenido.</div>
+<div class="box warn"><strong>No borre</strong> <span class="k">dist\\mon-red.exe</span> ni <span class="k">dist\\data\\mon-red.db</span> al “limpiar”. Eso es wipe de producción. Para otra empresa: <span class="k">ops.ps1 factory-reset -ConfirmYes</span> (servidor detenido); luego edite <span class="k">organization_name</span> en el toml.</div>
 </section>
 
 <section id="c18">
