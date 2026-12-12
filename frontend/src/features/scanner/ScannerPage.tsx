@@ -903,7 +903,68 @@ export function ScannerPage({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Historial de Escaneos Recientes
               </h3>
-              <div className="surface-card rounded-2xl overflow-hidden">
+
+              {/* Mobile snapshot cards */}
+              <div className="md:hidden">
+                <DataList>
+                  {snapshots.map((sn) => (
+                    <DataCard key={sn.id}>
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                              {formatDateTime(sn.created_at)}
+                            </div>
+                            <div className="font-mono-num text-[13px] font-medium break-all">
+                              {sn.cidr}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 text-xs font-mono-num">
+                            <div>
+                              {sn.active_hosts_count}/{sn.scanned_hosts}
+                            </div>
+                            <div className="text-[var(--text-muted)]">
+                              {(sn.duration_ms / 1000).toFixed(1)}s
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]">
+                          <span className="text-xs text-amber-600 dark:text-amber-400 font-mono-num">
+                            {sn.rogue_count} no registrados
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDiffA(sn.id)}
+                              className={`min-h-11 min-w-11 rounded-xl text-xs font-medium inline-flex items-center justify-center cursor-pointer ${
+                                diffA === sn.id
+                                  ? 'btn-primary'
+                                  : 'btn-secondary text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              A
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDiffB(sn.id)}
+                              className={`min-h-11 min-w-11 rounded-xl text-xs font-medium inline-flex items-center justify-center cursor-pointer ${
+                                diffB === sn.id
+                                  ? 'btn-primary'
+                                  : 'btn-secondary text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              B
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </DataCard>
+                  ))}
+                </DataList>
+              </div>
+
+              {/* Desktop snapshot table */}
+              <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase text-[var(--text-muted)]">
@@ -964,7 +1025,7 @@ export function ScannerPage({
                         setDiffLoading(false);
                       }
                     }}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+                    className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary cursor-pointer"
                   >
                     {diffLoading ? 'Comparando…' : 'Ver diferencias'}
                   </button>

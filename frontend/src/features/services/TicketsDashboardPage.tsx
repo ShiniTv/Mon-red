@@ -326,80 +326,116 @@ export function TicketsDashboardPage({
       }`}
     >
       <div
-        className={`shrink-0 surface-card rounded-2xl flex flex-wrap items-center justify-between gap-3 ${
-          tvMode ? 'p-5 sm:p-6' : 'p-4 sm:p-5'
+        className={`shrink-0 surface-card rounded-2xl flex flex-col gap-3 ${
+          tvMode ? 'p-5 sm:p-6' : 'p-3.5 sm:p-5'
         }`}
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div
-            className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${headlineTone}`}
-          >
-            {breachedCount > 0 ? (
-              <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
-            ) : (
-              <ClipboardList className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
-            )}
-          </div>
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
-              className={`${
-                tvMode ? 'text-xs' : 'text-[11px]'
-              } uppercase tracking-wider text-[var(--text-muted)] font-medium`}
+              className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${headlineTone}`}
             >
-              Mesa de servicio · {orgName}
+              {breachedCount > 0 ? (
+                <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
+              ) : (
+                <ClipboardList className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
+              )}
             </div>
-            <div
-              className={`${
-                tvMode ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-2xl'
-              } font-semibold tracking-tight truncate`}
-            >
-              {headline}
+            <div className="min-w-0">
+              <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium line-clamp-1">
+                Mesa de servicio · {orgName}
+              </div>
+              <div
+                className={`${
+                  tvMode ? 'text-2xl sm:text-3xl' : 'text-base sm:text-2xl'
+                } font-semibold tracking-tight line-clamp-2`}
+              >
+                {headline}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div
-            className={`font-mono-num tabular-nums ${
-              tvMode ? 'text-2xl' : 'text-lg'
-            } font-semibold tracking-tight`}
-          >
-            {clock.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          {/* Phone: clock + actions on one compact row */}
+          {!tvMode && (
+            <div className="flex md:hidden w-full items-center gap-2">
+              <div className="font-mono-num text-lg font-semibold leading-none tabular-nums">
+                {clock.toLocaleTimeString('es-ES', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+              </div>
+              <div className="flex items-center gap-1.5 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => load()}
+                  className="min-h-11 min-w-11 h-11 w-11 rounded-xl border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer"
+                  title="Actualizar"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenQueue}
+                  className="min-h-11 h-11 px-3 rounded-xl border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  Cola
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="min-h-11 h-11 px-3 rounded-xl border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  TV
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className={`${tvMode ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 sm:gap-3`}>
+            <div
+              className={`font-mono-num tabular-nums ${
+                tvMode ? 'text-2xl' : 'text-lg'
+              } font-semibold tracking-tight`}
+            >
+              {clock.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </div>
+            {!tvMode && (
+              <button
+                type="button"
+                onClick={() => load()}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+                title="Actualizar"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Actualizar</span>
+              </button>
+            )}
+            {!tvMode && (
+              <button
+                type="button"
+                onClick={onOpenQueue}
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              >
+                Ir a cola
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className={`${
+                tvMode ? 'h-10 px-3' : 'min-h-11 h-11 md:min-h-0 md:h-8 px-3 md:px-2.5'
+              } rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 cursor-pointer ${
+                tvMode
+                  ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] border-transparent'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              {tvMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {tvMode ? 'Salir TV' : 'Pantalla TV'}
+            </button>
           </div>
-          {!tvMode && (
-            <button
-              type="button"
-              onClick={() => load()}
-              className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
-              title="Actualizar"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Actualizar</span>
-            </button>
-          )}
-          {!tvMode && (
-            <button
-              type="button"
-              onClick={onOpenQueue}
-              className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-            >
-              Ir a cola
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className={`${
-              tvMode ? 'h-10 px-3' : 'h-11 md:h-8 px-3 md:px-2.5'
-            } rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 cursor-pointer ${
-              tvMode
-                ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] border-transparent'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-            }`}
-          >
-            {tvMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            {tvMode ? 'Salir TV' : 'Pantalla TV'}
-          </button>
         </div>
       </div>
 
@@ -407,9 +443,9 @@ export function TicketsDashboardPage({
         {kpis.map((k) => (
           <div
             key={k.label}
-            className={`surface-card rounded-xl ${tvMode ? 'p-4' : 'p-3'} flex flex-col gap-1`}
+            className={`surface-card rounded-xl ${tvMode ? 'p-4' : 'p-3.5'} flex flex-col gap-1`}
           >
-            <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-medium">
+            <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] font-medium">
               {k.label}
             </div>
             <div className={`font-mono-num font-semibold tabular-nums ${tvMode ? 'text-3xl' : 'text-2xl'} ${k.tone}`}>

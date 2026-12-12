@@ -59,7 +59,7 @@ export function DataCard({
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left surface-card rounded-xl px-3.5 py-3.5 text-[15px] leading-snug transition-colors ${
+      className={`w-full text-left surface-card rounded-xl px-3.5 py-3.5 text-[15px] leading-snug transition-colors [&_.meta]:text-xs ${
         onClick ? 'cursor-pointer active:bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]/50' : ''
       } ${active ? 'ring-1 ring-[var(--border-strong)]' : ''} ${className}`}
     >
@@ -126,17 +126,17 @@ export function FilterSheet({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer"
+            className={`${TOUCH_TARGET} h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer`}
             aria-label="Cerrar filtros"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 text-xs [&_label]:text-xs">
           {children}
         </div>
         {footer != null && (
-          <div className="shrink-0 px-4 py-3 border-t border-[var(--border-hairline)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="shrink-0 px-4 py-3 border-t border-[var(--border-hairline)] pb-[max(0.75rem,env(safe-area-inset-bottom))] [&_button]:min-h-11">
             {footer}
           </div>
         )}
@@ -163,7 +163,7 @@ export function FilterTriggerButton({
       <Filter className="w-3.5 h-3.5" />
       {label}
       {activeCount > 0 && (
-        <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
+        <span className="font-mono-num text-xs px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
           {activeCount}
         </span>
       )}
@@ -203,7 +203,7 @@ export function SegmentedTabs<T extends string>({
             aria-selected={active}
             title={tab.label}
             onClick={() => onChange(tab.id)}
-            className={`snap-start shrink-0 min-h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
+            className={`snap-start shrink-0 min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
               active
                 ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
@@ -234,23 +234,27 @@ export function PageHeaderMobile({
   actions,
 }: {
   title: string;
-  /** Shorter title shown below md */
+  /** Shorter title shown below md; falls back to `title`. */
   titleMobile?: string;
   subtitle?: string;
   actions?: React.ReactNode;
 }) {
   return (
     <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">
-          <span className="md:hidden">{titleMobile ?? title}</span>
-          <span className="hidden md:inline">{title}</span>
+          <span className="md:hidden line-clamp-2">{titleMobile ?? title}</span>
+          <span className="hidden md:inline truncate">{title}</span>
         </h1>
         {subtitle && (
           <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">{subtitle}</p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">{actions}</div>}
+      {actions && (
+        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto [&_button]:min-h-11 md:[&_button]:min-h-0">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -270,7 +274,7 @@ export function ActiveFilterChips({
           key={c.id}
           type="button"
           onClick={c.onClear}
-          className="h-8 pl-2.5 pr-2 rounded-full text-[11px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
+          className="min-h-11 md:min-h-0 h-11 md:h-8 pl-2.5 pr-2 rounded-full text-xs bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
         >
           {c.label}
           <X className="w-3 h-3 text-[var(--text-muted)]" />
@@ -280,7 +284,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={onClearAll}
-          className="h-8 px-2 text-[11px] text-[var(--text-muted)] cursor-pointer"
+          className="min-h-11 md:min-h-0 h-11 md:h-8 px-2 text-xs text-[var(--text-muted)] cursor-pointer"
         >
           Limpiar
         </button>

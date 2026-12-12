@@ -67,24 +67,24 @@ export function OverviewPage({
           </p>
         </div>
         {canOperate && (
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto [&_button]:min-h-11 sm:[&_button]:min-h-0">
             <button
               onClick={onCheckAll}
-              className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 sm:min-h-0 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Verificar
             </button>
             <button
               onClick={onOpenScanner}
-              className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 sm:min-h-0 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Radar className="w-3.5 h-3.5" />
               Auditar
             </button>
             <button
               onClick={onOpenNewDevice}
-              className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 sm:min-h-0 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Registrar
@@ -139,7 +139,7 @@ export function OverviewPage({
         <div className="lg:col-span-2 surface-card rounded-2xl overflow-hidden flex flex-col md:min-h-0">
           <div className="shrink-0 px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold truncate">Infraestructura Crítica y Core de Red</h2>
+              <h2 className="text-sm font-semibold line-clamp-2">Infraestructura Crítica y Core de Red</h2>
               <p className="hidden sm:block text-[11px] text-[var(--text-muted)]">
                 Routers, firewalls, servidores y equipos con fallas activas
               </p>
@@ -237,7 +237,7 @@ export function OverviewPage({
                   openIncidents.length > 0 ? 'text-rose-500' : 'text-[var(--text-muted)]'
                 }`}
               />
-              <h2 className="text-sm font-semibold truncate">Incidentes Activos</h2>
+              <h2 className="text-sm font-semibold line-clamp-2">Incidentes Activos</h2>
             </div>
             <button
               onClick={onOpenIncidents}
@@ -310,9 +310,9 @@ function KpiCard({
       : 'text-[var(--text-primary)]';
 
   return (
-    <div className="surface-card rounded-2xl p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">
+    <div className="surface-card rounded-2xl p-3.5 space-y-2">
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
           {label}
         </span>
         {icon}
@@ -320,7 +320,7 @@ function KpiCard({
       <div className={`text-2xl font-semibold tracking-tight font-mono-num ${valClass}`}>
         {value}
       </div>
-      <p className="text-[11px] text-[var(--text-secondary)] truncate">{detail}</p>
+      <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{detail}</p>
     </div>
   );
 }

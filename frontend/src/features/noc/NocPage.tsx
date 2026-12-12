@@ -175,99 +175,146 @@ export function NocPage({
     >
       {/* NOC Top Bar */}
       <div
-        className={`shrink-0 surface-card rounded-2xl flex flex-wrap items-center justify-between gap-3 ${
-          tvMode ? 'p-5 sm:p-6' : 'p-4 sm:p-5'
+        className={`shrink-0 surface-card rounded-2xl flex flex-col gap-3 ${
+          tvMode ? 'p-5 sm:p-6' : 'p-3.5 sm:p-5'
         }`}
       >
-        <div className="flex items-center gap-3.5">
-          <div
-            className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${
-              downDevices.length > 0
-                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25'
-                : degradedDevices.length > 0
-                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25'
-                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'
-            }`}
-          >
-            {downDevices.length > 0 ? (
-              <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
-            ) : (
-              <Activity className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
-            )}
-          </div>
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
-              className={`${
-                tvMode ? 'text-xs' : 'text-[11px]'
-              } uppercase tracking-wider text-[var(--text-muted)] font-medium`}
+              className={`${tvMode ? 'w-14 h-14' : 'w-10 h-10'} rounded-xl flex items-center justify-center shrink-0 ${
+                downDevices.length > 0
+                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25'
+                  : degradedDevices.length > 0
+                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25'
+                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'
+              }`}
             >
-              Centro de Operaciones de Red (NOC) · {orgName}
+              {downDevices.length > 0 ? (
+                <AlertTriangle className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
+              ) : (
+                <Activity className={tvMode ? 'w-7 h-7' : 'w-5 h-5'} />
+              )}
             </div>
-            <h1
-              className={`${
-                tvMode ? 'text-3xl sm:text-4xl' : 'text-lg sm:text-2xl'
-              } font-semibold tracking-tight mt-0.5`}
-            >
-              {downDevices.length > 0
-                ? `${downDevices.length} Equipo(s) Fuera de Línea`
-                : degradedDevices.length > 0
-                ? `${degradedDevices.length} Equipo(s) Degradados`
-                : 'Todos los Sistemas Operativos'}
-            </h1>
-            <p className={`${tvMode ? 'text-sm' : 'text-[11px]'} text-[var(--text-muted)] mt-1`}>
-              Guardia:{' '}
-              {onDuty.length === 0
-                ? 'sin turno activo'
-                : onDuty.map((o) => o.full_name).join(' · ')}
-            </p>
+            <div className="min-w-0">
+              <div
+                className={`${
+                  tvMode ? 'text-xs' : 'text-xs'
+                } uppercase tracking-wider text-[var(--text-muted)] font-medium line-clamp-1`}
+              >
+                <span className="md:hidden">NOC · {orgName}</span>
+                <span className="hidden md:inline">
+                  Centro de Operaciones de Red (NOC) · {orgName}
+                </span>
+              </div>
+              <h1
+                className={`${
+                  tvMode ? 'text-3xl sm:text-4xl' : 'text-base sm:text-2xl'
+                } font-semibold tracking-tight mt-0.5 line-clamp-2`}
+              >
+                {downDevices.length > 0
+                  ? `${downDevices.length} Equipo(s) Fuera de Línea`
+                  : degradedDevices.length > 0
+                  ? `${degradedDevices.length} Equipo(s) Degradados`
+                  : 'Todos los Sistemas Operativos'}
+              </h1>
+              <p
+                className={`${
+                  tvMode ? 'text-sm' : 'text-xs'
+                } text-[var(--text-muted)] mt-1 line-clamp-1 hidden sm:block`}
+              >
+                Guardia:{' '}
+                {onDuty.length === 0
+                  ? 'sin turno activo'
+                  : onDuty.map((o) => o.full_name).join(' · ')}
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="text-right font-mono-num mr-1">
-            <div
-              className={`${
-                tvMode ? 'text-4xl sm:text-5xl' : 'text-xl'
-              } font-semibold leading-none`}
-            >
-              {clock.toLocaleTimeString('es-ES')}
+          {/* Phone: clock + SSE status on one compact row */}
+          {!tvMode && (
+            <div className="flex md:hidden w-full items-center justify-between gap-2">
+              <div className="font-mono-num text-lg font-semibold leading-none tabular-nums">
+                {clock.toLocaleTimeString('es-ES')}
+              </div>
+              <div className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    sseConnected ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
+                  }`}
+                />
+                {sseConnected ? 'Tiempo real' : 'Reconectando…'}
+              </div>
+              <div className="flex items-center gap-1.5 ml-auto">
+                <button
+                  onClick={onToggleSound}
+                  title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
+                  className="min-h-11 min-w-11 h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  )}
+                </button>
+                <button
+                  onClick={toggleFullscreen}
+                  title="Pantalla completa (TV / Monitor NOC)"
+                  className="min-h-11 h-11 px-3 rounded-xl text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  TV
+                </button>
+              </div>
             </div>
-            <div
-              className={`${
-                tvMode ? 'text-sm' : 'text-[11px]'
-              } text-[var(--text-muted)] mt-1 flex items-center justify-end gap-1.5`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  sseConnected ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
-                }`}
-              />
-              {sseConnected ? 'Tiempo Real Activo' : 'Reconectando SSE...'}
+          )}
+
+          <div className={`${tvMode ? 'flex' : 'hidden md:flex'} items-center gap-2.5`}>
+            <div className="text-right font-mono-num mr-1">
+              <div
+                className={`${
+                  tvMode ? 'text-4xl sm:text-5xl' : 'text-xl'
+                } font-semibold leading-none`}
+              >
+                {clock.toLocaleTimeString('es-ES')}
+              </div>
+              <div
+                className={`${
+                  tvMode ? 'text-sm' : 'text-xs'
+                } text-[var(--text-muted)] mt-1 flex items-center justify-end gap-1.5`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    sseConnected ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
+                  }`}
+                />
+                {sseConnected ? 'Tiempo Real Activo' : 'Reconectando SSE...'}
+              </div>
             </div>
+            <button
+              onClick={onToggleSound}
+              title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
+              className={`${
+                tvMode ? 'h-10 w-10' : 'h-11 w-11 md:h-8 md:w-8'
+              } rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
+            >
+              {soundEnabled ? (
+                <Volume2 className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-emerald-500`} />
+              ) : (
+                <VolumeX className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-[var(--text-muted)]`} />
+              )}
+            </button>
+            <button
+              onClick={toggleFullscreen}
+              title="Pantalla completa (TV / Monitor NOC)"
+              className={`${
+                tvMode ? 'h-10 px-4 text-sm btn-primary' : 'h-11 md:h-8 px-3 text-xs btn-secondary'
+              } rounded-xl md:rounded-lg inline-flex items-center gap-1.5 font-medium cursor-pointer`}
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isFullscreen ? 'Salir' : 'Pantalla TV'}
+            </button>
           </div>
-          <button
-            onClick={onToggleSound}
-            title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
-            className={`${
-              tvMode ? 'h-10 w-10' : 'h-11 w-11 md:h-8 md:w-8'
-            } rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
-          >
-            {soundEnabled ? (
-              <Volume2 className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-emerald-500`} />
-            ) : (
-              <VolumeX className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-[var(--text-muted)]`} />
-            )}
-          </button>
-          <button
-            onClick={toggleFullscreen}
-            title="Pantalla completa (TV / Monitor NOC)"
-            className={`${
-              tvMode ? 'h-10 px-4 text-sm' : 'h-11 md:h-8 px-3 text-xs'
-            } rounded-xl md:rounded-lg btn-primary inline-flex items-center gap-1.5 font-medium cursor-pointer`}
-          >
-            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            {isFullscreen ? 'Salir' : 'Pantalla TV'}
-          </button>
         </div>
       </div>
 
@@ -554,12 +601,8 @@ function NocTile({
       ? 'text-emerald-600 dark:text-emerald-400'
       : 'text-[var(--text-primary)]';
   return (
-    <div className={`surface-card rounded-2xl ${large ? 'p-5 space-y-2' : 'p-4 space-y-1.5'}`}>
-      <div
-        className={`${
-          large ? 'text-xs' : 'text-[11px]'
-        } font-medium uppercase tracking-wider text-[var(--text-muted)]`}
-      >
+    <div className={`surface-card rounded-2xl ${large ? 'p-5 space-y-2' : 'p-3.5 space-y-1.5'}`}>
+      <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
         {label}
       </div>
       <div

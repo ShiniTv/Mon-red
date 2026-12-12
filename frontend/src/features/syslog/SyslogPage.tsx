@@ -129,10 +129,10 @@ export function SyslogPage({
   }
 
   const emptyState = (
-    <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
+    <div className="px-6 pt-12 pb-24 md:pb-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
       <Terminal className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
-      <p className="text-sm font-medium">Esperando eventos Syslog</p>
-      <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+      <p className="text-sm font-medium leading-relaxed">Esperando eventos Syslog</p>
+      <p className="text-xs leading-relaxed text-[var(--text-muted)] max-w-md mx-auto">
         Apunta el Remote Logging de tu MikroTik, firewall o switch hacia la IP de MON-RED puerto UDP{' '}
         <code className="font-mono-num">5140</code> (o <code className="font-mono-num">514</code> en{' '}
         <code className="font-mono-num">mon-red.toml</code>).
@@ -148,12 +148,13 @@ export function SyslogPage({
     <div className="h-full min-h-0 flex flex-col gap-3">
       <PageHeaderMobile
         title="Receptor Syslog de Red"
+        titleMobile="Syslog de Red"
         subtitle="Recibe eventos en vivo (UDP) desde routers MikroTik, Cisco, switches, firewalls y servidores con reglas de alerta automática."
         actions={
           <>
             <button
               onClick={load}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Actualizar
@@ -161,7 +162,7 @@ export function SyslogPage({
             {isAdmin && (
               <button
                 onClick={() => setRuleModal(true)}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Nueva regla de alerta</span>
@@ -182,14 +183,15 @@ export function SyslogPage({
                   <span className="text-xs font-semibold truncate">{r.name}</span>
                   <CriticalityBadge criticality={r.alert_criticality} />
                 </div>
-                <div className="text-[11px] font-mono-num text-[var(--text-muted)] truncate">
+                <div className="text-xs font-mono-num text-[var(--text-muted)] break-all line-clamp-2">
                   Patrón: "{r.pattern || '*'}" · Sev ≤ {r.max_severity}
                 </div>
               </div>
               {isAdmin && (
                 <button
                   onClick={() => handleDeleteRule(r.id)}
-                  className="h-11 w-11 md:h-auto md:w-auto md:p-1.5 rounded-xl md:rounded-md text-rose-500 hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center"
+                  className="min-h-11 min-w-11 h-11 w-11 md:min-h-0 md:min-w-0 md:h-auto md:w-auto md:p-1.5 rounded-xl md:rounded-md text-rose-500 hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center shrink-0"
+                  aria-label="Eliminar regla"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
