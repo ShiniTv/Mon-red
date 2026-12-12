@@ -919,23 +919,25 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Header — brand + overflow + theme (nav via bottom tabs / Más) */}
+        {/* Mobile Header — quiet chrome (blur + ghost controls) */}
         <header
           className={`${
             tvMode ? 'hidden' : 'md:hidden'
-          } min-h-12 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
+          } phone-header min-h-[3.25rem] px-4 flex items-center justify-between gap-3 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
         >
-          <div className="min-w-0">
-            <div className="text-sm font-semibold truncate tracking-tight">MON-RED</div>
-            <div className="text-[11px] text-[var(--text-muted)] truncate">
+          <div className="min-w-0 flex items-baseline gap-2">
+            <span className="text-[17px] font-semibold tracking-tight truncate leading-none">
+              MON-RED
+            </span>
+            <span className="text-[13px] text-[var(--text-secondary)] truncate leading-none">
               {navItems.find((i) => i.id === section)?.label ?? ''}
-            </div>
+            </span>
           </div>
-          <div className="relative flex items-center gap-1.5 shrink-0">
+          <div className="relative flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setHeaderMoreOpen((o) => !o)}
-              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer touch-manipulation"
+              className="phone-header-btn"
               title="Más acciones"
               aria-label="Más acciones del encabezado"
               aria-expanded={headerMoreOpen}
@@ -945,7 +947,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer touch-manipulation"
+              className="phone-header-btn"
               title="Tema"
               aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             >
@@ -960,7 +962,7 @@ export function App() {
                 />
                 <div
                   role="menu"
-                  className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-xl surface-elevated py-1.5 shadow-lg"
+                  className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl surface-elevated py-1.5 overflow-hidden"
                 >
                   <button
                     type="button"
@@ -969,7 +971,7 @@ export function App() {
                       switchAppEnv(appEnv === 'network' ? 'tickets' : 'network');
                       setHeaderMoreOpen(false);
                     }}
-                    className="w-full min-h-11 px-3 text-left text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
+                    className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
                   >
                     Cambiar a {appEnv === 'tickets' ? 'Redes' : 'Tickets'}
                   </button>
@@ -980,7 +982,7 @@ export function App() {
                       setHeaderMoreOpen(false);
                       setCmdOpen(true);
                     }}
-                    className="w-full min-h-11 px-3 text-left text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center gap-2 touch-manipulation"
+                    className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center gap-2 touch-manipulation"
                   >
                     <Search className="w-3.5 h-3.5" />
                     Buscar
@@ -992,7 +994,7 @@ export function App() {
                       setHeaderMoreOpen(false);
                       setMobileNavOpen(true);
                     }}
-                    className="w-full min-h-11 px-3 text-left text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
+                    className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
                   >
                     Todas las secciones
                   </button>
@@ -1347,10 +1349,10 @@ export function App() {
           )}
         </main>
 
-        {/* Linear-style primary bottom tabs (phone only) */}
+        {/* Native-feel primary bottom tabs (phone only) */}
         {!tvMode && (
           <nav
-            className="md:hidden shrink-0 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-stretch no-print pb-[env(safe-area-inset-bottom)]"
+            className="md:hidden phone-tabbar shrink-0 flex items-stretch no-print pb-[env(safe-area-inset-bottom)]"
             aria-label="Navegación principal"
           >
             {primaryTabs.map((id) => {
@@ -1362,35 +1364,41 @@ export function App() {
                 <button
                   key={id}
                   type="button"
+                  data-active={active}
                   onClick={() => {
                     if (id === 'services' || id === 'ticketsDashboard') {
                       setServicesDeviceFilter(null);
                     }
                     navigateSection(id);
                   }}
-                  className={`flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation ${
-                    active
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)]'
-                  }`}
+                  className="phone-tab flex-1 min-h-[3.25rem] flex flex-col items-center justify-center gap-1 cursor-pointer touch-manipulation"
                 >
-                  <Icon className={`w-5 h-5 ${active ? 'opacity-100' : 'opacity-80'}`} />
-                  <span className="text-[11px] font-medium leading-none">{meta.label}</span>
+                  <span
+                    className={`inline-flex items-center justify-center rounded-full px-3 py-0.5 ${
+                      active ? 'bg-[var(--bg-hover)]' : ''
+                    }`}
+                  >
+                    <Icon className="phone-tab-icon" />
+                  </span>
+                  <span className="phone-tab-label">{meta.label}</span>
                 </button>
               );
             })}
             <button
               type="button"
+              data-active={mobileNavOpen || !primaryTabs.includes(section)}
               onClick={() => setMobileNavOpen(true)}
-              className={`flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation ${
-                mobileNavOpen || !primaryTabs.includes(section)
-                  ? 'text-[var(--text-primary)]'
-                  : 'text-[var(--text-muted)]'
-              }`}
+              className="phone-tab flex-1 min-h-[3.25rem] flex flex-col items-center justify-center gap-1 cursor-pointer touch-manipulation"
               aria-label="Más secciones"
             >
-              <MoreHorizontal className="w-5 h-5 opacity-80" />
-              <span className="text-[11px] font-medium leading-none">Más</span>
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-3 py-0.5 ${
+                  mobileNavOpen || !primaryTabs.includes(section) ? 'bg-[var(--bg-hover)]' : ''
+                }`}
+              >
+                <MoreHorizontal className="phone-tab-icon" />
+              </span>
+              <span className="phone-tab-label">Más</span>
             </button>
           </nav>
         )}

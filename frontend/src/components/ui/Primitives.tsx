@@ -315,16 +315,16 @@ export function SlideDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative z-50 w-full md:max-w-[600px] max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-2xl flex flex-col rounded-t-2xl md:rounded-none pb-[env(safe-area-inset-bottom)] md:pt-[env(safe-area-inset-top)]"
+        className="relative z-50 w-full md:max-w-[600px] max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col rounded-t-[20px] md:rounded-none pb-[env(safe-area-inset-bottom)] md:pt-[env(safe-area-inset-top)]"
       >
-        <div className="md:hidden shrink-0 flex justify-center pt-2 pb-1" aria-hidden>
-          <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+        <div className="md:hidden shrink-0 flex justify-center pt-2.5 pb-1" aria-hidden>
+          <span className="sheet-handle" />
         </div>
         <div className="shrink-0 flex items-start justify-between gap-4 px-4 sm:px-6 py-3 sm:py-5 border-b border-[var(--border-hairline)]">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight truncate">{title}</h2>
+            <h2 className="text-[17px] font-semibold tracking-tight truncate leading-tight">{title}</h2>
             {subtitle && (
-              <p className="text-xs text-[var(--text-muted)] font-mono-num mt-0.5 truncate">
+              <p className="text-[13px] text-[var(--text-secondary)] font-mono-num mt-0.5 truncate">
                 {subtitle}
               </p>
             )}
@@ -376,13 +376,15 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative z-10 w-full ${maxWidth} max-h-[90dvh] sm:max-h-[min(90vh,100dvh)] flex flex-col rounded-t-2xl sm:rounded-2xl surface-elevated overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0 overscroll-contain`}
+        className={`relative z-10 w-full ${maxWidth} max-h-[90dvh] sm:max-h-[min(90vh,100dvh)] flex flex-col rounded-t-[20px] sm:rounded-2xl surface-elevated overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0 overscroll-contain`}
       >
-        <div className="sm:hidden shrink-0 flex justify-center pt-2 pb-0.5" aria-hidden>
-          <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+        <div className="sm:hidden shrink-0 flex justify-center pt-2.5 pb-0.5" aria-hidden>
+          <span className="sheet-handle" />
         </div>
         <div className="shrink-0 flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-[var(--border-hairline)]">
-          <h3 className="text-sm font-semibold tracking-tight truncate pr-3">{title}</h3>
+          <h3 className="text-[17px] sm:text-sm font-semibold tracking-tight truncate pr-3 leading-tight">
+            {title}
+          </h3>
           <button
             onClick={onClose}
             className="h-11 w-11 sm:h-8 sm:w-8 -mr-2 sm:mr-0 rounded-xl sm:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center touch-manipulation"

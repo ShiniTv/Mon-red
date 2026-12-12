@@ -119,10 +119,13 @@ export function FilterSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative z-10 w-full sm:max-w-md max-h-[min(88dvh,640px)] flex flex-col rounded-t-2xl sm:rounded-2xl surface-elevated pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+        className="relative z-10 w-full sm:max-w-md max-h-[min(88dvh,640px)] flex flex-col rounded-t-[20px] sm:rounded-2xl surface-elevated pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       >
+        <div className="sm:hidden shrink-0 flex justify-center pt-2.5" aria-hidden>
+          <span className="sheet-handle" />
+        </div>
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-hairline)]">
-          <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+          <h3 className="text-[17px] font-semibold tracking-tight leading-tight">{title}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -158,7 +161,7 @@ export function FilterTriggerButton({
     <button
       type="button"
       onClick={onClick}
-      className="md:hidden h-11 px-3 rounded-xl btn-secondary text-xs font-medium inline-flex items-center gap-2 cursor-pointer shrink-0"
+      className="md:hidden h-11 px-3.5 rounded-xl btn-secondary text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer shrink-0 touch-manipulation"
     >
       <Filter className="w-3.5 h-3.5" />
       {label}
@@ -242,12 +245,14 @@ export function PageHeaderMobile({
   return (
     <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">
+        <h1 className="font-semibold tracking-tight leading-tight text-[22px] sm:text-2xl">
           <span className="md:hidden line-clamp-2">{titleMobile ?? title}</span>
           <span className="hidden md:inline truncate">{title}</span>
         </h1>
         {subtitle && (
-          <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">{subtitle}</p>
+          <p className="hidden sm:block text-[13px] text-[var(--text-secondary)] mt-1.5 leading-snug max-w-2xl">
+            {subtitle}
+          </p>
         )}
       </div>
       {actions && (

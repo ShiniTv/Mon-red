@@ -601,7 +601,7 @@ export function SettingsPage({
           <select
             value={settingsTab}
             onChange={(e) => setSettingsTab(e.target.value as SettingsTab)}
-            className="md:hidden w-full h-11 input-field rounded-xl text-xs px-3"
+            className="md:hidden w-full h-11 input-field select-field rounded-xl text-[15px] px-3"
             aria-label="Sección"
           >
             {settingsTabs.map((tab) => (

@@ -134,7 +134,7 @@ export function RolesPermissionsPanel({
               const role = roles.find((r) => r.key === e.target.value);
               if (role) selectRole(role);
             }}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+            className="w-full h-11 px-3 rounded-xl text-[15px] input-field select-field"
             aria-label="Rol"
           >
             {roles.map((role) => (

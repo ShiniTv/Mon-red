@@ -209,7 +209,7 @@ export function AuditPage({
           <select
             value={tab}
             onChange={(e) => setTab(e.target.value as AuditTab)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+            className="w-full h-11 px-3 rounded-xl text-[15px] input-field select-field"
             aria-label="Vista"
           >
             <option value="logs">Bitácora SHA-256</option>
