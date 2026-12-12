@@ -110,7 +110,7 @@ button:active:not(:disabled),
 
 /* Floating dynamic-island clearance — pad the scroller, not a dead flex gap */
 :root {
-  --island-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  --island-clearance: calc(3.85rem + env(safe-area-inset-bottom, 0px));
 }
 .pb-mobile-tab,
 .phone-island-pad {
