@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GitBranch, Maximize2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { GitBranch, List, Map as MapIcon, Maximize2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../api/client';
 import type { DeviceStatus, TopologyNode, TopologyResponse } from '../../types';
 import { DEVICE_TYPE_META, STATUS_META } from '../../components/ui/Primitives';
+import {
+  DataCard,
+  DataList,
+  PageHeaderMobile,
+} from '../../components/ui/ResponsiveData';
 
 interface PositionedNode extends TopologyNode {
   x: number;
@@ -267,8 +272,10 @@ export function TopologyPage({
   const [loading, setLoading] = useState(true);
   const [siteFilter, setSiteFilter] = useState<string>('all');
   const [zoom, setZoom] = useState(1);
+  const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
   const canvasRef = useRef<HTMLDivElement>(null);
   const fitZoomRef = useRef(1);
+  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   async function load() {
     setLoading(true);
@@ -363,72 +370,162 @@ export function TopologyPage({
     return () => ro.disconnect();
   }, [applyFitZoom, zoom]);
 
+  const nodesBySite = useMemo(() => {
+    const map = new Map<string, PositionedNode[]>();
+    for (const n of layout.nodes) {
+      const site = (n.site_name || '').trim() || 'Sin sede';
+      const arr = map.get(site) ?? [];
+      arr.push(n);
+      map.set(site, arr);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => {
+      if (a === 'Sin sede') return 1;
+      if (b === 'Sin sede') return -1;
+      return a.localeCompare(b, 'es');
+    });
+  }, [layout.nodes]);
+
+  function onCanvasPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    // Mouse drag-to-pan; touch uses native overflow scrolling (touch-pan-*).
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = canvasRef.current;
+    if (!el) return;
+    const target = e.target as Element;
+    if (target.closest('g.cursor-pointer')) return;
+    panRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      left: el.scrollLeft,
+      top: el.scrollTop,
+    };
+    el.setPointerCapture(e.pointerId);
+  }
+
+  function onCanvasPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const pan = panRef.current;
+    const el = canvasRef.current;
+    if (!pan || !el) return;
+    el.scrollLeft = pan.left - (e.clientX - pan.x);
+    el.scrollTop = pan.top - (e.clientY - pan.y);
+  }
+
+  function onCanvasPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    panRef.current = null;
+    try {
+      canvasRef.current?.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  }
+
+  function openNode(n: TopologyNode) {
+    if (n.open_incident_id && onSelectIncident) {
+      onSelectIncident(n.open_incident_id);
+    } else {
+      onSelectDevice(n.id);
+    }
+  }
+
+  const zoomControls = (
+    <>
+      <button
+        onClick={() =>
+          setZoom((z) => Math.max(MIN_MANUAL_ZOOM, Number((z - 0.15).toFixed(2))))
+        }
+        className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
+        title="Alejar"
+      >
+        <ZoomOut className="w-3.5 h-3.5" />
+      </button>
+      <span className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg btn-secondary text-[11px] font-mono-num inline-flex items-center">
+        {Math.round(zoom * 100)}%
+      </span>
+      <button
+        onClick={() =>
+          setZoom((z) => Math.min(MAX_MANUAL_ZOOM, Number((z + 0.15).toFixed(2))))
+        }
+        className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
+        title="Acercar"
+      >
+        <ZoomIn className="w-3.5 h-3.5" />
+      </button>
+      <button
+        onClick={applyFitZoom}
+        className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg btn-secondary text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+        title="Ajustar al área visible"
+      >
+        <Maximize2 className="w-3.5 h-3.5" />
+        Ajustar
+      </button>
+    </>
+  );
+
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden gap-3">
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Mapa de Topología de Red</h1>
-          <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
-            {layout.mode === 'tree'
-              ? 'Árbol de dependencias padre-hijo. Ideal para correlación anti-tormentas.'
-              : 'Vista estructurada por sede y departamento. Asigna Nodo Padre en equipos para ver el árbol.'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {sites.length > 0 && (
-            <select
-              value={siteFilter}
-              onChange={(e) => setSiteFilter(e.target.value)}
-              className="h-8 px-2.5 rounded-lg text-xs input-field"
+    <div className="h-full min-h-0 flex flex-col overflow-hidden gap-2 md:gap-3">
+      <PageHeaderMobile
+        title="Mapa de Topología de Red"
+        subtitle={
+          layout.mode === 'tree'
+            ? 'Árbol de dependencias padre-hijo. Ideal para correlación anti-tormentas.'
+            : 'Vista estructurada por sede y departamento. Asigna Nodo Padre en equipos para ver el árbol.'
+        }
+        actions={
+          <>
+            {sites.length > 0 && (
+              <select
+                value={siteFilter}
+                onChange={(e) => setSiteFilter(e.target.value)}
+                className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg text-xs input-field max-w-[10rem] sm:max-w-none"
+              >
+                <option value="all">Todas las sedes</option>
+                {sites.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="hidden md:flex items-center gap-2">{zoomControls}</div>
+            <button
+              onClick={load}
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <option value="all">Todas las sedes</option>
-              {sites.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            onClick={() =>
-              setZoom((z) => Math.max(MIN_MANUAL_ZOOM, Number((z - 0.15).toFixed(2))))
-            }
-            className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
-            title="Alejar"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <span className="h-8 px-2 rounded-lg btn-secondary text-[11px] font-mono-num inline-flex items-center">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            onClick={() =>
-              setZoom((z) => Math.min(MAX_MANUAL_ZOOM, Number((z + 0.15).toFixed(2))))
-            }
-            className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
-            title="Acercar"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={applyFitZoom}
-            className="h-8 px-2.5 rounded-lg btn-secondary text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
-            title="Ajustar al área visible"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-            Ajustar
-          </button>
-          <button
-            onClick={load}
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar
-          </button>
-        </div>
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Actualizar</span>
+            </button>
+          </>
+        }
+      />
+
+      {/* Mobile map/list toggle */}
+      <div className="md:hidden shrink-0 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setMobileView('map')}
+          className={`h-10 flex-1 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            mobileView === 'map'
+              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+              : 'btn-secondary'
+          }`}
+        >
+          <MapIcon className="w-3.5 h-3.5" />
+          Mapa
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileView('list')}
+          className={`h-10 flex-1 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            mobileView === 'list'
+              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+              : 'btn-secondary'
+          }`}
+        >
+          <List className="w-3.5 h-3.5" />
+          Por sede
+        </button>
       </div>
 
-      <div className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[var(--text-secondary)]">
+      <div className="shrink-0 hidden sm:flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[var(--text-secondary)]">
         {STATUS_ORDER.map((status) => (
           <span key={status} className="inline-flex items-center gap-1.5">
             <span
@@ -450,16 +547,85 @@ export function TopologyPage({
       </div>
 
       {layout.mode === 'grouped' && layout.nodes.length > 0 && (
-        <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
+        <div className="shrink-0 hidden md:block rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
           Sin enlaces padre-hijo. Mostrando agrupación por sede/departamento. Asigna el campo{' '}
           <span className="font-medium text-[var(--text-primary)]">Nodo Padre</span> en Equipos
           para construir el árbol de dependencias.
         </div>
       )}
 
+      {/* Mobile list-by-site */}
+      {mobileView === 'list' && (
+        <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          {layout.nodes.length === 0 ? (
+            <div className="py-16 text-center space-y-2">
+              <GitBranch className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
+              <p className="text-sm font-medium">Sin equipos para graficar</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {nodesBySite.map(([site, nodes]) => (
+                <div key={site} className="space-y-2">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-0.5">
+                    {site}
+                    <span className="font-mono-num font-normal ml-1.5">{nodes.length}</span>
+                  </h3>
+                  <DataList>
+                    {nodes
+                      .slice()
+                      .sort(sortNodes)
+                      .map((n) => (
+                        <DataCard key={n.id} onClick={() => openNode(n)}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-medium truncate">{n.display_name}</div>
+                              <div className="text-[11px] font-mono-num text-[var(--text-muted)] truncate">
+                                {n.ip_address}
+                                {n.department ? ` · ${n.department}` : ''}
+                              </div>
+                              <div className="mt-1 flex items-center gap-2 flex-wrap">
+                                <span
+                                  className="inline-flex items-center gap-1 text-[10px] text-[var(--text-secondary)]"
+                                >
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full"
+                                    style={{
+                                      backgroundColor: STATUS_STROKE[n.status] ?? '#71717a',
+                                    }}
+                                  />
+                                  {STATUS_META[n.status]?.label ?? n.status}
+                                </span>
+                                {n.open_incidents > 0 && (
+                                  <span className="text-[10px] text-rose-500">
+                                    {n.open_incidents} inc.
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-mono-num uppercase text-[var(--text-muted)] shrink-0">
+                              {(DEVICE_TYPE_META[n.device_type] ?? DEVICE_TYPE_META.other).short}
+                            </span>
+                          </div>
+                        </DataCard>
+                      ))}
+                  </DataList>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div
         ref={canvasRef}
-        className="surface-card rounded-2xl overflow-auto p-4 flex-1 min-h-0 [scrollbar-gutter:stable]"
+        onPointerDown={onCanvasPointerDown}
+        onPointerMove={onCanvasPointerMove}
+        onPointerUp={onCanvasPointerUp}
+        onPointerCancel={onCanvasPointerUp}
+        className={`surface-card rounded-2xl overflow-auto p-3 md:p-4 flex-1 min-h-0 [scrollbar-gutter:stable] touch-pan-x touch-pan-y ${
+          mobileView === 'list' ? 'hidden md:block' : ''
+        }`}
+        style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {layout.nodes.length === 0 ? (
           <div className="py-20 text-center space-y-2">
@@ -474,7 +640,7 @@ export function TopologyPage({
             width={layout.width * zoom}
             height={layout.height * zoom}
             viewBox={`0 0 ${layout.width} ${layout.height}`}
-            className="mx-auto block"
+            className="mx-auto block select-none"
           >
             {layout.labels.map((lab) => {
               const fontSize = lab.kind === 'site' ? 12 : 11;
@@ -529,13 +695,7 @@ export function TopologyPage({
                 <g
                   key={n.id}
                   transform={`translate(${n.x - CARD_W / 2}, ${n.y - CARD_H / 2})`}
-                  onClick={() => {
-                    if (n.open_incident_id && onSelectIncident) {
-                      onSelectIncident(n.open_incident_id);
-                    } else {
-                      onSelectDevice(n.id);
-                    }
-                  }}
+                  onClick={() => openNode(n)}
                   className={`cursor-pointer ${stressed ? 'topology-node-pulse' : ''}`}
                 >
                   <rect
@@ -605,6 +765,13 @@ export function TopologyPage({
           </svg>
         )}
       </div>
+
+      {/* Mobile bottom zoom bar */}
+      {mobileView === 'map' && layout.nodes.length > 0 && (
+        <div className="md:hidden shrink-0 flex items-center justify-center gap-2 pb-[env(safe-area-inset-bottom)]">
+          {zoomControls}
+        </div>
+      )}
     </div>
   );
 }

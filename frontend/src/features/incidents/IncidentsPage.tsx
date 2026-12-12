@@ -1,14 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  Bell,
-  BookOpen,
-  CalendarClock,
   Check,
   CheckCircle2,
-  FileText,
-  GitFork,
-  ListChecks,
   Pause,
   Pencil,
   Play,
@@ -16,7 +10,6 @@ import {
   RefreshCw,
   Send,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type {
@@ -38,6 +31,12 @@ import {
   formatRelativeTime,
   Modal,
 } from '../../components/ui/Primitives';
+import {
+  DataCard,
+  DataList,
+  PageHeaderMobile,
+  SegmentedTabs,
+} from '../../components/ui/ResponsiveData';
 import { RunbooksPanel } from './RunbooksPanel';
 import { minutesFor, SlaBadge, useSlaTargets } from './SlaBadge';
 
@@ -448,213 +447,198 @@ export function IncidentsPage({
     }
   }
 
+  const incidentTabs: Array<{ id: SubTab; label: string; badge?: number | string | null }> = [
+    { id: 'incidents', label: 'Incidentes' },
+    { id: 'shifts', label: 'Turnos', badge: onDuty.length || null },
+    ...(canOperate
+      ? ([
+          { id: 'runbooks', label: 'Procedimientos' },
+          { id: 'channels', label: 'Canales', badge: channels.length || null },
+          { id: 'rules', label: 'Reglas', badge: rules.length || null },
+          { id: 'templates', label: 'Plantillas', badge: templates.length || null },
+          { id: 'deliveries', label: 'Cola / Envíos' },
+          { id: 'maintenance', label: 'Mantenimiento', badge: windows.length || null },
+        ] as Array<{ id: SubTab; label: string; badge?: number | string | null }>)
+      : []),
+  ];
+
+  const emptyIncidents = (
+    <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
+      <CheckCircle2 className="w-6 h-6 mx-auto text-emerald-500" />
+      <p className="text-sm font-medium">Sin incidentes en esta vista</p>
+    </div>
+  );
+
+  function renderIncidentActions(inc: IncidentDto, mobile: boolean) {
+    if (!canOperate || inc.status === 'resolved') return null;
+    const btn = mobile
+      ? 'h-11 px-3 rounded-xl text-xs font-medium cursor-pointer'
+      : 'h-8 px-3 rounded-lg text-xs font-medium cursor-pointer';
+    return (
+      <div className={`flex flex-wrap items-center gap-2 ${mobile ? '' : 'justify-end'}`}>
+        {!inc.assigned_to && (
+          <button onClick={() => handleAction(inc, 'claim')} className={`${btn} btn-primary`}>
+            Me lo llevo
+          </button>
+        )}
+        {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
+          <button onClick={() => handleAction(inc, 'unassign')} className={`${btn} btn-secondary`}>
+            Soltar
+          </button>
+        )}
+        {inc.status === 'open' && (
+          <button onClick={() => handleAction(inc, 'acknowledge')} className={`${btn} btn-secondary`}>
+            Acusar recibo
+          </button>
+        )}
+        <button
+          onClick={() => handleAction(inc, 'resolve')}
+          className={`${btn} btn-primary inline-flex items-center gap-1`}
+        >
+          <Check className="w-3.5 h-3.5" />
+          Resolver
+        </button>
+      </div>
+    );
+  }
+
+  function renderIncidentBody(inc: IncidentDto, compact: boolean) {
+    return (
+      <div className="space-y-1 min-w-0">
+        <div className="flex items-start gap-2 min-w-0">
+          <AlertTriangle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              inc.status === 'resolved'
+                ? 'text-emerald-500'
+                : inc.status === 'acknowledged'
+                  ? 'text-amber-500'
+                  : 'text-rose-500'
+            }`}
+          />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <button
+              onClick={() => onSelectIncident(inc.id)}
+              className="text-sm font-medium hover:underline cursor-pointer text-left line-clamp-2 break-words w-full"
+              title={inc.title}
+            >
+              {inc.title}
+            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <CriticalityBadge criticality={inc.severity} />
+              <SlaBadge
+                startedAt={inc.started_at}
+                resolvedAt={inc.resolved_at}
+                status={inc.status}
+                targetMinutes={minutesFor(inc.severity, slaTargets)}
+              />
+              <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                {inc.incident_type}
+              </span>
+              {inc.escalation_level > 1 && (
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500">
+                  ESCALADO L{inc.escalation_level}
+                </span>
+              )}
+              {inc.suppressed_children_count > 0 && (
+                <span className="text-[10px] px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                  Causa raíz · {inc.suppressed_children_count} hijos suprimidos
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div
+          className={`text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num ${
+            compact ? 'pl-0' : 'pl-6'
+          }`}
+        >
+          <span>IP: {inc.device_ip}</span>
+          <span>
+            Dueño:{' '}
+            {inc.assigned_to_name
+              ? inc.assigned_to === currentUserId
+                ? 'tú'
+                : inc.assigned_to_name
+              : 'sin asignar'}
+          </span>
+          <span>
+            Inicio: {formatDateTime(inc.started_at)} ({formatRelativeTime(inc.started_at)})
+          </span>
+          {inc.resolved_at && <span>Resuelto: {formatDateTime(inc.resolved_at)}</span>}
+        </div>
+        {inc.resolution_note && (
+          <p className={`text-xs text-[var(--text-secondary)] line-clamp-2 ${compact ? '' : 'pl-6'}`}>
+            {inc.resolution_note}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Incidentes, Alertas y Mantenimiento</h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento.
-          </p>
-        </div>
-      </div>
+      <PageHeaderMobile
+        title="Incidentes, Alertas y Mantenimiento"
+        subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
+      />
 
       {/* Sub-tabs */}
-      <div className="shrink-0 flex flex-nowrap items-center gap-1 border-b border-[var(--border-hairline)] pb-2 overflow-x-auto [scrollbar-width:thin]">
-        {(
-          [
-            { id: 'incidents', label: 'Incidentes', icon: AlertTriangle },
-            { id: 'shifts', label: `Turnos (${onDuty.length})`, icon: Users },
-            ...(canOperate
-              ? [
-                  { id: 'runbooks', label: 'Procedimientos', icon: BookOpen },
-                  { id: 'channels', label: `Canales (${channels.length})`, icon: Bell },
-                  { id: 'rules', label: `Reglas (${rules.length})`, icon: GitFork },
-                  { id: 'templates', label: `Plantillas (${templates.length})`, icon: FileText },
-                  { id: 'deliveries', label: 'Cola / Envíos', icon: ListChecks },
-                  { id: 'maintenance', label: `Mantenimiento (${windows.length})`, icon: CalendarClock },
-                ]
-              : []),
-          ] as Array<{ id: SubTab; label: string; icon: React.ComponentType<{ className?: string }> }>
-        ).map((t) => {
-          const Icon = t.icon;
-          const active = subTab === t.id;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setSubTab(t.id)}
-              className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-                active
-                  ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {t.label}
-            </button>
-          );
-        })}
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2">
+        <SegmentedTabs tabs={incidentTabs} value={subTab} onChange={setSubTab} />
       </div>
 
       {/* TAB 1: INCIDENTS */}
       {subTab === 'incidents' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1">
-              {(['active', 'all', 'resolved'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setFilter(tab)}
-                  className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${
-                    filter === tab
-                      ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/50'
-                  }`}
-                >
-                  {tab === 'active' ? 'Activos' : tab === 'resolved' ? 'Resueltos' : 'Todos'}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  ['all', 'Cualquiera'],
-                  ['mine', 'Míos'],
-                  ['unassigned', 'Sin dueño'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  onClick={() => setOwnerFilter(id)}
-                  className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${
-                    ownerFilter === id
-                      ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/50'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div className="shrink-0 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <SegmentedTabs
+              tabs={[
+                { id: 'active', label: 'Activos' },
+                { id: 'all', label: 'Todos' },
+                { id: 'resolved', label: 'Resueltos' },
+              ]}
+              value={filter}
+              onChange={setFilter}
+            />
+            <SegmentedTabs
+              tabs={[
+                { id: 'all', label: 'Cualquiera' },
+                { id: 'mine', label: 'Míos' },
+                { id: 'unassigned', label: 'Sin dueño' },
+              ]}
+              value={ownerFilter}
+              onChange={setOwnerFilter}
+            />
           </div>
 
-          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+          {/* Mobile cards */}
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {filtered.length === 0 ? (
-              <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
-                <CheckCircle2 className="w-6 h-6 mx-auto text-emerald-500" />
-                <p className="text-sm font-medium">Sin incidentes en esta vista</p>
-              </div>
+              emptyIncidents
+            ) : (
+              <DataList>
+                {filtered.map((inc) => (
+                  <DataCard key={inc.id}>
+                    <div className="space-y-3">
+                      {renderIncidentBody(inc, true)}
+                      {renderIncidentActions(inc, true)}
+                    </div>
+                  </DataCard>
+                ))}
+              </DataList>
+            )}
+          </div>
+
+          {/* Desktop list */}
+          <div className="hidden md:flex surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+            {filtered.length === 0 ? (
+              emptyIncidents
             ) : (
               <div className="divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
                 {filtered.map((inc) => (
-                  <div
-                    key={inc.id}
-                    className="px-5 py-4 space-y-3 hover:bg-[var(--bg-hover)]/40"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-start gap-2 min-w-0">
-                        <AlertTriangle
-                          className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            inc.status === 'resolved'
-                              ? 'text-emerald-500'
-                              : inc.status === 'acknowledged'
-                              ? 'text-amber-500'
-                              : 'text-rose-500'
-                          }`}
-                        />
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <button
-                            onClick={() => onSelectIncident(inc.id)}
-                            className="text-sm font-medium hover:underline cursor-pointer text-left line-clamp-2 break-words w-full"
-                            title={inc.title}
-                          >
-                            {inc.title}
-                          </button>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <CriticalityBadge criticality={inc.severity} />
-                            <SlaBadge
-                              startedAt={inc.started_at}
-                              resolvedAt={inc.resolved_at}
-                              status={inc.status}
-                              targetMinutes={minutesFor(inc.severity, slaTargets)}
-                            />
-                            <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                              {inc.incident_type}
-                            </span>
-                            {inc.escalation_level > 1 && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500">
-                                ESCALADO L{inc.escalation_level}
-                              </span>
-                            )}
-                            {inc.suppressed_children_count > 0 && (
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
-                                Causa raíz · {inc.suppressed_children_count} hijos
-                                suprimidos
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-3 font-mono-num pl-6">
-                        <span>IP: {inc.device_ip}</span>
-                        <span>
-                          Dueño:{' '}
-                          {inc.assigned_to_name
-                            ? inc.assigned_to === currentUserId
-                              ? 'tú'
-                              : inc.assigned_to_name
-                            : 'sin asignar'}
-                        </span>
-                        <span>
-                          Inicio: {formatDateTime(inc.started_at)} (
-                          {formatRelativeTime(inc.started_at)})
-                        </span>
-                        {inc.resolved_at && (
-                          <span>Resuelto: {formatDateTime(inc.resolved_at)}</span>
-                        )}
-                      </div>
-                      {inc.resolution_note && (
-                        <p className="text-xs text-[var(--text-secondary)] pl-6 line-clamp-2">
-                          {inc.resolution_note}
-                        </p>
-                      )}
-                    </div>
-
-                    {canOperate && inc.status !== 'resolved' && (
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        {!inc.assigned_to && (
-                          <button
-                            onClick={() => handleAction(inc, 'claim')}
-                            className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
-                          >
-                            Me lo llevo
-                          </button>
-                        )}
-                        {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
-                          <button
-                            onClick={() => handleAction(inc, 'unassign')}
-                            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
-                          >
-                            Soltar
-                          </button>
-                        )}
-                        {inc.status === 'open' && (
-                          <button
-                            onClick={() => handleAction(inc, 'acknowledge')}
-                            className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
-                          >
-                            Acusar recibo
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleAction(inc, 'resolve')}
-                          className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          Resolver
-                        </button>
-                      </div>
-                    )}
+                  <div key={inc.id} className="px-5 py-4 space-y-3 hover:bg-[var(--bg-hover)]/40">
+                    {renderIncidentBody(inc, false)}
+                    {renderIncidentActions(inc, false)}
                   </div>
                 ))}
               </div>
@@ -886,12 +870,57 @@ export function IncidentsPage({
       {subTab === 'deliveries' && canOperate && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex justify-end">
-            <button onClick={loadExtras} className="h-8 px-3 rounded-lg text-xs btn-secondary inline-flex items-center gap-1.5 cursor-pointer">
+            <button
+              onClick={loadExtras}
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+            >
               <RefreshCw className="w-3.5 h-3.5" />
               Actualizar cola
             </button>
           </div>
-          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            {deliveries.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+                Sin envíos registrados en la cola.
+              </div>
+            ) : (
+              <DataList>
+                {deliveries.map((d) => (
+                  <DataCard key={d.id}>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                          {formatDateTime(d.created_at)}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] uppercase font-medium ${
+                            d.status === 'sent'
+                              ? 'bg-emerald-500/10 text-emerald-500'
+                              : d.status === 'failed'
+                                ? 'bg-rose-500/10 text-rose-500'
+                                : 'bg-amber-500/10 text-amber-500'
+                          }`}
+                        >
+                          {d.status}
+                        </span>
+                      </div>
+                      <div className="text-[13px] font-medium truncate">{d.channel_name}</div>
+                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{d.subject}</p>
+                      <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                        Intentos: {d.attempts}
+                      </div>
+                      {d.last_error ? (
+                        <p className="text-[11px] text-rose-500 line-clamp-2">{d.last_error}</p>
+                      ) : null}
+                    </div>
+                  </DataCard>
+                ))}
+              </DataList>
+            )}
+          </div>
+
+          <div className="hidden md:flex surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
             <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
@@ -925,8 +954,8 @@ export function IncidentsPage({
                               d.status === 'sent'
                                 ? 'bg-emerald-500/10 text-emerald-500'
                                 : d.status === 'failed'
-                                ? 'bg-rose-500/10 text-rose-500'
-                                : 'bg-amber-500/10 text-amber-500'
+                                  ? 'bg-rose-500/10 text-rose-500'
+                                  : 'bg-amber-500/10 text-amber-500'
                             }`}
                           >
                             {d.status}
