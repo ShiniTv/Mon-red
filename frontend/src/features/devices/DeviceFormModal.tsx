@@ -290,7 +290,7 @@ export function DeviceFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+            className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
           >
             Cancelar
           </button>
@@ -298,7 +298,7 @@ export function DeviceFormModal({
             type="submit"
             form="device-form-modal"
             disabled={saving}
-            className="h-9 px-4 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+            className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-xs font-medium btn-primary cursor-pointer"
           >
             {saving ? 'Guardando...' : editingDevice ? 'Guardar cambios' : 'Registrar equipo'}
           </button>

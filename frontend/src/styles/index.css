@@ -104,6 +104,49 @@ body,
   cursor: not-allowed;
 }
 
+/* Mobile touch targets (enterprise ~44px) */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 768px) {
+  .touch-target {
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
+/* Hide scrollbar but keep scroll for chip/tab rails */
+.scroll-rail {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile card list helpers */
+.mobile-only {
+  display: block;
+}
+.desktop-only {
+  display: none;
+}
+@media (min-width: 768px) {
+  .mobile-only {
+    display: none;
+  }
+  .desktop-only {
+    display: block;
+  }
+  .desktop-only-table {
+    display: table;
+  }
+}
+
 .input-field {
   background-color: var(--bg-surface);
   color: var(--text-primary);

@@ -10,20 +10,18 @@ import {
   GitBranch,
   LayoutDashboard,
   LogOut,
-  Menu,
   Monitor,
-  Moon,
   Radar,
   Search,
   Settings,
-  Sun,
   Terminal,
   Tv,
   UserCheck,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
+import { Menu as MenuIcon, Moon as MoonIcon, Sun as SunIcon, X as XIcon } from 'lucide';
+import { MorphIconToggle } from './components/ui/MorphIconToggle';
 import { api, useRealtimeEvents } from './api/client';
 import type {
   AuthUser,
@@ -843,9 +841,10 @@ export function App() {
               <button
                 onClick={() => setDark((d) => !d)}
                 title="Cambiar tema claro / oscuro"
-                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="h-8 w-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center"
+                aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
               >
-                {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
               </button>
               <button
                 onClick={handleLogout}
@@ -900,17 +899,18 @@ export function App() {
         <header
           className={`${
             tvMode ? 'hidden' : 'md:hidden'
-          } h-12 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
+          } min-h-12 px-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-between gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer shrink-0"
+              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer shrink-0"
               title="Menú"
               aria-label="Abrir menú"
+              aria-expanded={mobileNavOpen}
             >
-              <Menu className="w-4 h-4" />
+              <MorphIconToggle icon={mobileNavOpen ? XIcon : MenuIcon} size={18} label="Menú" />
             </button>
             <div className="min-w-0">
               <div className="text-xs font-semibold truncate">MON-RED</div>
@@ -925,7 +925,7 @@ export function App() {
               onClick={() =>
                 switchAppEnv(appEnv === 'network' ? 'tickets' : 'network')
               }
-              className="h-8 px-2 rounded-lg btn-secondary text-[10px] font-medium cursor-pointer"
+              className="h-11 px-2.5 rounded-xl btn-secondary text-[10px] font-medium cursor-pointer"
               title="Cambiar entorno Redes / Tickets"
             >
               {appEnv === 'tickets' ? 'Tickets' : 'Redes'}
@@ -933,18 +933,20 @@ export function App() {
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
+              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer"
               title="Buscar"
+              aria-label="Buscar"
             >
-              <Search className="w-3.5 h-3.5" />
+              <Search className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
-              className="h-8 w-8 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
+              className="h-11 w-11 rounded-xl btn-secondary flex items-center justify-center cursor-pointer"
               title="Tema"
+              aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             >
-              {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
             </button>
           </div>
         </header>
@@ -956,10 +958,10 @@ export function App() {
               className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
               onClick={() => setMobileNavOpen(false)}
             />
-            <aside className="absolute inset-y-0 left-0 w-[min(288px,86vw)] bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] flex flex-col shadow-xl">
-              <div className="h-12 px-3 flex items-center justify-between border-b border-[var(--border-hairline)]">
+            <aside className="absolute inset-y-0 left-0 w-[min(288px,86vw)] bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] flex flex-col shadow-xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+              <div className="min-h-12 px-3 flex items-center justify-between border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-lg bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
                     <Activity className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -970,10 +972,10 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(false)}
-                  className="h-8 w-8 rounded-lg hover:bg-[var(--bg-hover)] flex items-center justify-center cursor-pointer"
+                  className="h-11 w-11 rounded-xl hover:bg-[var(--bg-hover)] flex items-center justify-center cursor-pointer"
                   aria-label="Cerrar menú"
                 >
-                  <X className="w-4 h-4" />
+                  <MorphIconToggle icon={XIcon} size={18} label="Cerrar" />
                 </button>
               </div>
               <div className="p-2.5 space-y-2">
@@ -984,13 +986,13 @@ export function App() {
                     setMobileNavOpen(false);
                     setCmdOpen(true);
                   }}
-                  className="w-full h-8 px-2.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer"
                 >
-                  <Search className="w-3.5 h-3.5" />
+                  <Search className="w-4 h-4" />
                   Buscar equipos / secciones...
                 </button>
               </div>
-              <nav className="flex-1 px-2.5 space-y-0.5 overflow-y-auto">
+              <nav className="flex-1 px-2.5 space-y-0.5 overflow-y-auto overscroll-contain">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = section === item.id;
@@ -1005,7 +1007,7 @@ export function App() {
                         navigateSection(item.id);
                         setMobileNavOpen(false);
                       }}
-                      className={`w-full h-9 px-2.5 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
+                      className={`w-full min-h-11 px-3 rounded-xl text-xs font-medium flex items-center justify-between cursor-pointer ${
                         active
                           ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/60'
@@ -1031,28 +1033,28 @@ export function App() {
                 })}
               </nav>
               <div className="p-3 border-t border-[var(--border-hairline)] space-y-2">
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSoundEnabled((s) => !s)}
-                    className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 h-11 rounded-xl bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {soundEnabled ? (
-                      <Volume2 className="w-3 h-3 text-emerald-500" />
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
                     ) : (
-                      <VolumeX className="w-3 h-3 text-[var(--text-muted)]" />
+                      <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     )}
                     {soundEnabled ? 'Audio ON' : 'Silencio'}
                   </button>
                   <button
                     type="button"
                     onClick={handleEnableNotifications}
-                    className="flex-1 h-7 rounded-md bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 h-11 rounded-xl bg-[var(--bg-subtle)] text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {notifPermission === 'granted' ? (
-                      <Bell className="w-3 h-3 text-emerald-500" />
+                      <Bell className="w-3.5 h-3.5 text-emerald-500" />
                     ) : (
-                      <BellOff className="w-3 h-3 text-[var(--text-muted)]" />
+                      <BellOff className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     )}
                     {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
                   </button>
@@ -1071,9 +1073,10 @@ export function App() {
                       handleLogout();
                     }}
                     title="Cerrar sesión"
-                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--bg-hover)] cursor-pointer"
+                    className="h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center justify-center"
+                    aria-label="Cerrar sesión"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <LogOut className="w-4 h-4" />
                   </button>
                 </div>
               </div>

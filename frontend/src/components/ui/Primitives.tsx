@@ -320,7 +320,7 @@ export function SlideDrawer({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            className="h-11 w-11 sm:h-8 sm:w-8 -mr-1 sm:mr-0 rounded-xl sm:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
             aria-label="Cerrar panel"
           >
             <X className="w-4 h-4" />
@@ -363,7 +363,8 @@ export function Modal({
           <h3 className="text-sm font-semibold tracking-tight truncate pr-3">{title}</h3>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+            className="h-11 w-11 sm:h-8 sm:w-8 -mr-2 sm:mr-0 rounded-xl sm:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center"
+            aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
           </button>

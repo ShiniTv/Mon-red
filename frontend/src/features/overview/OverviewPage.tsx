@@ -59,35 +59,35 @@ export function OverviewPage({
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden gap-4 sm:gap-5">
       {/* Header */}
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Resumen de Red</h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
+      <div className="shrink-0 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Resumen de Red</h1>
+          <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
             Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad.
           </p>
         </div>
         {canOperate && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             <button
               onClick={onCheckAll}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Verificar flota
+              Verificar
             </button>
             <button
               onClick={onOpenScanner}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Radar className="w-3.5 h-3.5" />
-              Auditar subred
+              Auditar
             </button>
             <button
               onClick={onOpenNewDevice}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Registrar equipo
+              Registrar
             </button>
           </div>
         )}
@@ -172,16 +172,16 @@ export function OverviewPage({
                 )}
               </div>
               {canOperate && devices.length === 0 && (
-                <div className="flex items-center justify-center gap-2 pt-1">
+                <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
                   <button
                     onClick={onOpenScanner}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                    className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                   >
                     Descubrir red
                   </button>
                   <button
                     onClick={onOpenNewDevice}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
+                    className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary cursor-pointer"
                   >
                     Añadir primer equipo
                   </button>

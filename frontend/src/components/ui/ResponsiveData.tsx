@@ -1,0 +1,238 @@
+import React, { useEffect } from 'react';
+import { Filter, X } from 'lucide-react';
+
+/** Minimum touch target for primary mobile controls. */
+export const TOUCH_TARGET =
+  'min-h-11 min-w-11 md:min-h-0 md:min-w-0 inline-flex items-center justify-center';
+
+export function DataCard({
+  onClick,
+  children,
+  className = '',
+  active,
+}: {
+  onClick?: () => void;
+  children: React.ReactNode;
+  className?: string;
+  active?: boolean;
+}) {
+  const Comp = onClick ? 'button' : 'div';
+  return (
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`w-full text-left surface-card rounded-xl px-3.5 py-3 transition-colors ${
+        onClick ? 'cursor-pointer active:bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]/50' : ''
+      } ${active ? 'ring-1 ring-[var(--border-strong)]' : ''} ${className}`}
+    >
+      {children}
+    </Comp>
+  );
+}
+
+export function DataList({
+  children,
+  className = '',
+  empty,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  empty?: React.ReactNode;
+}) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  if (items.length === 0 && empty) {
+    return <>{empty}</>;
+  }
+  return <div className={`flex flex-col gap-2 ${className}`}>{items}</div>;
+}
+
+export function FilterSheet({
+  open,
+  onClose,
+  title = 'Filtros',
+  children,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center no-print md:hidden">
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative z-10 w-full sm:max-w-md max-h-[min(88dvh,640px)] flex flex-col rounded-t-2xl sm:rounded-2xl surface-elevated pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-hairline)]">
+          <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer"
+            aria-label="Cerrar filtros"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
+          {children}
+        </div>
+        {footer != null && (
+          <div className="shrink-0 px-4 py-3 border-t border-[var(--border-hairline)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function FilterTriggerButton({
+  onClick,
+  activeCount = 0,
+  label = 'Filtros',
+}: {
+  onClick: () => void;
+  activeCount?: number;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="md:hidden h-11 px-3 rounded-xl btn-secondary text-xs font-medium inline-flex items-center gap-2 cursor-pointer shrink-0"
+    >
+      <Filter className="w-3.5 h-3.5" />
+      {label}
+      {activeCount > 0 && (
+        <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
+          {activeCount}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function SegmentedTabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  className = '',
+}: {
+  tabs: Array<{ id: T; label: string; badge?: number | string | null }>;
+  value: T;
+  onChange: (id: T) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`shrink-0 flex flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:thin] pb-0.5 ${className}`}
+      role="tablist"
+    >
+      {tabs.map((tab) => {
+        const active = value === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(tab.id)}
+            className={`snap-start shrink-0 h-10 md:h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              active
+                ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            {tab.label}
+            {tab.badge != null && tab.badge !== '' && (
+              <span
+                className={`font-mono-num text-[10px] ${
+                  active ? 'opacity-75' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {tab.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PageHeaderMobile({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-lg sm:text-2xl font-semibold tracking-tight truncate">{title}</h1>
+        {subtitle && (
+          <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">{subtitle}</p>
+        )}
+      </div>
+      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+    </div>
+  );
+}
+
+export function ActiveFilterChips({
+  chips,
+  onClearAll,
+}: {
+  chips: Array<{ id: string; label: string; onClear: () => void }>;
+  onClearAll?: () => void;
+}) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 md:hidden">
+      {chips.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={c.onClear}
+          className="h-8 pl-2.5 pr-2 rounded-full text-[11px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
+        >
+          {c.label}
+          <X className="w-3 h-3 text-[var(--text-muted)]" />
+        </button>
+      ))}
+      {onClearAll && (
+        <button
+          type="button"
+          onClick={onClearAll}
+          className="h-8 px-2 text-[11px] text-[var(--text-muted)] cursor-pointer"
+        >
+          Limpiar
+        </button>
+      )}
+    </div>
+  );
+}

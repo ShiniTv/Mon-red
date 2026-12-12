@@ -595,7 +595,7 @@ export function SettingsPage({
 
       <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden">
         {/* Section rail */}
-        <nav className="shrink-0 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible md:w-44 lg:w-52 pb-1 md:pb-0">
+        <nav className="shrink-0 flex md:flex-col gap-1 overflow-x-auto scroll-rail snap-x snap-mandatory md:overflow-visible md:w-44 lg:w-52 pb-1 md:pb-0">
           {settingsTabs.map((tab) => {
             const Icon = tab.icon;
             const active = settingsTab === tab.id;
@@ -604,7 +604,7 @@ export function SettingsPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setSettingsTab(tab.id)}
-                className={`shrink-0 inline-flex items-center gap-2 h-9 px-3 rounded-lg text-xs font-medium text-left cursor-pointer transition-colors ${
+                className={`snap-start shrink-0 inline-flex items-center gap-2 h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs font-medium text-left cursor-pointer transition-colors ${
                   active
                     ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'

@@ -337,12 +337,12 @@ export function DeviceDrawer({
               <DeviceTypeBadge type={dev.device_type} />
             </div>
             {canOperate && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
                 <button
                   onClick={handlePingNow}
                   disabled={checking}
                   title="Ejecutar ping / servicios / SNMP ahora"
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                   Sondear
@@ -351,7 +351,7 @@ export function DeviceDrawer({
                   type="button"
                   onClick={() => handleDiagnose('ping')}
                   disabled={diagTool !== null}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                 >
                   {diagTool === 'ping' ? 'Ping…' : 'Ping'}
                 </button>
@@ -359,7 +359,7 @@ export function DeviceDrawer({
                   type="button"
                   onClick={() => handleDiagnose('traceroute')}
                   disabled={diagTool !== null}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                  className="h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                 >
                   {diagTool === 'traceroute' ? 'Ruta…' : 'Ruta'}
                 </button>
@@ -370,7 +370,7 @@ export function DeviceDrawer({
                       ? 'Reanudar monitoreo'
                       : 'Pausar en modo mantenimiento'
                   }
-                  className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
                 >
                   {dev.status === 'maintenance' ? (
                     <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
@@ -381,14 +381,14 @@ export function DeviceDrawer({
                 <button
                   onClick={() => onEdit(dev)}
                   title="Editar ficha"
-                  className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={handleDelete}
                   title="Eliminar equipo"
-                  className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                  className="h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-lg btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

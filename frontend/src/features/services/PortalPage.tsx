@@ -4,11 +4,10 @@ import {
   ImagePlus,
   LifeBuoy,
   LogOut,
-  Moon,
   Plus,
-  Sun,
   X,
 } from 'lucide-react';
+import { Moon as MoonIcon, Sun as SunIcon } from 'lucide';
 import { api } from '../../api/client';
 import type {
   ServiceCategory,
@@ -19,6 +18,7 @@ import type {
   ServiceStatus,
 } from '../../types';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import { SERVICE_DEPARTMENTS } from './departments';
 
 const CATEGORY_LABELS: Record<ServiceCategory, string> = {
@@ -191,16 +191,18 @@ export function PortalPage({
             <button
               type="button"
               onClick={onToggleDark}
-              className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+              className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
               title="Tema"
+              aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             >
-              {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
             </button>
             <button
               type="button"
               onClick={onLogout}
-              className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+              className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
               title="Cerrar sesión"
+              aria-label="Cerrar sesión"
             >
               <LogOut className="w-4 h-4" />
             </button>

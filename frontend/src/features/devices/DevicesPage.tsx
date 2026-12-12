@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ExternalLink,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -16,6 +17,14 @@ import {
   Modal,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import {
+  ActiveFilterChips,
+  DataCard,
+  DataList,
+  FilterSheet,
+  FilterTriggerButton,
+  PageHeaderMobile,
+} from '../../components/ui/ResponsiveData';
 
 const TYPE_FILTERS: Array<{ id: 'all' | DeviceType; label: string }> = [
   { id: 'all', label: 'Todos' },
@@ -40,6 +49,15 @@ RTR-Core-MikroTik,rtr-core.local,192.168.1.1,router,critical,TI,Casa Matriz,Rack
 SRV-ERP-01,srv-erp-01.local,192.168.1.10,server,critical,Sistemas,Casa Matriz,Rack Principal,,Servidor ERP
 SW-Piso2,sw-piso2.local,192.168.1.2,switch,high,TI,Casa Matriz,Piso 2,,Switch 24 puertos`;
 
+function primaryRemoteFor(d: DeviceDto) {
+  if (d.remote_access.teamviewer_id) return { tool: 'teamviewer', label: 'TeamViewer' };
+  if (d.remote_access.anydesk_id) return { tool: 'anydesk', label: 'AnyDesk' };
+  if (d.remote_access.rustdesk_id) return { tool: 'rustdesk', label: 'RustDesk' };
+  if (d.remote_access.rdp_enabled) return { tool: 'rdp', label: 'RDP' };
+  if (d.remote_access.ssh_enabled) return { tool: 'ssh', label: 'SSH' };
+  return null;
+}
+
 export function DevicesPage({
   devices,
   canOperate,
@@ -62,6 +80,8 @@ export function DevicesPage({
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | DeviceType>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | DeviceStatus>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [actionDeviceId, setActionDeviceId] = useState<string | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
@@ -85,6 +105,13 @@ export function DevicesPage({
       );
     });
   }, [devices, search, typeFilter, statusFilter]);
+
+  const activeFilterCount =
+    (typeFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
+
+  const actionDevice = actionDeviceId
+    ? devices.find((d) => d.id === actionDeviceId) ?? null
+    : null;
 
   async function handleImportCsv(e: React.FormEvent) {
     e.preventDefault();
@@ -120,39 +147,91 @@ export function DevicesPage({
     reader.readAsText(f);
   }
 
+  const emptyState = (
+    <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
+      <Server className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
+      <p className="text-sm font-medium">No hay equipos que coincidan</p>
+      <p className="text-xs text-[var(--text-muted)]">
+        Ajusta los filtros, importa un archivo CSV o registra nuevos equipos.
+      </p>
+    </div>
+  );
+
   return (
     <div className="h-full min-h-0 flex flex-col gap-3">
-      {/* Header */}
-      <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Inventario de Equipos</h1>
-          <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">
-            Supervisión continua, telemetría SNMP/Agente, ficha técnica y acceso remoto auditado.
-          </p>
+      <PageHeaderMobile
+        title="Inventario de Equipos"
+        subtitle="Supervisión continua, telemetría SNMP/Agente, ficha técnica y acceso remoto auditado."
+        actions={
+          canOperate ? (
+            <>
+              <button
+                onClick={() => setImportOpen(true)}
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span className="hidden xs:inline sm:inline">Importar CSV</span>
+                <span className="sm:hidden">CSV</span>
+              </button>
+              <button
+                onClick={onNewDevice}
+                className="h-11 md:h-8 px-3.5 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Registrar
+              </button>
+            </>
+          ) : undefined
+        }
+      />
+
+      {/* Mobile search + filter trigger */}
+      <div className="shrink-0 flex md:hidden items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar nombre, IP, sede..."
+            className="w-full h-11 pl-8 pr-3 rounded-xl text-xs input-field"
+          />
         </div>
-        {canOperate && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setImportOpen(true)}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Importar CSV
-            </button>
-            <button
-              onClick={onNewDevice}
-              className="h-8 px-3.5 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Registrar equipo
-            </button>
-          </div>
-        )}
+        <FilterTriggerButton
+          onClick={() => setFiltersOpen(true)}
+          activeCount={activeFilterCount}
+        />
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="shrink-0 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-1 flex-nowrap overflow-x-auto pb-0.5">
+      <ActiveFilterChips
+        chips={[
+          ...(typeFilter !== 'all'
+            ? [
+                {
+                  id: 'type',
+                  label: TYPE_FILTERS.find((f) => f.id === typeFilter)?.label ?? typeFilter,
+                  onClear: () => setTypeFilter('all'),
+                },
+              ]
+            : []),
+          ...(statusFilter !== 'all'
+            ? [
+                {
+                  id: 'status',
+                  label: statusFilter,
+                  onClear: () => setStatusFilter('all'),
+                },
+              ]
+            : []),
+        ]}
+        onClearAll={() => {
+          setTypeFilter('all');
+          setStatusFilter('all');
+        }}
+      />
+
+      {/* Desktop filters toolbar */}
+      <div className="shrink-0 hidden md:flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-1 flex-nowrap overflow-x-auto pb-0.5 scroll-rail">
           {TYPE_FILTERS.map((f) => {
             const count =
               f.id === 'all'
@@ -173,7 +252,11 @@ export function DevicesPage({
                 }`}
               >
                 {f.label}
-                <span className={`ml-1.5 font-mono-num text-[11px] ${active ? 'opacity-75' : 'text-[var(--text-muted)]'}`}>
+                <span
+                  className={`ml-1.5 font-mono-num text-[11px] ${
+                    active ? 'opacity-75' : 'text-[var(--text-muted)]'
+                  }`}
+                >
                   {count}
                 </span>
               </button>
@@ -206,16 +289,94 @@ export function DevicesPage({
         </div>
       </div>
 
-      {/* Table */}
-      <div className="surface-card rounded-xl sm:rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
+      {/* Mobile card list */}
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {filtered.length === 0 ? (
-          <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
-            <Server className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
-            <p className="text-sm font-medium">No hay equipos que coincidan</p>
-            <p className="text-xs text-[var(--text-muted)]">
-              Ajusta los filtros, importa un archivo CSV o registra nuevos equipos.
-            </p>
-          </div>
+          emptyState
+        ) : (
+          <DataList>
+            {filtered.map((d) => {
+              const primaryRemote = primaryRemoteFor(d);
+              return (
+                <DataCard key={d.id} onClick={() => onSelectDevice(d.id)}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <StatusBadge status={d.status} pulse />
+                        {d.criticality !== 'normal' && (
+                          <CriticalityBadge criticality={d.criticality} />
+                        )}
+                      </div>
+                      <div className="mt-1.5 font-medium text-[13px] truncate">
+                        {d.display_name}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] font-mono-num truncate">
+                        {d.ip_address}
+                        {d.hostname ? ` · ${d.hostname}` : ''}
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                        <DeviceTypeBadge type={d.device_type} />
+                        <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+                          {d.last_latency_ms != null
+                            ? `${d.last_latency_ms.toFixed(1)} ms`
+                            : '—'}
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          {formatRelativeTime(d.last_checked_at)}
+                        </span>
+                      </div>
+                    </div>
+                    {canOperate && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActionDeviceId(d.id);
+                        }}
+                        className="h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer shrink-0"
+                        aria-label="Acciones"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  {canOperate && primaryRemote && (
+                    <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickRemote(d, primaryRemote.tool);
+                        }}
+                        className="flex-1 h-10 rounded-xl text-[11px] font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        {primaryRemote.label}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickPing(d.id);
+                        }}
+                        className="h-10 w-10 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer"
+                        title="Verificar ahora"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </DataCard>
+              );
+            })}
+          </DataList>
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:flex surface-card rounded-xl sm:rounded-2xl overflow-hidden flex-1 min-h-0 flex-col">
+        {filtered.length === 0 ? (
+          emptyState
         ) : (
           <div className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left border-collapse">
@@ -232,18 +393,7 @@ export function DevicesPage({
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
                 {filtered.map((d) => {
-                  const primaryRemote = d.remote_access.teamviewer_id
-                    ? { tool: 'teamviewer', label: 'TeamViewer' }
-                    : d.remote_access.anydesk_id
-                    ? { tool: 'anydesk', label: 'AnyDesk' }
-                    : d.remote_access.rustdesk_id
-                    ? { tool: 'rustdesk', label: 'RustDesk' }
-                    : d.remote_access.rdp_enabled
-                    ? { tool: 'rdp', label: 'RDP' }
-                    : d.remote_access.ssh_enabled
-                    ? { tool: 'ssh', label: 'SSH' }
-                    : null;
-
+                  const primaryRemote = primaryRemoteFor(d);
                   return (
                     <tr
                       key={d.id}
@@ -338,7 +488,129 @@ export function DevicesPage({
         )}
       </div>
 
-      {/* Bulk CSV Import Modal */}
+      <FilterSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filtros de equipos"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTypeFilter('all');
+                setStatusFilter('all');
+              }}
+              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
+            >
+              Aplicar
+            </button>
+          </div>
+        }
+      >
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Tipo
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TYPE_FILTERS.map((f) => {
+              const count =
+                f.id === 'all'
+                  ? devices.length
+                  : devices.filter((d) => d.device_type === f.id).length;
+              if (count === 0 && !['all', 'router', 'server', 'workstation'].includes(f.id)) {
+                return null;
+              }
+              const active = typeFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTypeFilter(f.id)}
+                  className={`h-10 px-3 rounded-xl text-xs font-medium cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                      : 'btn-secondary'
+                  }`}
+                >
+                  {f.label} ({count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Estado
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'all' | DeviceStatus)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+          >
+            <option value="all">Todos los estados</option>
+            <option value="online">Online</option>
+            <option value="degraded">Degradado</option>
+            <option value="offline">Offline</option>
+            <option value="unreachable">Inalcanzable</option>
+            <option value="maintenance">Mantenimiento</option>
+          </select>
+        </div>
+      </FilterSheet>
+
+      {/* Mobile overflow actions */}
+      <FilterSheet
+        open={!!actionDevice}
+        onClose={() => setActionDeviceId(null)}
+        title={actionDevice?.display_name ?? 'Acciones'}
+      >
+        {actionDevice && (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectDevice(actionDevice.id);
+                setActionDeviceId(null);
+              }}
+              className="w-full h-11 rounded-xl btn-secondary text-xs font-medium cursor-pointer"
+            >
+              Ver ficha
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onQuickPing(actionDevice.id);
+                setActionDeviceId(null);
+              }}
+              className="w-full h-11 rounded-xl btn-secondary text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Verificar ahora
+            </button>
+            {primaryRemoteFor(actionDevice) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const r = primaryRemoteFor(actionDevice)!;
+                  onQuickRemote(actionDevice, r.tool);
+                  setActionDeviceId(null);
+                }}
+                className="w-full h-11 rounded-xl btn-primary text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                {primaryRemoteFor(actionDevice)!.label}
+              </button>
+            )}
+          </div>
+        )}
+      </FilterSheet>
+
       <Modal
         open={importOpen}
         onClose={() => setImportOpen(false)}
@@ -347,12 +619,14 @@ export function DevicesPage({
       >
         <form onSubmit={handleImportCsv} className="space-y-4">
           <p className="text-xs text-[var(--text-secondary)]">
-            Sube un archivo <code className="font-mono-num">.csv</code> o pega filas directamente. Columnas soportadas:{' '}
+            Sube un archivo <code className="font-mono-num">.csv</code> o pega filas directamente.
+            Columnas soportadas:{' '}
             <code className="font-mono-num text-[11px]">
-              display_name, hostname, ip_address, device_type, criticality, department, site_name, location, mac_address, notes
+              display_name, hostname, ip_address, device_type, criticality, department, site_name,
+              location, mac_address, notes
             </code>
           </p>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <input type="file" accept=".csv,text/csv" onChange={handleFileChange} className="text-xs" />
             <button
               type="button"
@@ -377,10 +651,18 @@ export function DevicesPage({
             </div>
           )}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setImportOpen(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setImportOpen(false)}
+              className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-xs btn-secondary cursor-pointer"
+            >
               Cancelar
             </button>
-            <button type="submit" disabled={importing || !csvText.trim()} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            <button
+              type="submit"
+              disabled={importing || !csvText.trim()}
+              className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-xs btn-primary cursor-pointer"
+            >
               {importing ? 'Importando...' : 'Importar equipos'}
             </button>
           </div>
