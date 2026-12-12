@@ -32,8 +32,11 @@ import {
   Modal,
 } from '../../components/ui/Primitives';
 import {
+  ActiveFilterChips,
   DataCard,
   DataList,
+  FilterSheet,
+  FilterTriggerButton,
   PageHeaderMobile,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
@@ -89,6 +92,8 @@ export function IncidentsPage({
   }, [initialSubTab]);
   const [filter, setFilter] = useState<'active' | 'all' | 'resolved'>('active');
   const [ownerFilter, setOwnerFilter] = useState<'all' | 'mine' | 'unassigned'>('all');
+  const [sectionSheetOpen, setSectionSheetOpen] = useState(false);
+  const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const slaTargets = useSlaTargets();
 
   const [channels, setChannels] = useState<AlertChannelRow[]>([]);
@@ -531,16 +536,16 @@ export function IncidentsPage({
                 status={inc.status}
                 targetMinutes={minutesFor(inc.severity, slaTargets)}
               />
-              <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+              <span className="text-xs font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                 {inc.incident_type}
               </span>
               {inc.escalation_level > 1 && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500">
+                <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500">
                   ESCALADO L{inc.escalation_level}
                 </span>
               )}
               {inc.suppressed_children_count > 0 && (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                <span className="text-xs px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
                   Causa raíz · {inc.suppressed_children_count} hijos suprimidos
                 </span>
               )}
@@ -548,7 +553,7 @@ export function IncidentsPage({
           </div>
         </div>
         <div
-          className={`text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num ${
+          className={`text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num ${
             compact ? 'pl-0' : 'pl-6'
           }`}
         >
@@ -579,36 +584,85 @@ export function IncidentsPage({
     <div className="h-full min-h-0 flex flex-col gap-3">
       <PageHeaderMobile
         title="Incidentes, Alertas y Mantenimiento"
+        titleMobile="Incidentes"
         subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
       />
 
-      {/* Sub-tabs */}
+      {/* Sub-tabs: sheet on phone, segmented on md+ */}
       <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2">
-        <SegmentedTabs tabs={incidentTabs} value={subTab} onChange={setSubTab} />
+        <div className="md:hidden">
+          <FilterTriggerButton
+            label="Sección"
+            onClick={() => setSectionSheetOpen(true)}
+            activeCount={0}
+          />
+          <div className="mt-1.5 text-xs text-[var(--text-muted)]">
+            {incidentTabs.find((t) => t.id === subTab)?.label ?? subTab}
+          </div>
+        </div>
+        <div className="hidden md:block">
+          <SegmentedTabs tabs={incidentTabs} value={subTab} onChange={setSubTab} />
+        </div>
       </div>
 
       {/* TAB 1: INCIDENTS */}
       {subTab === 'incidents' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <SegmentedTabs
-              tabs={[
-                { id: 'active', label: 'Activos' },
-                { id: 'all', label: 'Todos' },
-                { id: 'resolved', label: 'Resueltos' },
+          <div className="shrink-0 flex flex-col gap-2">
+            <div className="md:hidden flex items-center gap-2">
+              <FilterTriggerButton
+                label="Filtros"
+                onClick={() => setFiltersSheetOpen(true)}
+                activeCount={(filter !== 'active' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0)}
+              />
+            </div>
+            <ActiveFilterChips
+              chips={[
+                ...(filter !== 'active'
+                  ? [
+                      {
+                        id: 'status',
+                        label:
+                          filter === 'all' ? 'Todos' : filter === 'resolved' ? 'Resueltos' : filter,
+                        onClear: () => setFilter('active'),
+                      },
+                    ]
+                  : []),
+                ...(ownerFilter !== 'all'
+                  ? [
+                      {
+                        id: 'owner',
+                        label: ownerFilter === 'mine' ? 'Míos' : 'Sin dueño',
+                        onClear: () => setOwnerFilter('all'),
+                      },
+                    ]
+                  : []),
               ]}
-              value={filter}
-              onChange={setFilter}
+              onClearAll={() => {
+                setFilter('active');
+                setOwnerFilter('all');
+              }}
             />
-            <SegmentedTabs
-              tabs={[
-                { id: 'all', label: 'Cualquiera' },
-                { id: 'mine', label: 'Míos' },
-                { id: 'unassigned', label: 'Sin dueño' },
-              ]}
-              value={ownerFilter}
-              onChange={setOwnerFilter}
-            />
+            <div className="hidden md:flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <SegmentedTabs
+                tabs={[
+                  { id: 'active', label: 'Activos' },
+                  { id: 'all', label: 'Todos' },
+                  { id: 'resolved', label: 'Resueltos' },
+                ]}
+                value={filter}
+                onChange={setFilter}
+              />
+              <SegmentedTabs
+                tabs={[
+                  { id: 'all', label: 'Cualquiera' },
+                  { id: 'mine', label: 'Míos' },
+                  { id: 'unassigned', label: 'Sin dueño' },
+                ]}
+                value={ownerFilter}
+                onChange={setOwnerFilter}
+              />
+            </div>
           </div>
 
           {/* Mobile cards */}
@@ -890,11 +944,11 @@ export function IncidentsPage({
                   <DataCard key={d.id}>
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                        <span className="text-xs font-mono-num text-[var(--text-muted)]">
                           {formatDateTime(d.created_at)}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] uppercase font-medium ${
+                          className={`px-2 py-0.5 rounded text-xs uppercase font-medium ${
                             d.status === 'sent'
                               ? 'bg-emerald-500/10 text-emerald-500'
                               : d.status === 'failed'
@@ -905,13 +959,13 @@ export function IncidentsPage({
                           {d.status}
                         </span>
                       </div>
-                      <div className="text-[13px] font-medium truncate">{d.channel_name}</div>
+                      <div className="text-sm font-medium truncate">{d.channel_name}</div>
                       <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{d.subject}</p>
-                      <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                      <div className="text-xs font-mono-num text-[var(--text-muted)]">
                         Intentos: {d.attempts}
                       </div>
                       {d.last_error ? (
-                        <p className="text-[11px] text-rose-500 line-clamp-2">{d.last_error}</p>
+                        <p className="text-xs text-rose-500 line-clamp-2">{d.last_error}</p>
                       ) : null}
                     </div>
                   </DataCard>
@@ -1079,6 +1133,120 @@ export function IncidentsPage({
           </div>
         </div>
       )}
+
+      <FilterSheet
+        open={sectionSheetOpen}
+        onClose={() => setSectionSheetOpen(false)}
+        title="Sección"
+      >
+        <div className="flex flex-col gap-1.5">
+          {incidentTabs.map((tab) => {
+            const active = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setSubTab(tab.id);
+                  setSectionSheetOpen(false);
+                }}
+                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer inline-flex items-center justify-between gap-2 ${
+                  active
+                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                    : 'btn-secondary'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge != null && tab.badge !== '' && (
+                  <span className="font-mono-num text-xs opacity-80">{tab.badge}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </FilterSheet>
+
+      <FilterSheet
+        open={filtersSheetOpen}
+        onClose={() => setFiltersSheetOpen(false)}
+        title="Filtros"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setFilter('active');
+                setOwnerFilter('all');
+              }}
+              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersSheetOpen(false)}
+              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
+            >
+              Aplicar
+            </button>
+          </div>
+        }
+      >
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Estado
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {(
+              [
+                { id: 'active' as const, label: 'Activos' },
+                { id: 'all' as const, label: 'Todos' },
+                { id: 'resolved' as const, label: 'Resueltos' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilter(opt.id)}
+                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer ${
+                  filter === opt.id
+                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                    : 'btn-secondary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+            Dueño
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {(
+              [
+                { id: 'all' as const, label: 'Cualquiera' },
+                { id: 'mine' as const, label: 'Míos' },
+                { id: 'unassigned' as const, label: 'Sin dueño' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOwnerFilter(opt.id)}
+                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer ${
+                  ownerFilter === opt.id
+                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                    : 'btn-secondary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </FilterSheet>
 
       {/* MODAL: CHANNEL CREATE / EDIT */}
       <Modal

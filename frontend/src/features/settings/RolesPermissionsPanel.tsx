@@ -126,21 +126,41 @@ export function RolesPermissionsPanel({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-3">
-        <div className="surface-card rounded-2xl p-2 space-y-1 overflow-x-auto">
-          <div className="flex lg:flex-col gap-1 min-w-0">
+        <label className="lg:hidden block">
+          <span className="sr-only">Rol</span>
+          <select
+            value={selectedKey ?? ''}
+            onChange={(e) => {
+              const role = roles.find((r) => r.key === e.target.value);
+              if (role) selectRole(role);
+            }}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+            aria-label="Rol"
+          >
+            {roles.map((role) => (
+              <option key={role.key} value={role.key}>
+                {role.name}
+                {role.is_system ? ' · sistema' : ''}
+                {` (${role.user_count})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="hidden lg:block surface-card rounded-2xl p-2 space-y-1">
+          <div className="flex flex-col gap-1 min-w-0">
             {roles.map((role) => (
               <button
                 key={role.key}
                 type="button"
                 onClick={() => selectRole(role)}
-                className={`shrink-0 lg:w-full text-left min-h-11 md:min-h-0 h-auto py-2.5 lg:py-2 px-3 rounded-xl md:rounded-lg text-xs font-medium cursor-pointer ${
+                className={`w-full text-left h-auto py-2 px-3 rounded-lg text-xs font-medium cursor-pointer ${
                   selectedKey === role.key
                     ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 <span className="block truncate">{role.name}</span>
-                <span className="block text-[10px] text-[var(--text-muted)] font-normal">
+                <span className="block text-xs text-[var(--text-muted)] font-normal">
                   {role.user_count} usuario{role.user_count === 1 ? '' : 's'}
                   {role.is_system ? ' · sistema' : ''}
                 </span>

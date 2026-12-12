@@ -250,7 +250,7 @@ export function PageHeaderMobile({
           <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">{subtitle}</p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+      {actions && <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">{actions}</div>}
     </div>
   );
 }

@@ -92,37 +92,40 @@ export function NotificationsPage({
   return (
     <div className="h-full min-h-0 flex flex-col gap-4 overflow-y-auto overscroll-contain">
       <div className="shrink-0 space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               <Bell className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />
               <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Notificaciones</h1>
             </div>
+            <p className="sm:hidden text-xs text-[var(--text-secondary)]">
+              WhatsApp es canal de acción — solo P1 por defecto.
+            </p>
             <p className="hidden sm:block text-sm text-[var(--text-secondary)] max-w-3xl">
               WhatsApp es un canal de acción. Por defecto solo <strong>P1 (crítico de negocio)</strong>{' '}
               envía mensajes. Activar más opciones satura el grupo y puede poner en riesgo el número —
               hazlo solo a mano cuando haga falta.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex flex-col gap-2 w-full sm:w-auto sm:flex-row sm:flex-wrap text-xs">
             <button
               type="button"
               onClick={() => onOpenIncidentsTab('channels')}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               Canales <ExternalLink className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => onOpenIncidentsTab('templates')}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               Plantillas <ExternalLink className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => onOpenIncidentsTab('deliveries')}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               Entregas <ExternalLink className="w-3 h-3" />
             </button>
@@ -131,7 +134,7 @@ export function NotificationsPage({
       </div>
 
       {criticalUplinkCount === 0 && (
-        <div className="shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex gap-2 items-start">
+        <div className="shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-3 text-xs text-amber-900 dark:text-amber-100 flex gap-2 items-start">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             No hay router/firewall marcado como <strong>critical</strong>. Para que P1 cubra bien la
@@ -160,7 +163,7 @@ export function NotificationsPage({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <div className="text-xs uppercase tracking-wide text-[var(--text-muted)]">
                       Relevancia {p.relevance_rank}
                     </div>
                     <h2 className="text-sm font-semibold">{p.name}</h2>
@@ -168,7 +171,7 @@ export function NotificationsPage({
                       {p.description}
                     </p>
                   </div>
-                  <label className="shrink-0 min-h-11 md:min-h-0 inline-flex items-center gap-2 text-xs cursor-pointer select-none px-1">
+                  <label className="shrink-0 min-h-11 inline-flex items-center gap-2 text-xs cursor-pointer select-none px-1">
                     <span className="text-[var(--text-muted)]">
                       {on ? 'Activa' : 'Apagada'}
                     </span>
@@ -183,12 +186,12 @@ export function NotificationsPage({
                 </div>
 
                 {!on && p.relevance_rank > 1 && (
-                  <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="text-xs text-[var(--text-muted)]">
                     Desactivado — activar manualmente solo si el grupo puede absorber el volumen.
                   </div>
                 )}
 
-                <div className="text-[10px] text-[var(--text-muted)] space-y-1">
+                <div className="text-xs text-[var(--text-muted)] space-y-1">
                   <div>
                     Eventos:{' '}
                     <span className="font-mono-num text-[var(--text-secondary)]">
@@ -202,7 +205,7 @@ export function NotificationsPage({
                     </span>
                   </div>
                   <div>
-                    Umbral: {p.min_severity} · Renotify: {p.renotify_interval_min} min
+                    Umbral: {p.min_criticality} · Renotify: {p.renotify_interval_min} min
                   </div>
                 </div>
               </div>

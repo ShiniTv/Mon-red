@@ -595,8 +595,23 @@ export function SettingsPage({
       </div>
 
       <div className="md:flex-1 md:min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 md:overflow-hidden">
-        {/* Section rail */}
-        <nav className="shrink-0 flex md:flex-col gap-1 overflow-x-auto scroll-rail snap-x snap-mandatory md:overflow-visible md:w-44 lg:w-52 pb-1 md:pb-0">
+        {/* Section: select on phone, scroll rail on md+ */}
+        <label className="md:hidden block shrink-0">
+          <span className="sr-only">Sección</span>
+          <select
+            value={settingsTab}
+            onChange={(e) => setSettingsTab(e.target.value as SettingsTab)}
+            className="md:hidden w-full h-11 input-field rounded-xl text-xs px-3"
+            aria-label="Sección"
+          >
+            {settingsTabs.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <nav className="hidden md:flex shrink-0 flex-col gap-1 overflow-visible md:w-44 lg:w-52">
           {settingsTabs.map((tab) => {
             const Icon = tab.icon;
             const active = settingsTab === tab.id;
@@ -605,7 +620,7 @@ export function SettingsPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setSettingsTab(tab.id)}
-                className={`snap-start shrink-0 inline-flex items-center gap-2 h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs font-medium text-left cursor-pointer transition-colors ${
+                className={`shrink-0 inline-flex items-center gap-2 h-9 px-3 rounded-lg text-xs font-medium text-left cursor-pointer transition-colors ${
                   active
                     ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
@@ -651,7 +666,7 @@ export function SettingsPage({
               <Gauge className="w-4 h-4 text-emerald-500" />
               Salud del sistema
               <span
-                className={`text-[10px] font-mono-num px-1.5 py-0.5 rounded ${
+                className={`text-xs font-mono-num px-1.5 py-0.5 rounded ${
                   health.ok
                     ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                     : 'bg-rose-500/15 text-rose-600'
@@ -913,7 +928,10 @@ export function SettingsPage({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold">Subredes y Máscara del Escáner de Red</h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="sm:hidden text-xs text-[var(--text-muted)]">
+                Subredes CIDR o rangos IP para el escáner.
+              </p>
+              <p className="hidden sm:block text-xs text-[var(--text-muted)]">
                 Configura subredes CIDR (hasta /19) o rangos exactos. Para tu LAN usa{' '}
                 <code className="font-mono-num">10.10.0.0</code> →{' '}
                 <code className="font-mono-num">10.10.10.255</code> (modo rango) o máscara{' '}
@@ -954,7 +972,7 @@ export function SettingsPage({
           {/* Add CIDR or Range */}
           <form onSubmit={handleAddSubnet} className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-end gap-2.5">
             <div>
-              <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">Modo</label>
+              <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">Modo</label>
               <select
                 value={subnetMode}
                 onChange={(e) => setSubnetMode(e.target.value as 'cidr' | 'range')}
@@ -968,7 +986,7 @@ export function SettingsPage({
             {subnetMode === 'cidr' ? (
               <>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">IP de Red</label>
+                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">IP de Red</label>
                   <input
                     required
                     value={cidrBase}
@@ -978,7 +996,7 @@ export function SettingsPage({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">Máscara</label>
+                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">Máscara</label>
                   <select
                     value={cidrMask}
                     onChange={(e) => setCidrMask(e.target.value)}
@@ -996,7 +1014,7 @@ export function SettingsPage({
             ) : (
               <>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">IP Inicial</label>
+                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">IP Inicial</label>
                   <input
                     required
                     value={rangeStart}
@@ -1006,7 +1024,7 @@ export function SettingsPage({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-1">IP Final</label>
+                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">IP Final</label>
                   <input
                     required
                     value={rangeEnd}
@@ -1090,11 +1108,14 @@ export function SettingsPage({
           <Tv className="w-4 h-4 text-[var(--text-secondary)]" />
           <h2 className="text-sm font-semibold">Modo NOC / TV (wallboard operativo)</h2>
         </div>
-        <p className="text-xs text-[var(--text-muted)]">
+        <p className="sm:hidden text-xs text-[var(--text-muted)]">
+          Widget = resumen TV · NOC = muro operativo a pantalla completa.
+        </p>
+        <p className="hidden sm:block text-xs text-[var(--text-muted)]">
           El <strong className="text-[var(--text-secondary)] font-medium">Widget</strong> es un resumen compacto para TV.
           El <strong className="text-[var(--text-secondary)] font-medium">Modo NOC</strong> es el muro operativo con atención de incidentes, sonido y rotación de paneles en pantalla completa.
         </p>
-        <p className="text-[11px] text-[var(--text-muted)]">
+        <p className="hidden sm:block text-xs text-[var(--text-muted)]">
           Tip: en Brave/Chrome arrastrá la ventana al televisor y pulsá el botón de pantalla completa (o F11). Esc para salir.
         </p>
       </div>
@@ -1447,7 +1468,7 @@ export function SettingsPage({
                   <div className="font-mono-num text-[11px] truncate">
                     {s.client_ip || 'IP local'} · {s.user_agent?.slice(0, 38) || 'Navegador'}
                   </div>
-                  <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="text-xs text-[var(--text-muted)]">
                     Inicio: {formatDateTime(s.created_at)}
                   </div>
                 </div>
@@ -1667,7 +1688,7 @@ export function SettingsPage({
                             />
                             {u.is_active ? 'Activo' : 'Suspendido'}
                           </span>
-                          <span className="text-[10px] text-[var(--text-muted)] font-mono-num">
+                          <span className="text-xs text-[var(--text-muted)] font-mono-num">
                             {formatDateTime(u.last_login_at)}
                           </span>
                         </div>
@@ -2095,7 +2116,7 @@ export function SettingsPage({
 function InfoBox({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
       <div className={`mt-1 font-medium truncate ${mono ? 'font-mono-num' : ''}`} title={value}>
         {value}
       </div>

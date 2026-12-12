@@ -160,16 +160,17 @@ export function AuditPage({
       <div className="no-print">
         <PageHeaderMobile
           title="Auditoría, SLA y Reportes"
+          titleMobile="Auditoría"
           subtitle="Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF."
           actions={
-            <>
+            <div className="flex flex-col w-full gap-2 sm:flex-row sm:w-auto sm:flex-wrap sm:items-center">
               <a
                 href="/api/reports/inventory.csv"
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Inventario CSV</span>
-                <span className="sm:hidden">Inv.</span>
+                <span className="sm:hidden">Inventario CSV</span>
               </a>
               <a
                 href="/api/reports/audit.csv"
@@ -180,7 +181,7 @@ export function AuditPage({
               </a>
               <a
                 href={`/api/reports/executive.xlsx?days=${reportDays}`}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
                 <span className="hidden sm:inline">Excel (.xlsx)</span>
@@ -189,29 +190,44 @@ export function AuditPage({
               {tab === 'report' && (
                 <button
                   onClick={() => window.print()}
-                  className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Imprimir / PDF</span>
                   <span className="sm:hidden">PDF</span>
                 </button>
               )}
-            </>
+            </div>
           }
         />
       </div>
 
-      {/* Tabs */}
+      {/* Tabs: native select on phone (no horizontal scroll nav) */}
       <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 no-print">
-        <SegmentedTabs
-          tabs={[
-            { id: 'logs', label: 'Bitácora SHA-256' },
-            { id: 'report', label: 'Reporte SLA / MTTR' },
-            { id: 'scheduled', label: 'Programados' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
+        <label className="md:hidden block">
+          <span className="sr-only">Vista</span>
+          <select
+            value={tab}
+            onChange={(e) => setTab(e.target.value as AuditTab)}
+            className="w-full h-11 px-3 rounded-xl text-xs input-field"
+            aria-label="Vista"
+          >
+            <option value="logs">Bitácora SHA-256</option>
+            <option value="report">Reporte SLA / MTTR</option>
+            <option value="scheduled">Programados</option>
+          </select>
+        </label>
+        <div className="hidden md:block">
+          <SegmentedTabs
+            tabs={[
+              { id: 'logs', label: 'Bitácora SHA-256' },
+              { id: 'report', label: 'Reporte SLA / MTTR' },
+              { id: 'scheduled', label: 'Programados' },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        </div>
       </div>
 
       {/* TAB 1: AUDIT LOGS */}
@@ -288,22 +304,22 @@ export function AuditPage({
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                          <span className="text-xs font-mono-num text-[var(--text-muted)]">
                             {formatDateTime(entry.created_at)}
                           </span>
-                          <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+                          <span className="font-mono-num text-xs text-[var(--text-muted)]">
                             {entry.entry_hash ? entry.entry_hash.slice(0, 10) : '—'}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[13px] font-medium">{entry.actor_username}</span>
+                          <span className="text-sm font-medium">{entry.actor_username}</span>
                           {entry.client_ip && (
-                            <span className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                            <span className="text-xs font-mono-num text-[var(--text-muted)]">
                               {entry.client_ip}
                             </span>
                           )}
                         </div>
-                        <span className="inline-block px-2 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-[11px] text-[var(--text-secondary)]">
+                        <span className="inline-block px-2 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-xs text-[var(--text-secondary)]">
                           {entry.action}
                         </span>
                         <p
@@ -314,15 +330,15 @@ export function AuditPage({
                           {entry.summary}
                         </p>
                         {hasDiff && (
-                          <span className="text-[10px] text-sky-500">
+                          <span className="text-xs text-sky-500">
                             {expanded ? 'ocultar diff' : 'ver diff'}
                           </span>
                         )}
                         {expanded && (
-                          <div className="grid grid-cols-1 gap-2 text-[11px] font-mono-num pt-1">
+                          <div className="grid grid-cols-1 gap-2 text-xs font-mono-num pt-1">
                             {entry.before_json && (
                               <div>
-                                <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1">Antes</div>
+                                <div className="text-xs uppercase text-[var(--text-muted)] mb-1">Antes</div>
                                 <pre className="p-2 rounded bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
                                   {entry.before_json}
                                 </pre>
@@ -330,7 +346,7 @@ export function AuditPage({
                             )}
                             {entry.after_json && (
                               <div>
-                                <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1">Después</div>
+                                <div className="text-xs uppercase text-[var(--text-muted)] mb-1">Después</div>
                                 <pre className="p-2 rounded bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
                                   {entry.after_json}
                                 </pre>
@@ -442,13 +458,13 @@ export function AuditPage({
       {/* TAB 2: EXECUTIVE REPORT */}
       {tab === 'report' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-end gap-2 no-print">
-            <span className="text-xs text-[var(--text-muted)]">Período de análisis:</span>
+          <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 no-print">
+            <span className="text-xs text-[var(--text-muted)] w-full sm:w-auto">Período de análisis:</span>
             {[7, 30, 90].map((d) => (
               <button
                 key={d}
                 onClick={() => setReportDays(d)}
-                className={`h-7 px-2.5 rounded-md text-xs cursor-pointer ${
+                className={`min-h-11 md:min-h-0 h-11 md:h-7 px-3 md:px-2.5 rounded-xl md:rounded-md text-xs cursor-pointer ${
                   reportDays === d ? 'btn-primary' : 'btn-secondary'
                 }`}
               >
@@ -500,15 +516,43 @@ export function AuditPage({
                   <SummaryCell label="Hallazgos Seg." value={String(report.totals.open_findings)} />
                 </div>
 
-                {/* Inventory Table */}
+                {/* Inventory: DataCard list on phone, table on md+ */}
                 <div className="space-y-2.5">
                   <h3 className="text-sm font-semibold">
                     1. Inventario y Disponibilidad SLA ({report.period_days} días)
                   </h3>
-                  <div className="overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
+                  <div className="md:hidden">
+                    <DataList>
+                      {report.devices.map((d) => (
+                        <DataCard key={d.id}>
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium truncate">{d.display_name}</div>
+                                <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                                  {d.asset_tag || '—'} · {d.ip_address}
+                                </div>
+                              </div>
+                              <StatusBadge status={d.status} />
+                            </div>
+                            <div className="text-xs text-[var(--text-secondary)]">
+                              {DEVICE_TYPE_META[d.device_type]?.label ?? d.device_type}
+                              {' · '}
+                              {[d.site_name, d.department].filter(Boolean).join(' · ') || '—'}
+                            </div>
+                            <div className="text-xs font-mono-num text-[var(--text-muted)]">
+                              SLA:{' '}
+                              {d.uptime_30d_pct != null ? `${d.uptime_30d_pct.toFixed(2)}%` : '—'}
+                            </div>
+                          </div>
+                        </DataCard>
+                      ))}
+                    </DataList>
+                  </div>
+                  <div className="hidden md:block overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-[var(--border-hairline)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        <tr className="border-b border-[var(--border-hairline)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
                           <th className="py-2.5 px-3">Código</th>
                           <th className="py-2.5 px-3">Equipo</th>
                           <th className="py-2.5 px-3">Tipo</th>
@@ -690,7 +734,7 @@ export function AuditPage({
 function SummaryCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
+      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
       <div className="text-xl font-semibold font-mono-num mt-1">{value}</div>
     </div>
   );
