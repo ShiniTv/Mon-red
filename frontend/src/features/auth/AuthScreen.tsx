@@ -56,19 +56,19 @@ export function AuthScreen({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-canvas)]">
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[400px] space-y-6">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl surface-card mb-1">
             <Activity className="w-5 h-5" />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight">MON-RED</h1>
+          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">MON-RED</h1>
           <p className="text-xs text-[var(--text-secondary)]">
             {organizationName} · Plataforma de Auditoría y Monitoreo de Red
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="surface-card rounded-2xl p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               {needsSetup && <ShieldCheck className="w-4 h-4 text-emerald-500" />}
@@ -107,7 +107,8 @@ export function AuthScreen({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
+                autoComplete="username"
+                className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
               />
             </div>
 
@@ -123,7 +124,7 @@ export function AuthScreen({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ej. Carlos Pérez — Infraestructura TI"
-                    className="w-full h-9 px-3 rounded-lg text-sm input-field"
+                    className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                   />
                 </div>
                 <div>
@@ -135,7 +136,7 @@ export function AuthScreen({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ti@empresa.com"
-                    className="w-full h-9 px-3 rounded-lg text-sm input-field"
+                    className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                   />
                 </div>
               </>
@@ -152,7 +153,8 @@ export function AuthScreen({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
+                autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
               />
             </div>
 
@@ -168,7 +170,8 @@ export function AuthScreen({
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full h-9 px-3 rounded-lg text-sm input-field"
+                  autoComplete="new-password"
+                  className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                 />
               </div>
             )}
@@ -189,7 +192,7 @@ export function AuthScreen({
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
-                  className="w-full h-9 px-3 rounded-lg text-sm font-mono-num tracking-[0.3em] input-field"
+                  className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm font-mono-num tracking-[0.3em] input-field"
                 />
               </div>
             )}
@@ -198,7 +201,7 @@ export function AuthScreen({
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-9 rounded-lg text-xs font-medium btn-primary flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-11 md:h-9 rounded-xl md:rounded-lg text-xs font-medium btn-primary flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>
               {loading

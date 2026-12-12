@@ -91,38 +91,42 @@ export function NotificationsPage({
 
   return (
     <div className="h-full min-h-0 flex flex-col gap-4 p-4 md:p-6 overflow-auto">
-      <div className="shrink-0 space-y-2">
-        <div className="flex items-center gap-2">
-          <Bell className="w-5 h-5 text-[var(--text-secondary)]" />
-          <h1 className="text-lg font-semibold tracking-tight">Notificaciones</h1>
-        </div>
-        <p className="text-sm text-[var(--text-secondary)] max-w-3xl">
-          WhatsApp es un canal de acción. Por defecto solo <strong>P1 (crítico de negocio)</strong>{' '}
-          envía mensajes. Activar más opciones satura el grupo y puede poner en riesgo el número —
-          hazlo solo a mano cuando haga falta.
-        </p>
-        <div className="flex flex-wrap gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => onOpenIncidentsTab('channels')}
-            className="h-8 px-3 rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            Canales <ExternalLink className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenIncidentsTab('templates')}
-            className="h-8 px-3 rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            Plantillas <ExternalLink className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenIncidentsTab('deliveries')}
-            className="h-8 px-3 rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            Entregas <ExternalLink className="w-3 h-3" />
-          </button>
+      <div className="shrink-0 space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              <Bell className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />
+              <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Notificaciones</h1>
+            </div>
+            <p className="hidden sm:block text-sm text-[var(--text-secondary)] max-w-3xl">
+              WhatsApp es un canal de acción. Por defecto solo <strong>P1 (crítico de negocio)</strong>{' '}
+              envía mensajes. Activar más opciones satura el grupo y puede poner en riesgo el número —
+              hazlo solo a mano cuando haga falta.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => onOpenIncidentsTab('channels')}
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              Canales <ExternalLink className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenIncidentsTab('templates')}
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              Plantillas <ExternalLink className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenIncidentsTab('deliveries')}
+              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              Entregas <ExternalLink className="w-3 h-3" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -164,13 +168,13 @@ export function NotificationsPage({
                       {p.description}
                     </p>
                   </div>
-                  <label className="shrink-0 inline-flex items-center gap-2 text-xs cursor-pointer select-none">
+                  <label className="shrink-0 min-h-11 md:min-h-0 inline-flex items-center gap-2 text-xs cursor-pointer select-none px-1">
                     <span className="text-[var(--text-muted)]">
                       {on ? 'Activa' : 'Apagada'}
                     </span>
                     <input
                       type="checkbox"
-                      className="accent-emerald-500"
+                      className="accent-emerald-500 h-5 w-5 md:h-4 md:w-4"
                       checked={on}
                       disabled={!isAdmin || busyId === p.id}
                       onChange={(e) => togglePolicy(p, e.target.checked)}

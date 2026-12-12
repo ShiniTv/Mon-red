@@ -16,6 +16,7 @@ import {
   formatRelativeTime,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import { SegmentedTabs } from '../../components/ui/ResponsiveData';
 import { minutesFor, SlaBadge, useSlaTargets } from '../incidents/SlaBadge';
 
 const TV_ROTATE_MS = 10_000;
@@ -204,7 +205,7 @@ export function NocPage({
             </div>
             <h1
               className={`${
-                tvMode ? 'text-3xl sm:text-4xl' : 'text-xl'
+                tvMode ? 'text-3xl sm:text-4xl' : 'text-lg sm:text-2xl'
               } font-semibold tracking-tight mt-0.5`}
             >
               {downDevices.length > 0
@@ -248,8 +249,8 @@ export function NocPage({
             onClick={onToggleSound}
             title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
             className={`${
-              tvMode ? 'h-10 w-10' : 'h-8 w-8'
-            } rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
+              tvMode ? 'h-10 w-10' : 'h-11 w-11 md:h-8 md:w-8'
+            } rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
           >
             {soundEnabled ? (
               <Volume2 className={`${tvMode ? 'w-4 h-4' : 'w-3.5 h-3.5'} text-emerald-500`} />
@@ -261,8 +262,8 @@ export function NocPage({
             onClick={toggleFullscreen}
             title="Pantalla completa (TV / Monitor NOC)"
             className={`${
-              tvMode ? 'h-10 px-4 text-sm' : 'h-8 px-3 text-xs'
-            } rounded-lg btn-primary inline-flex items-center gap-1.5 font-medium cursor-pointer`}
+              tvMode ? 'h-10 px-4 text-sm' : 'h-11 md:h-8 px-3 text-xs'
+            } rounded-xl md:rounded-lg btn-primary inline-flex items-center gap-1.5 font-medium cursor-pointer`}
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             {isFullscreen ? 'Salir' : 'Pantalla TV'}
@@ -421,28 +422,15 @@ export function NocPage({
                   {incidentPage + 1}/{incidentPageCount}
                 </span>
               )}
-              <div className="flex items-center gap-1">
-                {(
-                  [
-                    ['all', 'Todos'],
-                    ['mine', 'Míos'],
-                    ['unassigned', 'Sin dueño'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setOwnerFilter(id)}
-                    className={`h-7 px-2 rounded-lg text-[11px] font-medium cursor-pointer ${
-                      ownerFilter === id
-                        ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabs
+                tabs={[
+                  { id: 'all', label: 'Todos' },
+                  { id: 'mine', label: 'Míos' },
+                  { id: 'unassigned', label: 'Sin dueño' },
+                ]}
+                value={ownerFilter}
+                onChange={setOwnerFilter}
+              />
             </div>
           </div>
           <div className="flex-1 min-h-0 surface-card rounded-2xl overflow-hidden flex flex-col">
@@ -519,7 +507,7 @@ export function NocPage({
                           <button
                             type="button"
                             onClick={() => onClaim(inc.id)}
-                            className="h-7 px-2.5 rounded-lg text-[11px] font-medium btn-primary cursor-pointer"
+                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs md:text-[11px] font-medium btn-primary cursor-pointer"
                           >
                             Me lo llevo
                           </button>
@@ -528,7 +516,7 @@ export function NocPage({
                           <button
                             type="button"
                             onClick={() => onAcknowledge(inc.id)}
-                            className="h-7 px-2.5 rounded-lg text-[11px] font-medium btn-secondary cursor-pointer"
+                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs md:text-[11px] font-medium btn-secondary cursor-pointer"
                           >
                             Acusar recibo
                           </button>

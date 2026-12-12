@@ -9,6 +9,7 @@ import {
 import { api } from '../../api/client';
 import type { IssueSummaryRow, ServicePriority, ServiceRecordDto, ServiceStatus } from '../../types';
 import { formatRelativeTime } from '../../components/ui/Primitives';
+import { SegmentedTabs } from '../../components/ui/ResponsiveData';
 
 const POLL_MS = 18_000;
 const TV_ROTATE_MS = 10_000;
@@ -345,7 +346,7 @@ export function TicketsDashboardPage({
             </div>
             <div
               className={`${
-                tvMode ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'
+                tvMode ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-2xl'
               } font-semibold tracking-tight truncate`}
             >
               {headline}
@@ -365,18 +366,18 @@ export function TicketsDashboardPage({
             <button
               type="button"
               onClick={() => load()}
-              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5"
+              className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
               title="Actualizar"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Actualizar
+              <span className="hidden sm:inline">Actualizar</span>
             </button>
           )}
           {!tvMode && (
             <button
               type="button"
               onClick={onOpenQueue}
-              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               Ir a cola
             </button>
@@ -384,7 +385,9 @@ export function TicketsDashboardPage({
           <button
             type="button"
             onClick={toggleFullscreen}
-            className={`h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 ${
+            className={`${
+              tvMode ? 'h-10 px-3' : 'h-11 md:h-8 px-3 md:px-2.5'
+            } rounded-xl md:rounded-lg border border-[var(--border-hairline)] text-xs inline-flex items-center gap-1.5 cursor-pointer ${
               tvMode
                 ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] border-transparent'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
@@ -427,7 +430,7 @@ export function TicketsDashboardPage({
                   key={item.key}
                   type="button"
                   onClick={() => setIssueFilter((prev) => (prev === item.key ? null : item.key))}
-                  className={`surface-card rounded-xl text-left cursor-pointer ${
+                  className={`surface-card rounded-xl text-left cursor-pointer min-h-11 md:min-h-0 ${
                     tvMode ? 'p-2' : 'p-2.5'
                   } ${selected ? 'ring-1 ring-[var(--text-primary)]' : ''}`}
                 >
@@ -449,22 +452,11 @@ export function TicketsDashboardPage({
 
       <div className="flex-1 min-h-0 flex flex-col gap-3">
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors ${
-                  filter === f.id
-                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            tabs={filters.map((f) => ({ id: f.id, label: f.label }))}
+            value={filter}
+            onChange={setFilter}
+          />
           <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
             {filtered.length} en cola
             {tvMode && pageCount > 1 ? ` · pág. ${page + 1}/${pageCount}` : ''}
