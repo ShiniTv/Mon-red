@@ -1,4 +1,4 @@
-# MON-RED — orquestador único (Windows). Preferir esto frente a scripts internos.
+﻿# MON-RED - orquestador unico (Windows). Preferir esto frente a scripts internos.
 #
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor
@@ -10,9 +10,9 @@
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune [-WhatIf] [-BuildArtifacts] ...
 #
 # Rutas de data:
-#   portable  → dist\data
-#   servicio  → C:\ProgramData\MON-RED\data  (pasar -DataDir)
-#   cargo run → backend\data  (solo con -DataDir explícito)
+#   portable  -> dist\data
+#   servicio  -> C:\ProgramData\MON-RED\data  (pasar -DataDir)
+#   cargo run -> backend\data  (solo con -DataDir explicito)
 
 [CmdletBinding()]
 param(
@@ -31,31 +31,29 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Root = $PSScriptRoot
-if (-not $Root) { $Root = Get-Location | Select-Object -ExpandProperty Path }
+if (-not $Root) { $Root = (Get-Location).Path }
 
 function Show-Help {
-    Write-Host @"
-MON-RED ops — puerta única de operación (Windows)
-
-  doctor          Diagnóstico (exe, data, procesos, servicio, preflight)
-  build           Compilar release → dist\  (compilar.ps1)
-  run             Arrancar portable (probar.ps1 / dist\mon-red.exe)
-  preflight       mon-red.exe --preflight
-  reset-admin     Nivel A: recrear admin (conserva inventario). Requiere -ConfirmYes
-  factory-reset   Nivel B: wipe data + rota mon-red.key. Requiere -ConfirmYes
-  prune           Nivel C: liberar disco (prune-disk.ps1)
-
-Ejemplos:
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 build
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 run
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"
-  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups
-
-Data: dist\data (portable) ≠ backend\data (dev) ≠ ProgramData (servicio).
-"@
+    Write-Host "MON-RED ops - puerta unica de operacion (Windows)"
+    Write-Host ""
+    Write-Host "  doctor          Diagnostico (exe, data, procesos, servicio, preflight)"
+    Write-Host "  build           Compilar release -> dist\  (compilar.ps1)"
+    Write-Host "  run             Arrancar portable (probar.ps1 / dist\mon-red.exe)"
+    Write-Host "  preflight       mon-red.exe --preflight"
+    Write-Host "  reset-admin     Nivel A: recrear admin (conserva inventario). Requiere -ConfirmYes"
+    Write-Host "  factory-reset   Nivel B: wipe data + rota mon-red.key. Requiere -ConfirmYes"
+    Write-Host "  prune           Nivel C: liberar disco (prune-disk.ps1)"
+    Write-Host ""
+    Write-Host "Ejemplos:"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 build"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 run"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes"
+    Write-Host '  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"'
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups"
+    Write-Host ""
+    Write-Host "Data: dist\data (portable) != backend\data (dev) != ProgramData (servicio)."
 }
 
 function Get-DefaultDataDir {
@@ -89,10 +87,10 @@ function Test-MonRedService {
 
 function Assert-Stopped {
     if (Test-MonRedRunning) {
-        throw "Detén mon-red.exe antes de continuar (proceso activo)."
+        throw "Deten mon-red.exe antes de continuar (proceso activo)."
     }
     if (Test-MonRedService) {
-        throw "El servicio/tarea MON-RED está activo. Deténlo (services.msc / Task Scheduler) antes de reset."
+        throw "El servicio/tarea MON-RED esta activo. Detenlo (services.msc / Task Scheduler) antes de reset."
     }
 }
 
@@ -102,14 +100,22 @@ function Invoke-Doctor {
 
     $node = Get-Command node -ErrorAction SilentlyContinue
     $cargo = Get-Command cargo -ErrorAction SilentlyContinue
-    Write-Host ("Node:  " + $(if ($node) { $node.Source } else { "no encontrado (solo hace falta para build/dev)" }))
-    Write-Host ("Cargo: " + $(if ($cargo) { $cargo.Source } else { "no encontrado (solo hace falta para build/dev)" }))
+    if ($node) {
+        Write-Host ("Node:  " + $node.Source)
+    } else {
+        Write-Host "Node:  no encontrado (solo hace falta para build/dev)"
+    }
+    if ($cargo) {
+        Write-Host ("Cargo: " + $cargo.Source)
+    } else {
+        Write-Host "Cargo: no encontrado (solo hace falta para build/dev)"
+    }
 
     $exe = Get-MonRedExe
     if ($exe) {
         Write-Host "Exe:   $exe" -ForegroundColor Green
     } else {
-        Write-Host "Exe:   no hay dist\mon-red.exe — ejecuta: ops.ps1 build" -ForegroundColor Yellow
+        Write-Host "Exe:   no hay dist\mon-red.exe - ejecuta: ops.ps1 build" -ForegroundColor Yellow
     }
 
     $dd = Get-DefaultDataDir
@@ -123,12 +129,12 @@ function Invoke-Doctor {
         Write-Host "       mon-red.key presente"
     }
     if (Test-Path (Join-Path $dd ".factory-reset-pending")) {
-        Write-Host "       FLAG factory-reset pendiente — rearranca mon-red" -ForegroundColor Yellow
+        Write-Host "       FLAG factory-reset pendiente - rearranca mon-red" -ForegroundColor Yellow
     }
 
     $backendDb = Join-Path $Root "backend\data\mon-red.db"
     if (Test-Path $backendDb) {
-        Write-Host "Nota:  también existe backend\data (dev). Credenciales ≠ portable." -ForegroundColor Yellow
+        Write-Host "Nota:  tambien existe backend\data (dev). Credenciales != portable." -ForegroundColor Yellow
     }
 
     if (Test-MonRedRunning) {
@@ -149,7 +155,7 @@ function Invoke-Doctor {
             if ($j.ok) {
                 Write-Host "Preflight last: OK" -ForegroundColor Green
             } else {
-                Write-Host "Preflight last: FAIL — revisa $pf" -ForegroundColor Red
+                Write-Host "Preflight last: FAIL - revisa $pf" -ForegroundColor Red
             }
         } catch {
             Write-Host "Preflight last: no legible ($pf)"
@@ -184,13 +190,12 @@ function Invoke-Run {
 
 function Resolve-ExeForData {
     param([string]$Dir)
-    # Servicio: exe suele estar un nivel arriba de data
     $parent = Split-Path -Parent $Dir
     $beside = Join-Path $parent "mon-red.exe"
     if (Test-Path $beside) { return $beside }
     $exe = Get-MonRedExe
     if ($exe) { return $exe }
-    throw "No se encontró mon-red.exe (dist\ o junto a DataDir)."
+    throw "No se encontro mon-red.exe (dist\ o junto a DataDir)."
 }
 
 function Invoke-Preflight {
@@ -213,7 +218,7 @@ function Invoke-Preflight {
 
 function Invoke-ResetAdmin {
     if (-not $ConfirmYes) {
-        Write-Host "Nivel A — borra users/sessions/overrides/shifts; conserva inventario." -ForegroundColor Yellow
+        Write-Host "Nivel A - borra users/sessions/overrides/shifts; conserva inventario." -ForegroundColor Yellow
         Write-Host "Uso: ops.ps1 reset-admin -ConfirmYes [-DataDir ...]" -ForegroundColor Cyan
         exit 1
     }
@@ -221,51 +226,50 @@ function Invoke-ResetAdmin {
     $dd = Get-DefaultDataDir
     $exe = Resolve-ExeForData -Dir $dd
     $exeDir = Split-Path $exe
-    Write-Host "reset-admin → $dd" -ForegroundColor Cyan
+    Write-Host "reset-admin -> $dd" -ForegroundColor Cyan
     Push-Location $exeDir
     try {
         if ($DataDir) {
             $env:MON_RED_DB_PATH = (Join-Path $DataDir "mon-red.db")
         } elseif (-not (Test-Path (Join-Path $exeDir "data\mon-red.db"))) {
-            # Repo root ops: forzar dist\data
             $env:MON_RED_DB_PATH = (Join-Path $dd "mon-red.db")
         }
         & $exe --reset-admin
-        if ($LASTEXITCODE -ne 0) { throw "reset-admin falló (exit $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { throw "reset-admin fallo (exit $LASTEXITCODE)" }
     } finally {
         Remove-Item Env:MON_RED_DB_PATH -ErrorAction SilentlyContinue
         Pop-Location
     }
-    Write-Host "Listo. Arranca: ops.ps1 run  → http://127.0.0.1:8440 (setup admin)." -ForegroundColor Green
+    Write-Host "Listo. Arranca: ops.ps1 run  -> http://127.0.0.1:8440 (setup admin)." -ForegroundColor Green
 }
 
 function Invoke-FactoryReset {
     if (-not $ConfirmYes) {
-        Write-Host "Nivel B — archiva y borra DB/media/backups/mon-red.key." -ForegroundColor Yellow
+        Write-Host "Nivel B - archiva y borra DB/media/backups/mon-red.key." -ForegroundColor Yellow
         Write-Host "Uso: ops.ps1 factory-reset -ConfirmYes [-DataDir ...]" -ForegroundColor Cyan
         exit 1
     }
     Assert-Stopped
     $script = Join-Path $Root "scripts\factory-reset.ps1"
-    $args = @("-ConfirmYes")
-    if ($DataDir) { $args += @("-DataDir", $DataDir) }
-    & powershell -ExecutionPolicy Bypass -File $script @args
+    $scriptArgs = @("-ConfirmYes")
+    if ($DataDir) { $scriptArgs += @("-DataDir", $DataDir) }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
     Write-Host "Siguiente: edita organization_name en mon-red.toml, luego ops.ps1 run + setup admin." -ForegroundColor Cyan
 }
 
 function Invoke-Prune {
     $script = Join-Path $Root "scripts\prune-disk.ps1"
-    $args = @()
-    if ($WhatIf) { $args += "-WhatIf" }
-    if ($BuildArtifacts) { $args += "-BuildArtifacts" }
-    if ($NodeModules) { $args += "-NodeModules" }
-    if ($OldBackups) { $args += "-OldBackups" }
-    if ($OrphanMedia) { $args += "-OrphanMedia" }
-    if ($args.Count -eq 0) {
+    $scriptArgs = @()
+    if ($WhatIf) { $scriptArgs += "-WhatIf" }
+    if ($BuildArtifacts) { $scriptArgs += "-BuildArtifacts" }
+    if ($NodeModules) { $scriptArgs += "-NodeModules" }
+    if ($OldBackups) { $scriptArgs += "-OldBackups" }
+    if ($OrphanMedia) { $scriptArgs += "-OrphanMedia" }
+    if ($scriptArgs.Count -eq 0) {
         Write-Host "Indica al menos un modo: -BuildArtifacts -OldBackups -OrphanMedia -NodeModules (y/o -WhatIf)" -ForegroundColor Yellow
         exit 1
     }
-    & powershell -ExecutionPolicy Bypass -File $script @args
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
 }
 
 if (-not $Command -or $Command -eq "help") {
