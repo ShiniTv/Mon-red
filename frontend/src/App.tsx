@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   LogOut,
   Monitor,
-  ChevronUp,
   MoreHorizontal,
   Radar,
   Search,
@@ -921,83 +920,14 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Header — actions only; brand + section live in the island */}
-        <header
-          className={`${
-            tvMode ? 'hidden' : 'md:hidden'
-          } phone-header min-h-[3rem] px-3 flex items-center justify-end gap-2 no-print shrink-0 pt-[env(safe-area-inset-top)]`}
-        >
-          <div className="relative flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setHeaderMoreOpen((o) => !o)}
-              className="phone-header-btn"
-              title="Más acciones"
-              aria-label="Más acciones del encabezado"
-              aria-expanded={headerMoreOpen}
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              className="phone-header-btn"
-              title="Tema"
-              aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            >
-              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
-            </button>
-            {headerMoreOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setHeaderMoreOpen(false)}
-                  aria-hidden
-                />
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full mt-2 z-50 w-56 rounded-2xl surface-elevated py-1.5 overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      switchAppEnv(appEnv === 'network' ? 'tickets' : 'network');
-                      setHeaderMoreOpen(false);
-                    }}
-                    className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
-                  >
-                    Cambiar a {appEnv === 'tickets' ? 'Redes' : 'Tickets'}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setHeaderMoreOpen(false);
-                      setCmdOpen(true);
-                    }}
-                    className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer inline-flex items-center gap-2 touch-manipulation"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    Buscar
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setHeaderMoreOpen(false);
-                      setIslandExpanded(false);
-                      setMobileNavOpen(true);
-                    }}
-                    className="w-full min-h-11 px-3.5 text-left text-[13px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
-                  >
-                    Todas las secciones
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </header>
+        {/* Phone: no top chrome — brand/actions live in the single bottom island */}
+        {!tvMode && (
+          <div
+            className="md:hidden shrink-0 no-print"
+            style={{ height: 'env(safe-area-inset-top)' }}
+            aria-hidden
+          />
+        )}
 
         {/* Mobile nav sheet */}
         {mobileNavOpen && (
@@ -1344,19 +1274,29 @@ export function App() {
           )}
         </main>
 
-        {/* Dynamic island — floating; brand + section; icon → dashboard */}
+        {/* One dynamic island: tabs (when open) + brand bar + theme/⋯ */}
         {!tvMode && (
-          <div className="md:hidden phone-island-dock no-print" aria-label="Navegación">
-            {islandExpanded && (
-              <>
-                <button
-                  type="button"
-                  className="fixed inset-0 z-0 bg-transparent"
-                  style={{ pointerEvents: 'auto' }}
-                  aria-label="Cerrar atajos"
-                  onClick={() => setIslandExpanded(false)}
-                />
-                <nav className="phone-island-rail relative z-10" aria-label="Atajos">
+          <div className="md:hidden phone-island-dock no-print">
+            {(islandExpanded || headerMoreOpen) && (
+              <button
+                type="button"
+                className="fixed inset-0 z-0 bg-transparent"
+                style={{ pointerEvents: 'auto' }}
+                aria-label="Cerrar isla"
+                onClick={() => {
+                  setIslandExpanded(false);
+                  setHeaderMoreOpen(false);
+                }}
+              />
+            )}
+            <div
+              className="phone-island relative z-10"
+              data-expanded={islandExpanded}
+              role="navigation"
+              aria-label="Navegación MON-RED"
+            >
+              {islandExpanded && (
+                <div className="phone-island-tabs" role="tablist" aria-label="Atajos">
                   {primaryTabs.map((id) => {
                     const meta = tabMeta[id];
                     if (!meta) return null;
@@ -1366,14 +1306,17 @@ export function App() {
                       <button
                         key={id}
                         type="button"
+                        role="tab"
+                        aria-selected={active}
                         data-active={active}
-                        className="phone-island-rail-btn"
+                        className="phone-island-tab"
                         onClick={() => {
                           if (id === 'services' || id === 'ticketsDashboard') {
                             setServicesDeviceFilter(null);
                           }
                           navigateSection(id);
                           setIslandExpanded(false);
+                          setHeaderMoreOpen(false);
                         }}
                       >
                         <Icon className="w-4 h-4" />
@@ -1383,59 +1326,112 @@ export function App() {
                   })}
                   <button
                     type="button"
-                    className="phone-island-rail-btn"
+                    role="tab"
+                    className="phone-island-tab"
                     data-active={mobileNavOpen || !primaryTabs.includes(section)}
                     onClick={() => {
                       setIslandExpanded(false);
+                      setHeaderMoreOpen(false);
                       setMobileNavOpen(true);
                     }}
                   >
                     <MoreHorizontal className="w-4 h-4" />
                     <span>Más</span>
                   </button>
-                </nav>
-              </>
-            )}
-            <div className="phone-island relative z-10" role="navigation">
-              <button
-                type="button"
-                className="phone-island-home"
-                title="Ir al inicio"
-                aria-label="Ir al dashboard de inicio"
-                onClick={() => {
-                  const home = appEnv === 'tickets' ? 'ticketsDashboard' : 'overview';
-                  setServicesDeviceFilter(null);
-                  setIslandExpanded(false);
-                  navigateSection(home);
-                }}
-              >
-                <Activity className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                className="phone-island-meta"
-                aria-expanded={islandExpanded}
-                aria-label={`MON-RED, ${navItems.find((i) => i.id === section)?.label ?? 'sección'}. Abrir atajos`}
-                onClick={() => setIslandExpanded((v) => !v)}
-              >
-                <span className="phone-island-brand">MON-RED</span>
-                <span className="phone-island-section">
-                  {navItems.find((i) => i.id === section)?.label ?? '—'}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="phone-island-more"
-                data-open={islandExpanded || mobileNavOpen}
-                aria-label={islandExpanded ? 'Cerrar atajos' : 'Abrir atajos de navegación'}
-                onClick={() => setIslandExpanded((v) => !v)}
-              >
-                <ChevronUp
-                  className={`w-4 h-4 transition-transform duration-200 ${
-                    islandExpanded ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
+                </div>
+              )}
+
+              <div className="phone-island-bar">
+                <button
+                  type="button"
+                  className="phone-island-home"
+                  title="Ir al inicio"
+                  aria-label="Ir al dashboard de inicio"
+                  onClick={() => {
+                    const home = appEnv === 'tickets' ? 'ticketsDashboard' : 'overview';
+                    setServicesDeviceFilter(null);
+                    setIslandExpanded(false);
+                    setHeaderMoreOpen(false);
+                    navigateSection(home);
+                  }}
+                >
+                  <Activity className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  className="phone-island-meta"
+                  aria-expanded={islandExpanded}
+                  aria-label={`MON-RED, ${navItems.find((i) => i.id === section)?.label ?? 'sección'}. ${islandExpanded ? 'Cerrar' : 'Abrir'} menú`}
+                  onClick={() => {
+                    setHeaderMoreOpen(false);
+                    setIslandExpanded((v) => !v);
+                  }}
+                >
+                  <span className="phone-island-brand">MON-RED</span>
+                  <span className="phone-island-section">
+                    {navItems.find((i) => i.id === section)?.label ?? '—'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="phone-island-action"
+                  title="Tema"
+                  aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                  onClick={() => setDark((d) => !d)}
+                >
+                  <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="phone-island-action"
+                  data-open={headerMoreOpen}
+                  title="Más acciones"
+                  aria-label="Más acciones"
+                  aria-expanded={headerMoreOpen}
+                  onClick={() => {
+                    setIslandExpanded(false);
+                    setHeaderMoreOpen((o) => !o);
+                  }}
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+              </div>
+
+              {headerMoreOpen && (
+                <div className="phone-island-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      switchAppEnv(appEnv === 'network' ? 'tickets' : 'network');
+                      setHeaderMoreOpen(false);
+                    }}
+                  >
+                    Cambiar a {appEnv === 'tickets' ? 'Redes' : 'Tickets'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setHeaderMoreOpen(false);
+                      setCmdOpen(true);
+                    }}
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    Buscar
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setHeaderMoreOpen(false);
+                      setMobileNavOpen(true);
+                    }}
+                  >
+                    Todas las secciones
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
