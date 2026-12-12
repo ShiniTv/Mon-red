@@ -108,12 +108,17 @@ button:active:not(:disabled),
   -webkit-overflow-scrolling: touch;
 }
 
-/* Floating dynamic-island clearance on phone staff shell */
-.pb-mobile-tab {
-  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+/* Floating dynamic-island clearance — pad the scroller, not a dead flex gap */
+:root {
+  --island-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+.pb-mobile-tab,
+.phone-island-pad {
+  padding-bottom: var(--island-clearance);
 }
 @media (min-width: 768px) {
-  .pb-mobile-tab {
+  .pb-mobile-tab,
+  .phone-island-pad {
     padding-bottom: 0;
   }
 }

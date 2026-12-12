@@ -57,7 +57,7 @@ export function OverviewPage({
   const openIncidents = incidents.filter((i) => i.status !== 'resolved');
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 sm:gap-5 overscroll-contain [scrollbar-gutter:stable]">
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 sm:gap-5 overscroll-contain [scrollbar-gutter:stable] phone-island-pad">
       {/* Header */}
       <div className="shrink-0 flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div className="min-w-0">

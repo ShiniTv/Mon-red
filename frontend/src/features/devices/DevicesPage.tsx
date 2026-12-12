@@ -290,7 +290,7 @@ export function DevicesPage({
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
         {filtered.length === 0 ? (
           emptyState
         ) : (

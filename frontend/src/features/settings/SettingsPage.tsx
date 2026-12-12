@@ -586,7 +586,7 @@ export function SettingsPage({
   }
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain gap-4">
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain gap-4 phone-island-pad">
       <div className="shrink-0">
         <h1 className="text-lg sm:text-2xl font-semibold tracking-tight">Configuración del Sistema</h1>
         <p className="hidden sm:block text-xs text-[var(--text-secondary)] mt-1">

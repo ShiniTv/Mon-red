@@ -1135,9 +1135,9 @@ export function App() {
         <main
           className={`flex-1 min-h-0 w-full mx-auto ${
             tvMode ? 'max-w-none px-4 sm:px-6' : 'max-w-[1320px] px-3 sm:px-8'
-          } ${tvMode ? '' : 'pb-mobile-tab md:pb-0'} ${
+          } ${
             documentMode
-              ? `overflow-y-auto overscroll-contain flex flex-col ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`
+              ? `overflow-y-auto overscroll-contain flex flex-col pb-mobile-tab md:pb-0 ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`
               : section === 'scanner'
                 ? 'overflow-hidden flex flex-col py-3 sm:py-4'
                 : `overflow-hidden flex flex-col ${tvMode ? 'py-3' : 'py-3 sm:py-5'}`

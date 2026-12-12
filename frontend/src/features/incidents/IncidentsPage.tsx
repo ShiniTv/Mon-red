@@ -663,7 +663,7 @@ export function IncidentsPage({
           </div>
 
           {/* Mobile cards */}
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
             {filtered.length === 0 ? (
               emptyIncidents
             ) : (
@@ -930,7 +930,7 @@ export function IncidentsPage({
             </button>
           </div>
 
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
             {deliveries.length === 0 ? (
               <div className="py-8 text-center text-xs text-[var(--text-muted)]">
                 Sin envíos registrados en la cola.

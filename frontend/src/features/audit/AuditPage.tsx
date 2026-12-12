@@ -289,7 +289,7 @@ export function AuditPage({
           )}
 
           {/* Mobile card list */}
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-island-pad">
             {logsEmpty ? (
               <div className="py-10 text-center text-xs text-[var(--text-muted)]">{logsEmpty}</div>
             ) : (

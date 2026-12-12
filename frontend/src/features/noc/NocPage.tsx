@@ -170,7 +170,9 @@ export function NocPage({
   return (
     <div
       className={`h-full min-h-0 flex flex-col ${
-        tvMode ? 'overflow-hidden gap-5' : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4'
+        tvMode
+          ? 'overflow-hidden gap-5'
+          : 'overflow-y-auto md:overflow-hidden overscroll-contain gap-4 phone-island-pad'
       }`}
     >
       {/* NOC Top Bar */}
