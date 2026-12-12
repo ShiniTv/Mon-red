@@ -21,6 +21,8 @@ archive-pre-reset-*/
 /frontend/dist/
 /frontend/.vite/
 /frontend/tsconfig.tsbuildinfo
+/frontend/test-results/
+/frontend/playwright-report/
 
 # Portable / release runtime (binaries + live DB). Rebuild with scripts/build-release.ps1
 /dist/

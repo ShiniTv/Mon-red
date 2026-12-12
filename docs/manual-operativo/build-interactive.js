@@ -442,7 +442,7 @@ ${shot('24-seguridad.png', 'Seguridad de cuenta')}
 `)}
 
 ${sec('disk', '18b', 'Mantenimiento de disco y comandos', `
-<div class="card tip"><h3>Documentación en el repo</h3><p>Cheatsheet: <span class="k">docs/COMANDOS-Y-OPERACION.md</span> · Disco: <span class="k">docs/MANTENIMIENTO-DISCO.md</span> · Instalación: <span class="k">docs/GUIA-INSTALACION.md</span>.</p></div>
+<div class="card tip"><h3>Documentación en el repo</h3><p>Orquestador: <span class="k">ops.ps1</span> · Cheatsheet: <span class="k">docs/COMANDOS-Y-OPERACION.md</span> · Instalación: <span class="k">docs/GUIA-INSTALACION.md</span>.</p></div>
 <article class="card">
   <h3>Por qué crece la carpeta</h3>
   <p>Tras compilar, <span class="k">build\\</span> puede sumar 1–7+ GB. También crecen backups en <span class="k">dist\\data\\backups</span>.</p>
@@ -451,13 +451,13 @@ ${sec('disk', '18b', 'Mantenimiento de disco y comandos', `
   <h3>PC de desarrollo — comandos exactos</h3>
   <ol class="steps">
     <li><span class="k">cd</span> a la raíz del proyecto (ej. Documents\\MON-RED).</li>
-    <li>Simular: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -WhatIf -BuildArtifacts -OldBackups -OrphanMedia</span></li>
-    <li>Aplicar: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+    <li>Simular: <span class="k">powershell -ExecutionPolicy Bypass -File .\\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups -OrphanMedia</span></li>
+    <li>Aplicar: <span class="k">powershell -ExecutionPolicy Bypass -File .\\ops.ps1 prune -BuildArtifacts -OldBackups -OrphanMedia</span></li>
   </ol>
 </article>
 <article class="card">
   <h3>PC servidor (solo dist)</h3>
-  <p>Backups: <span class="k">powershell -ExecutionPolicy Bypass -File .\\scripts\\prune-disk.ps1 -OldBackups</span> o en el panel <strong>Sistema → Disco / mantenimiento → Podar ahora</strong>.</p>
+  <p>Backups: <span class="k">powershell -ExecutionPolicy Bypass -File .\\ops.ps1 prune -OldBackups</span> o en el panel <strong>Sistema → Disco / mantenimiento → Podar ahora</strong>.</p>
 </article>
 <div class="accordion">
   <details open>
@@ -470,7 +470,7 @@ ${sec('disk', '18b', 'Mantenimiento de disco y comandos', `
   </details>
   <details>
     <summary>Qué NO borrar</summary>
-    <div class="body"><span class="k">mon-red.exe</span>, <span class="k">mon-red.toml</span>, <span class="k">data\\mon-red.db</span>. Para otra empresa: <span class="k">factory-reset.ps1 -ConfirmYes</span> con el servidor detenido.</div>
+    <div class="body"><span class="k">mon-red.exe</span>, <span class="k">mon-red.toml</span>, <span class="k">data\\mon-red.db</span>. Para otra empresa: <span class="k">ops.ps1 factory-reset -ConfirmYes</span> (servidor detenido); editar <span class="k">organization_name</span>.</div>
   </details>
 </div>
 `)}
