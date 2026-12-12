@@ -111,21 +111,21 @@ export function NotificationsPage({
             <button
               type="button"
               onClick={() => onOpenIncidentsTab('channels')}
-              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
             >
               Canales <ExternalLink className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => onOpenIncidentsTab('templates')}
-              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
             >
               Plantillas <ExternalLink className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => onOpenIncidentsTab('deliveries')}
-              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="min-h-11 h-11 md:h-8 w-full sm:w-auto px-3 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
             >
               Entregas <ExternalLink className="w-3 h-3" />
             </button>
@@ -134,7 +134,7 @@ export function NotificationsPage({
       </div>
 
       {criticalUplinkCount === 0 && (
-        <div className="shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-3 text-xs text-amber-900 dark:text-amber-100 flex gap-2 items-start">
+        <div className="shrink-0 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 flex gap-2 items-start">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             No hay router/firewall marcado como <strong>critical</strong>. Para que P1 cubra bien la
