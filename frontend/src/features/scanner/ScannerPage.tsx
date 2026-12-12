@@ -409,12 +409,12 @@ export function ScannerPage({
                     {result.active_hosts.length}/{result.scanned_hosts} · {(result.duration_ms / 1000).toFixed(1)}s
                   </span>
                   {unregisteredCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <span className="status-chip status-chip-warn">
                       {unregisteredCount} sin registrar
                     </span>
                   )}
                   {(result.rogue_count > 0 || result.changes_detected > 0) && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                    <span className="status-chip status-chip-danger">
                       {result.rogue_count} intruso(s) · {result.changes_detected} cambio(s)
                     </span>
                   )}

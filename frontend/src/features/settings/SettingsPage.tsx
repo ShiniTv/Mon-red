@@ -1514,8 +1514,8 @@ export function SettingsPage({
             <span
               className={`px-2 py-0.5 rounded-md ${
                 publicReportConfigured
-                  ? 'bg-emerald-500/10 text-emerald-500'
-                  : 'bg-amber-500/10 text-amber-500'
+                  ? 'status-chip status-chip-ok'
+                  : 'status-chip status-chip-warn'
               }`}
             >
               {publicReportConfigured ? 'PIN configurado' : 'Falta definir PIN'}

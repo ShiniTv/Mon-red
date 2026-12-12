@@ -136,10 +136,10 @@ export function ControlPanel() {
           <span
             className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full ${
               migOk === true
-                ? 'bg-emerald-500/15 text-emerald-400'
+                ? 'status-chip status-chip-ok'
                 : migOk === false
-                  ? 'bg-rose-500/15 text-rose-400'
-                  : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                  ? 'status-chip status-chip-danger'
+                  : 'status-chip status-chip-neutral'
             }`}
           >
             <ShieldCheck className="w-3 h-3" />

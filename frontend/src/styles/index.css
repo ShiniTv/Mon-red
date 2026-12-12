@@ -10,9 +10,21 @@
   --border-strong: rgba(24, 24, 22, 0.16);
   --text-primary: #181816;
   --text-secondary: #4a4a44;
-  --text-muted: #6f6f68;
+  --text-muted: #5c5c56;
   --accent-bg: #181816;
   --accent-fg: #f7f7f5;
+  --status-ok-fg: #047857;
+  --status-ok-bg: rgba(16, 185, 129, 0.1);
+  --status-ok-border: rgba(5, 150, 105, 0.28);
+  --status-warn-fg: #7a4a08;
+  --status-warn-bg: rgba(245, 158, 11, 0.12);
+  --status-warn-border: rgba(180, 83, 9, 0.28);
+  --status-danger-fg: #9f1239;
+  --status-danger-bg: rgba(244, 63, 94, 0.1);
+  --status-danger-border: rgba(190, 18, 60, 0.28);
+  --status-info-fg: #0c4a6e;
+  --status-info-bg: rgba(14, 165, 233, 0.1);
+  --status-info-border: rgba(3, 105, 161, 0.28);
   --shadow-subtle: 0 1px 2px rgba(24, 24, 22, 0.05);
   --shadow-elevated: 0 14px 36px rgba(24, 24, 22, 0.1), 0 1px 3px rgba(24, 24, 22, 0.06);
   --chrome-blur: saturate(180%) blur(16px);
@@ -45,6 +57,18 @@
   --text-muted: #85857c;
   --accent-bg: #f4f4f0;
   --accent-fg: #0c0c0e;
+  --status-ok-fg: #6ee7b7;
+  --status-ok-bg: rgba(16, 185, 129, 0.15);
+  --status-ok-border: rgba(52, 211, 153, 0.3);
+  --status-warn-fg: #fcd34d;
+  --status-warn-bg: rgba(245, 158, 11, 0.15);
+  --status-warn-border: rgba(251, 191, 36, 0.3);
+  --status-danger-fg: #fda4af;
+  --status-danger-bg: rgba(244, 63, 94, 0.15);
+  --status-danger-border: rgba(251, 113, 133, 0.3);
+  --status-info-fg: #7dd3fc;
+  --status-info-bg: rgba(14, 165, 233, 0.15);
+  --status-info-border: rgba(56, 189, 248, 0.3);
   --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-elevated: 0 20px 50px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
   --chrome-bg: rgba(12, 12, 14, 0.78);
@@ -278,6 +302,115 @@ select.input-field,
 .btn-secondary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Callouts — body always --text-primary; tone only on icon/border/bg */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-hairline);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  color: var(--text-primary);
+}
+.callout-icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+}
+.callout-warning {
+  background: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+}
+.callout-warning .callout-icon {
+  color: var(--status-warn-fg);
+}
+.callout-danger {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+}
+.callout-danger .callout-icon {
+  color: var(--status-danger-fg);
+}
+.callout-info {
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+}
+.callout-info .callout-icon {
+  color: var(--status-info-fg);
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.status-chip-ok {
+  color: var(--status-ok-fg);
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+}
+.status-chip-warn {
+  color: var(--status-warn-fg);
+  background: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+}
+.status-chip-danger {
+  color: var(--status-danger-fg);
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+}
+.status-chip-info {
+  color: var(--status-info-fg);
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+}
+.status-chip-neutral {
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-color: var(--border-hairline);
+}
+
+/* Policy / setting switch (Activa) */
+.switch-track {
+  position: relative;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+  transition: background-color 150ms ease, border-color 150ms ease;
+  flex-shrink: 0;
+}
+.switch-track[data-on='true'] {
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+}
+.switch-thumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+.switch-track[data-on='true'] .switch-thumb {
+  transform: translateX(1rem);
+  background: var(--status-ok-fg);
+  border-color: transparent;
 }
 
 /* Mobile touch targets (enterprise ~44px) */
