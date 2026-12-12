@@ -715,7 +715,7 @@ export function IncidentsPage({
             {isAdmin && (
               <button
                 onClick={openCreateChannel}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Añadir canal
@@ -887,7 +887,7 @@ export function IncidentsPage({
                   setRuleModal(true);
                 }}
                 disabled={channels.length === 0}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nueva regla
@@ -1042,7 +1042,7 @@ export function IncidentsPage({
             {isAdmin && (
               <button
                 onClick={() => setShiftModal(true)}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nuevo turno
@@ -1263,9 +1263,9 @@ export function IncidentsPage({
             <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Nombre del canal</label>
             <input required value={chName} onChange={(e) => setChName(e.target.value)} placeholder="Ej. Grupo TI WhatsApp / Guardia Telegram" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
               <select
                 value={chType}
                 disabled={!!editingChannelId}

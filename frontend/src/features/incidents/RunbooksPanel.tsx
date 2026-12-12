@@ -137,7 +137,7 @@ export function RunbooksPanel({
           <button
             type="button"
             onClick={startCreate}
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0 touch-manipulation"
           >
             <Plus className="w-3.5 h-3.5" />
             Nuevo
@@ -161,7 +161,7 @@ export function RunbooksPanel({
                   <button
                     type="button"
                     onClick={() => startEdit(row)}
-                    className="h-8 px-2.5 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
+                    className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                   >
                     Editar
                   </button>
@@ -169,7 +169,7 @@ export function RunbooksPanel({
                     <button
                       type="button"
                       onClick={() => remove(row)}
-                      className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+                      className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer touch-manipulation"
                       aria-label="Eliminar procedimiento"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

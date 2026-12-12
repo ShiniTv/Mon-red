@@ -205,7 +205,7 @@ export function NotificationsPage({
                     </span>
                   </div>
                   <div>
-                    Umbral: {p.min_criticality} · Renotify: {p.renotify_interval_min} min
+                    Umbral: {p.min_severity} · Renotify: {p.renotify_interval_min} min
                   </div>
                 </div>
               </div>
