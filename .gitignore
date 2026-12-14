@@ -50,6 +50,8 @@ Compilacion.txt
 !/.cursor/rules/
 !/.cursor/rules/**
 /skills-lock.json
+/.taste-skill/
+/frontend/.taste-skill/
 
 # OS / Editor
 .DS_Store
