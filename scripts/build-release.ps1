@@ -14,7 +14,11 @@ New-Item -ItemType Directory -Force -Path $cargoTarget | Out-Null
 Write-Host "[1/4] Compilando frontend React + TypeScript..." -ForegroundColor Cyan
 Push-Location "$root\frontend"
 try {
-    if (-not (Test-Path "node_modules")) { npm install }
+    # Siempre sincronizar deps: un node_modules viejo puede faltar paquetes nuevos
+    # (p. ej. lucide / morphicons) y el build falla con TS2307.
+    Write-Host "      npm install (sincronizar dependencias)..." -ForegroundColor DarkGray
+    npm install
+    if ($LASTEXITCODE -ne 0) { throw "Falló npm install (código $LASTEXITCODE)" }
     npm run build
     if ($LASTEXITCODE -ne 0) { throw "Falló npm run build (código $LASTEXITCODE)" }
 } finally {
