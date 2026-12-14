@@ -8,6 +8,7 @@ Sistema **Windows portable**: un PC servidor corre `mon-red.exe`; el resto abre 
 |-----|----------|
 | [docs/GUIA-INSTALACION.md](docs/GUIA-INSTALACION.md) | Instalar sin ser desarrollador |
 | [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md) | Cheatsheet: reset, poda, servicio, WhatsApp |
+| [docs/ACCESO-REMOTO.md](docs/ACCESO-REMOTO.md) | Técnico fuera de la LAN (Tailscale/VPN + `ops.ps1 remote-access`) |
 | [docs/manual-operativo/index.html](docs/manual-operativo/index.html) | Manual de uso día a día |
 | [docs/ESTRUCTURA.md](docs/ESTRUCTURA.md) | Qué va a Git vs build local |
 
@@ -24,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File .\ops.ps1 run
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 preflight
 ```
 
-LAN: `http://IP-DEL-SERVIDOR:8440`. **No hay Setup.exe** — solo la carpeta `dist`.
+LAN: `http://IP-DEL-SERVIDOR:8440`. Fuera de la oficina: [ACCESO-REMOTO.md](docs/ACCESO-REMOTO.md) (`ops.ps1 remote-access`). **No hay Setup.exe** — solo la carpeta `dist`.
 
 ## 2) Compilar una vez (desarrolladores)
 
