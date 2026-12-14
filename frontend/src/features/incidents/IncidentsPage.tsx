@@ -42,6 +42,7 @@ import {
   PageHeader,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { RunbooksPanel } from './RunbooksPanel';
 import { minutesFor, SlaBadge, useSlaTargets } from './SlaBadge';
 
@@ -94,7 +95,6 @@ export function IncidentsPage({
   }, [initialSubTab]);
   const [filter, setFilter] = useState<'active' | 'all' | 'resolved'>('active');
   const [ownerFilter, setOwnerFilter] = useState<'all' | 'mine' | 'unassigned'>('all');
-  const [sectionSheetOpen, setSectionSheetOpen] = useState(false);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const slaTargets = useSlaTargets();
 
@@ -585,23 +585,22 @@ export function IncidentsPage({
         subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
       />
 
-      {/* Sub-tabs: sheet on phone, segmented on md+ */}
-      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 space-y-2">
-        <div
-          className={`md:hidden grid gap-2 ${
-            subTab === 'incidents' ? 'grid-cols-2' : 'grid-cols-1'
-          }`}
-        >
-          <FilterTriggerButton
-            label={`Sección · ${incidentTabs.find((t) => t.id === subTab)?.label ?? subTab}`}
-            onClick={() => setSectionSheetOpen(true)}
-            activeCount={0}
+      {/* Sub-tabs: SelectMenu on phone, segmented on md+ */}
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2">
+        <div className="md:hidden flex items-center gap-2">
+          <SelectMenu
+            label="Sección"
+            value={subTab}
+            onChange={setSubTab}
+            className="flex-1 min-w-0 [&>button]:w-full"
+            options={incidentTabs}
           />
           {subTab === 'incidents' && (
             <FilterTriggerButton
               label="Filtros"
               onClick={() => setFiltersSheetOpen(true)}
               activeCount={(filter !== 'active' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0)}
+              iconOnly
             />
           )}
         </div>
@@ -1133,36 +1132,6 @@ export function IncidentsPage({
           </div>
         </div>
       )}
-
-      <FilterSheet
-        open={sectionSheetOpen}
-        onClose={() => setSectionSheetOpen(false)}
-        title="Sección"
-      >
-        <div className="flex flex-col gap-1.5">
-          {incidentTabs.map((tab) => {
-            const active = subTab === tab.id;
-            return (
-              <Button
-                key={tab.id}
-                type="button"
-                variant={active ? 'primary' : 'secondary'}
-                size="md"
-                onClick={() => {
-                  setSubTab(tab.id);
-                  setSectionSheetOpen(false);
-                }}
-                className="w-full !justify-between"
-              >
-                <span>{tab.label}</span>
-                {tab.badge != null && tab.badge !== '' && (
-                  <span className="font-mono-num text-xs opacity-80">{tab.badge}</span>
-                )}
-              </Button>
-            );
-          })}
-        </div>
-      </FilterSheet>
 
       <FilterSheet
         open={filtersSheetOpen}

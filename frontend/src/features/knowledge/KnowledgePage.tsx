@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { BookOpen, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { KnowledgeArticle } from '../../types';
-import { Button } from '../../components/ui/Button';
+import { Button, IconButton } from '../../components/ui/Button';
 import { TextInput, TextTextarea } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
 import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
@@ -136,21 +136,16 @@ export function KnowledgePage({
         }
       />
 
-      <div className="shrink-0 flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1 max-w-full sm:max-w-md">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-          <TextInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
-            placeholder="Buscar por título, vendor o contenido..."
-            aria-label="Buscar por título, vendor o contenido..."
-            className="!pl-8"
-          />
-        </div>
-        <Button type="button" variant="secondary" size="md" className="shrink-0" onClick={load}>
-          Buscar
-        </Button>
+      <div className="shrink-0 relative flex-1 max-w-full md:max-w-md">
+        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+        <TextInput
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && load()}
+          placeholder="Buscar por título, vendor o contenido…"
+          aria-label="Buscar por título, vendor o contenido"
+          className="!pl-8"
+        />
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -177,19 +172,17 @@ export function KnowledgePage({
                       </div>
                       {canOperate && (
                         <div className="flex items-center gap-1 shrink-0">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="md"
+                          <IconButton
+                            label="Editar artículo"
                             onClick={() => openEdit(a)}
                           >
-                            Editar
-                          </Button>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </IconButton>
                           <Button
                             type="button"
                             variant="danger"
                             size="md"
-                            className="w-11 px-0 md:w-8"
+                            className="min-w-11 w-11 px-0 md:min-w-8 md:w-8"
                             onClick={() => handleDelete(a.id)}
                             aria-label="Eliminar artículo"
                           >

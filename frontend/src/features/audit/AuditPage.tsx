@@ -19,6 +19,7 @@ import type {
   ScheduledReportRow,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
+import { DropdownMenu } from '../../components/ui/DropdownMenu';
 import { Select, TextInput } from '../../components/ui/Field';
 import {
   CriticalityBadge,
@@ -33,6 +34,7 @@ import {
   PageHeader,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 
 type AuditTab = 'logs' | 'report' | 'scheduled';
 
@@ -165,41 +167,70 @@ export function AuditPage({
           titleMobile="Auditoría"
           subtitle="Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF."
           actions={
-            <div className="flex flex-col w-full gap-2 sm:flex-row sm:w-auto sm:flex-wrap sm:items-center">
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              <div className="md:hidden">
+                <DropdownMenu
+                  label="Exportar"
+                  trigger={
+                    <Button type="button" variant="secondary" size="md">
+                      <Download className="w-3.5 h-3.5" />
+                      Exportar
+                    </Button>
+                  }
+                  items={[
+                    {
+                      id: 'inventory',
+                      label: 'Inventario CSV',
+                      href: '/api/reports/inventory.csv',
+                    },
+                    {
+                      id: 'xlsx',
+                      label: 'Excel (.xlsx)',
+                      href: `/api/reports/executive.xlsx?days=${reportDays}`,
+                    },
+                    ...(tab === 'report'
+                      ? [
+                          {
+                            id: 'pdf',
+                            label: 'Imprimir / PDF',
+                            onSelect: () => window.print(),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </div>
               <a
                 href="/api/reports/inventory.csv"
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
+                className="hidden md:inline-flex h-8 px-3 rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Inventario CSV</span>
-                <span className="sm:hidden">Inventario CSV</span>
+                Inventario CSV
               </a>
               <a
                 href="/api/reports/audit.csv"
-                className="hidden sm:inline-flex h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
+                className="hidden md:inline-flex h-8 px-3 rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 Bitácora CSV
               </a>
               <a
                 href={`/api/reports/executive.xlsx?days=${reportDays}`}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"
+                className="hidden md:inline-flex h-8 px-3 rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
-                <span className="hidden sm:inline">Excel (.xlsx)</span>
-                <span className="sm:hidden">Excel</span>
+                Excel (.xlsx)
               </a>
               {tab === 'report' && (
                 <Button
                   type="button"
                   variant="primary"
                   size="md"
-                  className="w-full sm:w-auto"
+                  className="hidden md:inline-flex"
                   onClick={() => window.print()}
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Imprimir / PDF</span>
-                  <span className="sm:hidden">PDF</span>
+                  Imprimir / PDF
                 </Button>
               )}
             </div>
@@ -207,20 +238,21 @@ export function AuditPage({
         />
       </div>
 
-      {/* Tabs: native select on phone (no horizontal scroll nav) */}
+      {/* Tabs: SelectMenu on phone, segmented on md+ */}
       <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 no-print">
-        <label className="md:hidden block">
-          <span className="sr-only">Vista</span>
-          <Select
+        <div className="md:hidden">
+          <SelectMenu
+            label="Vista"
             value={tab}
-            onChange={(e) => setTab(e.target.value as AuditTab)}
-            aria-label="Vista"
-          >
-            <option value="logs">Bitácora SHA-256</option>
-            <option value="report">Reporte SLA / MTTR</option>
-            <option value="scheduled">Programados</option>
-          </Select>
-        </label>
+            onChange={setTab}
+            className="w-full [&>button]:w-full"
+            options={[
+              { id: 'logs', label: 'Bitácora SHA-256' },
+              { id: 'report', label: 'Reporte SLA / MTTR' },
+              { id: 'scheduled', label: 'Programados' },
+            ]}
+          />
+        </div>
         <div className="hidden md:block">
           <SegmentedTabs
             tabs={[
@@ -237,13 +269,13 @@ export function AuditPage({
       {/* TAB 1: AUDIT LOGS */}
       {tab === 'logs' && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="shrink-0 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
+          <div className="shrink-0 flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center justify-between gap-2 md:gap-3">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 loadLogs();
               }}
-              className="relative flex-1 min-w-0 sm:max-w-80"
+              className="relative flex-1 min-w-0 md:max-w-80"
             >
               <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <TextInput
@@ -254,7 +286,7 @@ export function AuditPage({
                 className="!pl-8"
               />
             </form>
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <div className="flex items-center gap-2 md:gap-3 flex-wrap">
               <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer h-11 md:h-8">
                 <input
                   type="checkbox"
@@ -265,8 +297,8 @@ export function AuditPage({
               </label>
               <Button type="button" variant="secondary" size="md" onClick={handleVerifyChain}>
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span className="hidden sm:inline">Verificar integridad SHA-256</span>
-                <span className="sm:hidden">Verificar</span>
+                <span className="hidden md:inline">Verificar integridad SHA-256</span>
+                <span className="md:hidden">Verificar</span>
               </Button>
             </div>
           </div>

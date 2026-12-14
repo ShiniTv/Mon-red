@@ -6,7 +6,9 @@ export type DropdownItem = {
   label: string;
   danger?: boolean;
   disabled?: boolean;
-  onSelect: () => void;
+  /** Real navigation/download — prefer over onSelect for anchors. */
+  href?: string;
+  onSelect?: () => void;
 };
 
 /**
@@ -74,26 +76,42 @@ export function DropdownMenu({
             align === 'end' ? 'right-0' : 'left-0'
           }`}
         >
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              className={`w-full text-left px-3 min-h-11 md:min-h-8 text-[var(--text-label)] font-medium cursor-pointer touch-manipulation disabled:opacity-40 ${
-                item.danger
-                  ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]'
-                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-              }`}
-              onClick={() => {
-                if (item.disabled) return;
-                item.onSelect();
-                setOpen(false);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+          {items.map((item) => {
+            const itemClass = `w-full text-left px-3 min-h-11 md:min-h-8 text-[var(--text-label)] font-medium cursor-pointer touch-manipulation inline-flex items-center disabled:opacity-40 ${
+              item.danger
+                ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]'
+                : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+            }`;
+            if (item.href && !item.disabled) {
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  role="menuitem"
+                  className={itemClass}
+                  onClick={() => setOpen(false)}
+                >
+                  {item.label}
+                </a>
+              );
+            }
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                disabled={item.disabled}
+                className={itemClass}
+                onClick={() => {
+                  if (item.disabled) return;
+                  item.onSelect?.();
+                  setOpen(false);
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

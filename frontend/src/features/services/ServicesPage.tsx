@@ -41,9 +41,9 @@ import {
   DataList,
   FilterSheet,
   FilterTriggerButton,
-  SegmentedTabs,
   TOUCH_TARGET,
 } from '../../components/ui/ResponsiveData';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { SERVICE_DEPARTMENTS } from './departments';
 
 function slaState(row: { status: ServiceStatus; sla_due_at?: string | null }) {
@@ -588,20 +588,6 @@ export function ServicesPage({
           </div>
         </div>
 
-        <div className="mt-3 md:hidden">
-          <SegmentedTabs
-            tabs={[
-              { id: 'all', label: 'Todos' },
-              { id: 'due', label: 'Vencidas' },
-              { id: 'upcoming', label: '7 días' },
-              { id: 'scheduled', label: 'Programados' },
-              { id: 'sla', label: 'SLA' },
-            ]}
-            value={agendaTabValue}
-            onChange={applyAgendaTab}
-          />
-        </div>
-
         <div className="mt-4 hidden md:flex flex-wrap gap-1.5">
           {(
             [
@@ -646,15 +632,28 @@ export function ServicesPage({
           </button>
         </div>
 
-        {/* Mobile search + filter trigger */}
+        {/* Mobile: agenda SelectMenu + search + filter icon (one band) */}
         <div className="mt-3 flex md:hidden items-center gap-2">
+          <SelectMenu
+            label="Agenda"
+            value={agendaTabValue}
+            onChange={applyAgendaTab}
+            className="shrink-0 max-w-[42%]"
+            options={[
+              { id: 'all', label: 'Todos' },
+              { id: 'due', label: 'Vencidas' },
+              { id: 'upcoming', label: '7 días' },
+              { id: 'scheduled', label: 'Programados' },
+              { id: 'sla', label: 'SLA' },
+            ]}
+          />
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && load()}
-              placeholder="Buscar título, solicitante…"
+              placeholder="Buscar…"
               aria-label="Buscar título, solicitante"
               className="!pl-8"
             />
@@ -662,6 +661,7 @@ export function ServicesPage({
           <FilterTriggerButton
             onClick={() => setFiltersOpen(true)}
             activeCount={activeFilterCount}
+            iconOnly
           />
         </div>
 

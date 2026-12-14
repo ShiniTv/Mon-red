@@ -39,6 +39,7 @@ import { Button } from '../../components/ui/Button';
 import { Field, Select, TextInput } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
 import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { RolesPermissionsPanel } from './RolesPermissionsPanel';
 
 const METRIC_LABELS: Record<string, string> = {
@@ -596,21 +597,16 @@ export function SettingsPage({
       />
 
       <div className="md:flex-1 md:min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 md:overflow-hidden">
-        {/* Section: select on phone, scroll rail on md+ */}
-        <label className="md:hidden block shrink-0">
-          <span className="sr-only">Sección</span>
-          <Select
+        {/* Section: SelectMenu on phone, scroll rail on md+ */}
+        <div className="md:hidden shrink-0">
+          <SelectMenu
+            label="Sección"
             value={settingsTab}
-            onChange={(e) => setSettingsTab(e.target.value as SettingsTab)}
-            aria-label="Sección"
-          >
-            {settingsTabs.map((tab) => (
-              <option key={tab.id} value={tab.id}>
-                {tab.label}
-              </option>
-            ))}
-          </Select>
-        </label>
+            onChange={setSettingsTab}
+            className="w-full [&>button]:w-full"
+            options={settingsTabs.map((tab) => ({ id: tab.id, label: tab.label }))}
+          />
+        </div>
         <nav className="hidden md:flex shrink-0 flex-col gap-1 overflow-visible md:w-44 lg:w-52">
           {settingsTabs.map((tab) => {
             const Icon = tab.icon;
@@ -650,10 +646,10 @@ export function SettingsPage({
           {isAdmin && (
             <a
               href="/api/system/backup"
-              className="h-8 px-3.5 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5"
+              className="min-h-11 md:min-h-8 h-11 md:h-8 px-3.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
-              Descargar respaldo en caliente (.db)
+              Descargar respaldo (.db)
             </a>
           )}
         </div>

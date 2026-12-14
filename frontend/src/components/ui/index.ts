@@ -28,6 +28,8 @@ export {
   SegmentedTabs,
   TOUCH_TARGET,
 } from './ResponsiveData';
+export { SelectMenu } from './SelectMenu';
+export type { SelectMenuOption } from './SelectMenu';
 export { Skeleton, SkeletonText } from './Skeleton';
 export { Sparkline } from './Sparkline';
 export { ToastStack } from './Toast';

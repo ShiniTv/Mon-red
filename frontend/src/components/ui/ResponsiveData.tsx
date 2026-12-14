@@ -156,22 +156,35 @@ export function FilterTriggerButton({
   onClick,
   activeCount = 0,
   label = 'Filtros',
+  iconOnly = false,
 }: {
   onClick: () => void;
   activeCount?: number;
   label?: string;
+  /** Compact trigger for toolbars (search + filter on one row). */
+  iconOnly?: boolean;
 }) {
   return (
     <Button
       type="button"
       variant="secondary"
       onClick={onClick}
-      className="md:hidden w-full shrink-0 justify-center"
+      aria-label={label}
+      title={label}
+      className={`md:hidden shrink-0 justify-center ${
+        iconOnly ? 'min-h-11 min-w-11 px-0 relative' : ''
+      }`}
     >
       <Filter className="w-3.5 h-3.5" />
-      {label}
+      {!iconOnly && label}
       {activeCount > 0 && (
-        <span className="font-mono-num text-[var(--text-caption)] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
+        <span
+          className={
+            iconOnly
+              ? 'absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)] font-mono-num text-[10px] leading-none inline-flex items-center justify-center'
+              : 'font-mono-num text-[var(--text-caption)] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+          }
+        >
           {activeCount}
         </span>
       )}
@@ -261,7 +274,7 @@ export function PageHeaderMobile({
         )}
       </div>
       {actions && (
-        <div className="flex items-stretch md:items-center gap-2 flex-wrap w-full md:w-auto min-w-0 [&_button]:min-h-11 md:[&_button]:min-h-0">
+        <div className="flex items-center justify-end gap-2 flex-wrap w-auto max-w-full min-w-0 [&_button]:min-h-11 md:[&_button]:min-h-0">
           {actions}
         </div>
       )}

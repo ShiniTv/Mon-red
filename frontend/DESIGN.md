@@ -84,7 +84,10 @@ Keep Linear Operate: warm paper `#f7f7f5`, near-black accent, IBM Plex, hairline
 - Visible label on every field (never placeholder-only).
 - Phone inputs ≥ **16px** and ≥ **44px** min height; desktop may densify at `md+`.
 - One primary action per view; destructive actions spatially separated.
-- **Select default:** styled native `<select>` via `Field`. Custom listbox/combobox only when search is required.
+- **Select controls:**
+  - Native `<select>` via `Field` — form fields and filters inside sheets.
+  - `SelectMenu` — phone-only view/section switchers (no search); shows selected label on the trigger.
+  - Combobox / `cmdk` — only when the list needs search (e.g. CommandPalette).
 
 ## Callout
 
@@ -98,11 +101,11 @@ Use `Callout` (`components/ui/Callout.tsx`) + `.callout-*`:
 Use shared components instead of copy-pasting `min-h-11 md:h-8`:
 
 - `Button` / `IconButton` — `size="md"` (default, touch) or `size="sm"` (chrome dense)
-- `Field` / native `Select` / `Callout`
-- `PageHeader` — `actions` should be `Button`s
+- `Field` / native `Select` / `SelectMenu` / `Callout`
+- `PageHeader` — `actions` slot is `w-auto` (title + actions can share one band)
 - `Modal` / `SlideDrawer` / `FilterSheet` — Escape, focus trap, restore focus, scroll lock
 - `Toast` (single stack) / `Skeleton` / `Tooltip` / `Checkbox` / `Switch`
-- `SegmentedTabs` / `DataCard` / `ScrollRegion`
+- `SegmentedTabs` / `DropdownMenu` (supports `href` items) / `DataCard` / `ScrollRegion`
 - Status / criticality badges via `Primitives` (`.status-chip-*`)
 
 **Page actions:** bordered `Button variant="secondary"`. **Sidebar Audio / Alertas:** same `Button` (not unmarked `bg-subtle` pills).

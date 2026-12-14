@@ -166,24 +166,24 @@ export function DevicesPage({
         subtitle="Supervisión continua, telemetría SNMP/Agente, ficha técnica y acceso remoto auditado."
         actions={
           canOperate ? (
-            <>
+            <div className="flex items-center gap-2 justify-end flex-wrap">
               <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(true)}>
                 <Upload className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline sm:inline">Importar CSV</span>
-                <span className="sm:hidden">CSV</span>
+                <span className="hidden md:inline">Importar CSV</span>
+                <span className="md:hidden">CSV</span>
               </Button>
               <Button type="button" variant="primary" size="md" onClick={onNewDevice}>
                 <Plus className="w-3.5 h-3.5" />
                 Registrar
               </Button>
-            </>
+            </div>
           ) : undefined
         }
       />
 
-      {/* Mobile: search full-width, then filters (Taste: equal edges, no cramped row) */}
-      <div className="shrink-0 flex md:hidden flex-col gap-2">
-        <div className="relative w-full min-w-0">
+      {/* Mobile: search + filter icon on one row */}
+      <div className="shrink-0 flex md:hidden items-center gap-2">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <TextInput
             value={search}
@@ -196,6 +196,7 @@ export function DevicesPage({
         <FilterTriggerButton
           onClick={() => setFiltersOpen(true)}
           activeCount={activeFilterCount}
+          iconOnly
         />
       </div>
 

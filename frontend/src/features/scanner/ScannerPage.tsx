@@ -474,6 +474,7 @@ export function ScannerPage({
                       (portFilter ? 1 : 0) +
                       (onlyUnregistered ? 1 : 0)
                     }
+                    iconOnly
                   />
                 </div>
                 <div className="hidden md:flex flex-wrap items-center gap-2">
