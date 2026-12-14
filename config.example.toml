@@ -2,12 +2,9 @@
 # Copia este archivo como "mon-red.toml" junto al ejecutable o define MON_RED_CONFIG
 
 [server]
-# 0.0.0.0 = LAN + VPN/Tailscale. 127.0.0.1 = solo este PC (rompe acceso remoto).
 host = "0.0.0.0"
 port = 8440
-# Cookies Secure: true solo con HTTPS real (TLS propio o proxy).
-# Tailscale/VPN por http://IP:8440 -> deja false / false (si no, el login remoto no guarda sesion).
-# Ver docs/ACCESO-REMOTO.md y: ops.ps1 remote-access
+# Cookies Secure: true, o detras de HTTPS (behind_https / TLS propio).
 secure_cookies = false
 behind_https = false
 # TLS propio (opcional). Si ambos existen, MON-RED escucha en HTTPS y activa Secure.
@@ -16,7 +13,6 @@ behind_https = false
 # Titulo de la organizacion visible en reportes y panel
 organization_name = "Mi Empresa"
 # Origenes CORS extra. Vacio = solo localhost (el panel embebido es mismo origen).
-# No hace falta listar la IP Tailscale si abres el panel embebido en esa misma URL.
 allowed_origins = []
 # true solo si hay un proxy que reescribe X-Forwarded-For.
 trust_proxy = false

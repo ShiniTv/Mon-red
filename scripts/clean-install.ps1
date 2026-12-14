@@ -90,7 +90,7 @@ Write-Host "Conservado: dist\mon-red.exe, dist\mon-red.toml, codigo del repo." -
 Write-Host "Siguiente:" -ForegroundColor Cyan
 Write-Host "  1) ops.ps1 build"
 Write-Host "  2) ops.ps1 run  -> http://127.0.0.1:8440  (setup admin)"
-Write-Host "  3) ops.ps1 remote-access  (Tailscale privado; doc docs\ACCESO-REMOTO.md)"
+Write-Host "  3) (Opcional) TeamViewer al PC servidor si un tecnico esta fuera de la LAN"
 if ($WhatIf) {
     Write-Host "Ejecuta sin -WhatIf y con -ConfirmYes para aplicar." -ForegroundColor Yellow
 }
