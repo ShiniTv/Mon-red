@@ -8,6 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune [-WhatIf] [-BuildArtifacts] ...
+#   powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes [-WhatIf] [-KeepBackendData]
 #
 # Rutas de data:
 #   portable  -> dist\data
@@ -17,7 +18,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("doctor", "build", "run", "preflight", "reset-admin", "factory-reset", "prune", "help", "")]
+    [ValidateSet("doctor", "build", "run", "preflight", "reset-admin", "factory-reset", "prune", "clean-install", "help", "")]
     [string]$Command = "",
 
     [switch]$ConfirmYes,
@@ -26,7 +27,8 @@ param(
     [switch]$BuildArtifacts,
     [switch]$NodeModules,
     [switch]$OldBackups,
-    [switch]$OrphanMedia
+    [switch]$OrphanMedia,
+    [switch]$KeepBackendData
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,6 +45,7 @@ function Show-Help {
     Write-Host "  reset-admin     Nivel A: recrear admin (conserva inventario). Requiere -ConfirmYes"
     Write-Host "  factory-reset   Nivel B: wipe data + rota mon-red.key. Requiere -ConfirmYes"
     Write-Host "  prune           Nivel C: liberar disco (prune-disk.ps1)"
+    Write-Host "  clean-install   Wipe fuerte: caches + dist\data SIN archive duplicado"
     Write-Host ""
     Write-Host "Ejemplos:"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor"
@@ -52,6 +55,7 @@ function Show-Help {
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes"
     Write-Host '  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"'
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes"
     Write-Host ""
     Write-Host "Data: dist\data (portable) != backend\data (dev) != ProgramData (servicio)."
 }
@@ -257,6 +261,18 @@ function Invoke-FactoryReset {
     Write-Host "Siguiente: edita organization_name en mon-red.toml, luego ops.ps1 run + setup admin." -ForegroundColor Cyan
 }
 
+
+function Invoke-CleanInstall {
+    $script = Join-Path $Root "scripts\clean-install.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\clean-install.ps1" }
+    $scriptArgs = @()
+    if ($ConfirmYes) { $scriptArgs += "-ConfirmYes" }
+    if ($WhatIf) { $scriptArgs += "-WhatIf" }
+    if ($KeepBackendData) { $scriptArgs += "-KeepBackendData" }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
 function Invoke-Prune {
     $script = Join-Path $Root "scripts\prune-disk.ps1"
     $scriptArgs = @()
@@ -285,5 +301,6 @@ switch ($Command) {
     "reset-admin" { Invoke-ResetAdmin }
     "factory-reset" { Invoke-FactoryReset }
     "prune" { Invoke-Prune }
+    "clean-install" { Invoke-CleanInstall }
     default { Show-Help; exit 1 }
 }
