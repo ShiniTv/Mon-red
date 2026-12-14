@@ -59,26 +59,46 @@ export function OverviewPage({
   const openIncidents = incidents.filter((i) => i.status !== 'resolved');
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 sm:gap-5 overscroll-contain [scrollbar-gutter:stable]">
+    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 md:gap-5 overscroll-contain [scrollbar-gutter:stable]">
       <PageHeader
         title="Resumen de Red"
         subtitle="Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad."
         actions={
           canOperate ? (
-            <>
-              <Button type="button" variant="secondary" size="md" onClick={onCheckAll}>
-                <RefreshCw className="w-3.5 h-3.5" />
-                Verificar
-              </Button>
-              <Button type="button" variant="secondary" size="md" onClick={onOpenScanner}>
-                <Radar className="w-3.5 h-3.5" />
-                Auditar
-              </Button>
-              <Button type="button" variant="primary" size="md" onClick={onOpenNewDevice}>
+            <div className="flex flex-col gap-2 w-full md:flex-row md:w-auto md:items-center">
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={onOpenNewDevice}
+                className="w-full md:w-auto md:order-3"
+              >
                 <Plus className="w-3.5 h-3.5" />
-                Registrar
+                Registrar equipo
               </Button>
-            </>
+              <div className="grid grid-cols-2 gap-2 md:contents">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={onCheckAll}
+                  className="w-full md:w-auto"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Verificar
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={onOpenScanner}
+                  className="w-full md:w-auto"
+                >
+                  <Radar className="w-3.5 h-3.5" />
+                  Auditar
+                </Button>
+              </div>
+            </div>
           ) : undefined
         }
       />
@@ -124,50 +144,62 @@ export function OverviewPage({
       </div>
 
       {/* Two-column main content — page scrolls on mobile; panels scroll on md+ */}
-      <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+      <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
         {/* Critical & Server Spotlight */}
-        <div className="lg:col-span-2 surface-card rounded-2xl overflow-hidden flex flex-col md:min-h-0">
-          <div className="shrink-0 px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+        <div className="lg:col-span-2 surface-card rounded-[var(--radius-panel)] overflow-hidden flex flex-col md:min-h-0">
+          <div className="shrink-0 px-4 md:px-5 py-3 md:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold line-clamp-2">Infraestructura Crítica y Core de Red</h2>
-              <p className="hidden sm:block text-[11px] text-[var(--text-muted)]">
+              <h2 className="text-[var(--text-body)] font-semibold line-clamp-2">Infraestructura crítica</h2>
+              <p className="hidden md:block text-[var(--text-caption)] text-[var(--text-muted)]">
                 Routers, firewalls, servidores y equipos con fallas activas
               </p>
             </div>
-            <span className="text-[11px] font-mono-num text-[var(--text-muted)] shrink-0">
+            <span className="text-[var(--text-caption)] font-mono-num text-[var(--text-muted)] shrink-0">
               {criticalDevices.length} equipos
             </span>
           </div>
 
           {criticalDevices.length === 0 ? (
-            <div className="md:flex-1 md:min-h-0 p-8 sm:p-10 text-center space-y-3 flex flex-col items-center justify-center">
-              <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--bg-subtle)]">
+            <div className="md:flex-1 md:min-h-0 px-4 py-8 md:p-10 text-center space-y-3 flex flex-col items-center justify-center">
+              <div className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)]">
                 <Activity className="w-5 h-5 text-[var(--text-muted)]" />
               </div>
               <div className="space-y-1">
                 {devices.length === 0 ? (
                   <>
-                    <p className="text-sm font-medium">Aún no hay equipos registrados</p>
-                    <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+                    <p className="text-[var(--text-body)] font-medium">Aún no hay equipos registrados</p>
+                    <p className="text-[var(--text-label)] text-[var(--text-muted)] max-w-sm mx-auto">
                       Registra routers, switches y servidores o ejecuta el escáner de subred.
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-medium">Sin equipos críticos / degradados</p>
-                    <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+                    <p className="text-[var(--text-body)] font-medium">Sin equipos críticos / degradados</p>
+                    <p className="text-[var(--text-label)] text-[var(--text-muted)] max-w-sm mx-auto">
                       Hay {devices.length} equipo(s) en inventario; ninguno requiere atención inmediata en este panel.
                     </p>
                   </>
                 )}
               </div>
               {canOperate && devices.length === 0 && (
-                <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
-                  <Button type="button" variant="secondary" size="md" onClick={onOpenScanner}>
-                    Descubrir red
-                  </Button>
-                  <Button type="button" variant="primary" size="md" onClick={onOpenNewDevice}>
+                <div className="flex flex-col w-full max-w-xs gap-2 pt-2 md:flex-row md:max-w-none md:justify-center">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={onOpenNewDevice}
+                    className="w-full md:w-auto"
+                  >
                     Añadir primer equipo
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={onOpenScanner}
+                    className="w-full md:w-auto"
+                  >
+                    Descubrir red
                   </Button>
                 </div>
               )}
@@ -286,25 +318,25 @@ function KpiCard({
 }) {
   const valClass =
     accent === 'emerald'
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-[var(--status-ok-fg)]'
       : accent === 'rose'
-      ? 'text-rose-600 dark:text-rose-400'
+      ? 'text-[var(--status-danger-fg)]'
       : accent === 'amber'
-      ? 'text-amber-600 dark:text-amber-400'
+      ? 'text-[var(--status-warn-fg)]'
       : 'text-[var(--text-primary)]';
 
   return (
-    <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2">
-      <div className="flex items-center justify-between gap-1">
-        <span className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
+    <div className="surface-card rounded-[var(--radius-panel)] p-3 md:p-3.5 space-y-2 min-w-0">
+      <div className="flex items-center justify-between gap-1 min-w-0">
+        <span className="text-[var(--text-caption)] font-medium text-[var(--text-muted)] uppercase tracking-[0.06em] truncate">
           {label}
         </span>
         {icon}
       </div>
-      <div className={`text-2xl font-semibold tracking-tight font-mono-num ${valClass}`}>
+      <div className={`text-[1.375rem] md:text-2xl font-semibold tracking-tight font-mono-num ${valClass}`}>
         {value}
       </div>
-      <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{detail}</p>
+      <p className="text-[var(--text-caption)] text-[var(--text-secondary)] line-clamp-2">{detail}</p>
     </div>
   );
 }

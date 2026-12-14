@@ -166,12 +166,12 @@ export function FilterTriggerButton({
       type="button"
       variant="secondary"
       onClick={onClick}
-      className="md:hidden shrink-0"
+      className="md:hidden w-full shrink-0 justify-center"
     >
       <Filter className="w-3.5 h-3.5" />
       {label}
       {activeCount > 0 && (
-        <span className="font-mono-num text-xs px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
+        <span className="font-mono-num text-[var(--text-caption)] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]">
           {activeCount}
         </span>
       )}
@@ -261,7 +261,7 @@ export function PageHeaderMobile({
         )}
       </div>
       {actions && (
-        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto [&_button]:min-h-11 md:[&_button]:min-h-0">
+        <div className="flex items-stretch md:items-center gap-2 flex-wrap w-full md:w-auto min-w-0 [&_button]:min-h-11 md:[&_button]:min-h-0">
           {actions}
         </div>
       )}

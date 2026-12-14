@@ -181,15 +181,16 @@ export function DevicesPage({
         }
       />
 
-      {/* Mobile search + filter trigger */}
-      <div className="shrink-0 flex md:hidden items-center gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Mobile: search full-width, then filters (Taste: equal edges, no cramped row) */}
+      <div className="shrink-0 flex md:hidden flex-col gap-2">
+        <div className="relative w-full min-w-0">
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar nombre, IP, sede..."
-            className="!pl-8" aria-label="Buscar nombre, IP, sede..."
+            className="!pl-8 w-full"
+            aria-label="Buscar nombre, IP, sede..."
           />
         </div>
         <FilterTriggerButton

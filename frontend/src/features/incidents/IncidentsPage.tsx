@@ -587,7 +587,11 @@ export function IncidentsPage({
 
       {/* Sub-tabs: sheet on phone, segmented on md+ */}
       <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 space-y-2">
-        <div className="md:hidden flex items-center gap-2">
+        <div
+          className={`md:hidden grid gap-2 ${
+            subTab === 'incidents' ? 'grid-cols-2' : 'grid-cols-1'
+          }`}
+        >
           <FilterTriggerButton
             label={`Sección · ${incidentTabs.find((t) => t.id === subTab)?.label ?? subTab}`}
             onClick={() => setSectionSheetOpen(true)}
