@@ -33,9 +33,14 @@ powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -BuildArtifacts -OldBac
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access -OpenFirewall
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access -FixBind
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes
 ```
 
+**clean-install** (carpeta liviana + sistema de cero): borra `build\`, `node_modules`, `dist\data` y `archive-pre-reset-*` **sin** copiar archive (no duplica disco). Conserva `dist\mon-red.exe` + `mon-red.toml` + código. Luego: `ops.ps1 build` → `ops.ps1 run` → setup admin en localhost.
+
 Acceso fuera de la LAN (Tailscale/VPN): [ACCESO-REMOTO.md](ACCESO-REMOTO.md).
+
+> **Postgres:** el backend actual es SQLite. Migración a PostgreSQL queda para una fase posterior si el volumen lo exige.
 
 Equivalente binario (desde `dist\`):
 

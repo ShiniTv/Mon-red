@@ -55,8 +55,9 @@ npm run dev
 | Nivel | Qué hace | Comando |
 |-------|----------|---------|
 | A — Admin | Recrear admin; conserva inventario | `ops.ps1 reset-admin -ConfirmYes` |
-| B — Factory | Wipe data + rota `mon-red.key` | `ops.ps1 factory-reset -ConfirmYes` |
+| B — Factory | Wipe data + rota `mon-red.key` (archiva copia) | `ops.ps1 factory-reset -ConfirmYes` |
 | C — Disco | Caches / backups viejos | `ops.ps1 prune -BuildArtifacts -OldBackups` |
+| Clean install | Caches + `dist\data` **sin** archive duplicado | `ops.ps1 clean-install -ConfirmYes` |
 
 Tras B: edita `organization_name` en `mon-red.toml` → `ops.ps1 run` → setup admin → `ops.ps1 preflight`.
 
