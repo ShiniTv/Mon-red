@@ -79,11 +79,13 @@ Desde otra PC: `http://IP-DEL-SERVIDOR:8440`.
 
 ### Firewall (si no carga desde otra máquina)
 
-PowerShell **como Administrador**:
+PowerShell **como Administrador** (incluye **Public**: necesario también para Tailscale):
 
 ```powershell
-New-NetFirewallRule -DisplayName "MON-RED Web Panel (TCP 8440)" -Direction Inbound -Protocol TCP -LocalPort 8440 -Action Allow -Profile Domain,Private
+New-NetFirewallRule -DisplayName "MON-RED Web Panel (TCP 8440)" -Direction Inbound -Protocol TCP -LocalPort 8440 -Action Allow -Profile Domain,Private,Public
 ```
+
+O deja que el orquestador lo haga: `ops.ps1 remote-access -OpenFirewall`.
 
 En `dist\mon-red.toml`:
 
@@ -98,6 +100,16 @@ port = 8440
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 preflight
 ```
+
+### Técnico fuera de la oficina
+
+No abras el puerto 8440 a Internet. Usa Tailscale/VPN + checklist:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access
+```
+
+Guía completa: [ACCESO-REMOTO.md](ACCESO-REMOTO.md).
 
 ## 6. Camino B (opcional): servicio 24/7
 
@@ -151,7 +163,8 @@ Detalle A/B/C: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
 | Login de “desarrollo” no entra | Estás en otra DB — usa `dist\data` o `ops.ps1 reset-admin -ConfirmYes` |
 | Puerto raro | `mon-red.toml` → `port = 8440` |
 | Setup desde otra PC falla | Completa setup en el servidor (localhost) |
-| LAN no abre | `host = "0.0.0.0"` + firewall TCP 8440 |
+| LAN no abre | `host = "0.0.0.0"` + firewall TCP 8440 (Domain,Private,Public) |
+| Fuera de la oficina | [ACCESO-REMOTO.md](ACCESO-REMOTO.md) — `ops.ps1 remote-access` (no port-forward) |
 | Scripts deshabilitados | `powershell -ExecutionPolicy Bypass -File .\ops.ps1 …` |
 | Carpeta pesa GB | `ops.ps1 prune -BuildArtifacts` |
 

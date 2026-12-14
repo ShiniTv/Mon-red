@@ -19,7 +19,8 @@ New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir "data") | Out-N
 
 $ruleName = "MON-RED Web Panel (TCP $Port)"
 if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {
-    New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private | Out-Null
+    # Public incluido: Tailscale en Windows suele clasificar la interfaz como Public.
+    New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private,Public | Out-Null
     Write-Host "Regla de Firewall creada para TCP $Port."
 }
 

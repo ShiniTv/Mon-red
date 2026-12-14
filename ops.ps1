@@ -8,6 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune [-WhatIf] [-BuildArtifacts] ...
+#   powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access [-WhatIf] [-OpenFirewall] [-FixBind] ...
 #
 # Rutas de data:
 #   portable  -> dist\data
@@ -17,16 +18,19 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("doctor", "build", "run", "preflight", "reset-admin", "factory-reset", "prune", "help", "")]
+    [ValidateSet("doctor", "build", "run", "preflight", "reset-admin", "factory-reset", "prune", "remote-access", "help", "")]
     [string]$Command = "",
 
     [switch]$ConfirmYes,
     [string]$DataDir = "",
+    [string]$InstallDir = "",
     [switch]$WhatIf,
     [switch]$BuildArtifacts,
     [switch]$NodeModules,
     [switch]$OldBackups,
-    [switch]$OrphanMedia
+    [switch]$OrphanMedia,
+    [switch]$OpenFirewall,
+    [switch]$FixBind
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,6 +47,7 @@ function Show-Help {
     Write-Host "  reset-admin     Nivel A: recrear admin (conserva inventario). Requiere -ConfirmYes"
     Write-Host "  factory-reset   Nivel B: wipe data + rota mon-red.key. Requiere -ConfirmYes"
     Write-Host "  prune           Nivel C: liberar disco (prune-disk.ps1)"
+    Write-Host "  remote-access   Checklist acceso fuera de LAN (Tailscale/VPN)"
     Write-Host ""
     Write-Host "Ejemplos:"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor"
@@ -52,8 +57,12 @@ function Show-Help {
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes"
     Write-Host '  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"'
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access -OpenFirewall"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 remote-access -FixBind"
     Write-Host ""
     Write-Host "Data: dist\data (portable) != backend\data (dev) != ProgramData (servicio)."
+    Write-Host "Doc remoto: docs\ACCESO-REMOTO.md"
 }
 
 function Get-DefaultDataDir {
@@ -163,6 +172,7 @@ function Invoke-Doctor {
     } else {
         Write-Host "Preflight last: (ninguno)"
     }
+    Write-Host "Remoto: ops.ps1 remote-access  (tecnico fuera de LAN via Tailscale/VPN)" -ForegroundColor DarkGray
     Write-Host "Doctor listo." -ForegroundColor Cyan
 }
 
@@ -272,6 +282,19 @@ function Invoke-Prune {
     & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
 }
 
+function Invoke-RemoteAccess {
+    $script = Join-Path $Root "scripts\remote-access.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\remote-access.ps1" }
+    $scriptArgs = @()
+    if ($WhatIf) { $scriptArgs += "-WhatIf" }
+    if ($OpenFirewall) { $scriptArgs += "-OpenFirewall" }
+    if ($FixBind) { $scriptArgs += "-FixBind" }
+    if ($InstallDir) { $scriptArgs += @("-InstallDir", $InstallDir) }
+    if ($DataDir) { $scriptArgs += @("-DataDir", $DataDir) }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
 if (-not $Command -or $Command -eq "help") {
     Show-Help
     exit 0
@@ -285,5 +308,6 @@ switch ($Command) {
     "reset-admin" { Invoke-ResetAdmin }
     "factory-reset" { Invoke-FactoryReset }
     "prune" { Invoke-Prune }
+    "remote-access" { Invoke-RemoteAccess }
     default { Show-Help; exit 1 }
 }
