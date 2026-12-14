@@ -21,6 +21,8 @@ import type {
   ScanSnapshotRow,
   SnapshotDiff,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   DeviceTypeBadge,
@@ -339,35 +341,34 @@ export function ScannerPage({
         <div className="flex-1 min-h-0 flex flex-col gap-2.5 sm:gap-3">
           <form onSubmit={handleScan} className="shrink-0 surface-card rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-2.5">
             <div className="flex flex-wrap items-end gap-2">
-              <div className="flex-1 min-w-[160px]">
-                <label className="hidden sm:block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                  IP, subred CIDR o rango
-                </label>
-                <input
+              <Field
+                label="IP, subred CIDR o rango"
+                className="flex-1 min-w-[160px] [&_label]:max-sm:!sr-only"
+              >
+                <TextInput
                   required
                   disabled={!canOperate || scanning}
                   value={cidr}
                   onChange={(e) => setCidr(e.target.value)}
                   placeholder="192.168.1.50 · 10.10.0.0/24 · 10.10.0.1-10.10.0.50"
-                  className="w-full h-11 sm:h-9 px-2.5 rounded-xl sm:rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
-              </div>
-              <button
-                type="submit"
-                disabled={!canOperate || scanning}
-                className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              </Field>
+              <Button type="submit" variant="primary" size="md" disabled={!canOperate || scanning}>
                 <Radar className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
                 {scanning ? 'Escaneando...' : 'Escanear'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
+                className="w-11 px-0 sm:hidden"
                 onClick={() => setScanFormExpanded((v) => !v)}
-                className="h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer sm:hidden"
                 title={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
+                aria-label={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
               >
                 {scanFormExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              </button>
+              </Button>
             </div>
 
             <p
@@ -448,11 +449,12 @@ export function ScannerPage({
                 <div className="flex md:hidden items-center gap-2">
                   <div className="relative flex-1 min-w-0">
                     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-                    <input
+                    <TextInput
                       value={hostSearch}
                       onChange={(e) => setHostSearch(e.target.value)}
                       placeholder="Buscar IP, host, MAC..."
-                      className="w-full h-11 pl-8 pr-8 rounded-xl text-xs input-field"
+                      aria-label="Buscar IP, host, MAC"
+                      className="!pl-8 !pr-10"
                     />
                     {hostSearch && (
                       <button
@@ -477,11 +479,12 @@ export function ScannerPage({
                 <div className="hidden md:flex flex-wrap items-center gap-2">
                   <div className="relative flex-1 min-w-[140px]">
                     <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-                    <input
+                    <TextInput
                       value={hostSearch}
                       onChange={(e) => setHostSearch(e.target.value)}
                       placeholder="Buscar IP, host, MAC..."
-                      className="w-full h-8 pl-8 pr-8 rounded-lg text-xs input-field"
+                      aria-label="Buscar IP, host, MAC"
+                      className="!pl-8 !pr-8"
                     />
                     {hostSearch && (
                       <button
@@ -494,10 +497,11 @@ export function ScannerPage({
                       </button>
                     )}
                   </div>
-                  <select
+                  <Select
+                    aria-label="Tipo"
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
-                    className="h-8 px-2.5 rounded-lg text-xs input-field min-w-[140px]"
+                    className="!w-fit min-w-[140px]"
                   >
                     <option value="all">Todos los tipos</option>
                     {discoveredTypes.map((t) => (
@@ -505,12 +509,14 @@ export function ScannerPage({
                         {t}
                       </option>
                     ))}
-                  </select>
-                  <input
+                  </Select>
+                  <TextInput
+                    aria-label="Puerto"
+                    inputMode="numeric"
                     value={portFilter}
                     onChange={(e) => setPortFilter(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
                     placeholder="Puerto (ej. 445)"
-                    className="h-8 w-28 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="!w-28 font-mono-num"
                   />
                   <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
                     Mostrando {hosts.length} de {result.active_hosts.length}
@@ -562,24 +568,28 @@ export function ScannerPage({
                         </div>
                         <div className="mt-2 pt-2 border-t border-[var(--border-hairline)]">
                           {h.already_registered && h.registered_device_id ? (
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="md"
+                              className="w-full text-emerald-600 dark:text-emerald-400"
                               onClick={() => onSelectDevice(h.registered_device_id!)}
-                              className="w-full h-11 rounded-xl text-[11px] font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer text-emerald-600 dark:text-emerald-400"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               En inventario
-                            </button>
+                            </Button>
                           ) : (
-                            <button
+                            <Button
                               type="button"
+                              variant="primary"
+                              size="md"
+                              className="w-full"
                               disabled={!canOperate}
                               onClick={() => adopt(h)}
-                              className="w-full h-11 rounded-xl text-[11px] font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
                               Adoptar
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </DataCard>
@@ -658,14 +668,16 @@ export function ScannerPage({
                               En inventario
                             </button>
                           ) : (
-                            <button
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
                               disabled={!canOperate}
                               onClick={() => adopt(h)}
-                              className="h-7 px-2.5 rounded-md text-[11px] font-medium btn-primary inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Plus className="w-3 h-3" />
                               Adoptar
-                            </button>
+                            </Button>
                           )}
                         </td>
                       </tr>
@@ -732,43 +744,51 @@ export function ScannerPage({
                     {canOperate && f.status !== 'resolved' && (
                       <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex flex-col gap-2">
                         {f.finding_type === 'rogue_host' && f.ip_address && (
-                          <button
+                          <Button
                             type="button"
+                            variant="primary"
+                            size="md"
+                            className="w-full"
                             onClick={() =>
                               onAdoptHost({
                                 ip_address: f.ip_address!,
                                 mac_address: f.mac_address ?? undefined,
                               })
                             }
-                            className="w-full h-11 rounded-xl text-[11px] font-medium btn-primary cursor-pointer"
                           >
                             Adoptar
-                          </button>
+                          </Button>
                         )}
                         <div className="flex gap-2">
                           {f.status === 'open' && (
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="md"
+                              className="flex-1"
                               onClick={() => handleFindingStatus(f.id, 'acknowledged')}
-                              className="flex-1 h-11 rounded-xl text-[11px] btn-secondary cursor-pointer"
                             >
                               Reconocer
-                            </button>
+                            </Button>
                           )}
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="md"
+                            className="flex-1"
                             onClick={() => handleFindingStatus(f.id, 'resolved')}
-                            className="flex-1 h-11 rounded-xl text-[11px] btn-secondary cursor-pointer"
                           >
                             Resolver
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="md"
+                            className="text-[var(--text-muted)]"
                             onClick={() => handleFindingStatus(f.id, 'ignored')}
-                            className="h-11 px-3 rounded-xl text-[11px] text-[var(--text-muted)] btn-secondary cursor-pointer"
                           >
                             Ignorar
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -805,32 +825,38 @@ export function ScannerPage({
                   {canOperate && f.status !== 'resolved' && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       {f.finding_type === 'rogue_host' && f.ip_address && (
-                        <button
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
                           onClick={() =>
                             onAdoptHost({
                               ip_address: f.ip_address!,
                               mac_address: f.mac_address ?? undefined,
                             })
                           }
-                          className="h-7 px-2.5 rounded-md text-[11px] btn-primary cursor-pointer"
                         >
                           Adoptar
-                        </button>
+                        </Button>
                       )}
                       {f.status === 'open' && (
-                        <button
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => handleFindingStatus(f.id, 'acknowledged')}
-                          className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
                         >
                           Reconocer
-                        </button>
+                        </Button>
                       )}
-                      <button
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => handleFindingStatus(f.id, 'resolved')}
-                        className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
                       >
                         Resolver
-                      </button>
+                      </Button>
                       <button
                         onClick={() => handleFindingStatus(f.id, 'ignored')}
                         className="h-7 px-2 rounded-md text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
@@ -854,14 +880,17 @@ export function ScannerPage({
               Ejecuta escaneos silenciosos periódicos para detectar equipos intrusos, suplantación MAC o puertos nuevos.
             </p>
             {isAdmin && (
-              <button
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                className="shrink-0"
                 onClick={() => setSchedModal(true)}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Programar auditoría</span>
                 <span className="sm:hidden">Programar</span>
-              </button>
+              </Button>
             )}
           </div>
 
@@ -933,28 +962,32 @@ export function ScannerPage({
                             {sn.rogue_count} no registrados
                           </span>
                           <div className="flex items-center gap-1.5">
-                            <button
+                            <Button
                               type="button"
-                              onClick={() => setDiffA(sn.id)}
-                              className={`min-h-11 min-w-11 rounded-xl text-xs font-medium inline-flex items-center justify-center cursor-pointer ${
+                              size="md"
+                              variant={diffA === sn.id ? 'primary' : 'secondary'}
+                              className={
                                 diffA === sn.id
-                                  ? 'btn-primary'
-                                  : 'btn-secondary text-[var(--text-secondary)]'
-                              }`}
+                                  ? 'min-w-11'
+                                  : 'min-w-11 text-[var(--text-secondary)]'
+                              }
+                              onClick={() => setDiffA(sn.id)}
                             >
                               A
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
-                              onClick={() => setDiffB(sn.id)}
-                              className={`min-h-11 min-w-11 rounded-xl text-xs font-medium inline-flex items-center justify-center cursor-pointer ${
+                              size="md"
+                              variant={diffB === sn.id ? 'primary' : 'secondary'}
+                              className={
                                 diffB === sn.id
-                                  ? 'btn-primary'
-                                  : 'btn-secondary text-[var(--text-secondary)]'
-                              }`}
+                                  ? 'min-w-11'
+                                  : 'min-w-11 text-[var(--text-secondary)]'
+                              }
+                              onClick={() => setDiffB(sn.id)}
                             >
                               B
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -1007,8 +1040,10 @@ export function ScannerPage({
               </div>
               {diffA && diffB && diffA !== diffB && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="md"
                     disabled={diffLoading}
                     onClick={async () => {
                       setDiffLoading(true);
@@ -1025,10 +1060,9 @@ export function ScannerPage({
                         setDiffLoading(false);
                       }
                     }}
-                    className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary cursor-pointer"
                   >
                     {diffLoading ? 'Comparando…' : 'Ver diferencias'}
-                  </button>
+                  </Button>
                 </div>
               )}
               {diff && (
@@ -1069,36 +1103,36 @@ export function ScannerPage({
         title="Filtros de hosts"
         footer={
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
+              className="flex-1"
               onClick={() => {
                 setTypeFilter('all');
                 setPortFilter('');
                 setOnlyUnregistered(false);
                 saveOnlyUnregistered(false);
               }}
-              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
             >
               Limpiar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="md"
+              className="flex-1"
               onClick={() => setHostFiltersOpen(false)}
-              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
             >
               Aplicar
-            </button>
+            </Button>
           </div>
         }
       >
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Tipo
-          </div>
-          <select
+        <Field label="Tipo">
+          <Select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
           >
             <option value="all">Todos los tipos</option>
             {discoveredTypes.map((t) => (
@@ -1106,19 +1140,17 @@ export function ScannerPage({
                 {t}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Puerto
-          </div>
-          <input
+          </Select>
+        </Field>
+        <Field label="Puerto">
+          <TextInput
+            inputMode="numeric"
             value={portFilter}
             onChange={(e) => setPortFilter(e.target.value.replace(/[^\d]/g, '').slice(0, 5))}
             placeholder="Ej. 445"
-            className="w-full h-11 px-3 rounded-xl text-xs font-mono-num input-field"
+            className="font-mono-num"
           />
-        </div>
+        </Field>
         <label className="flex items-center gap-3 h-11 text-xs text-[var(--text-secondary)] cursor-pointer">
           <input
             type="checkbox"
@@ -1136,24 +1168,40 @@ export function ScannerPage({
 
       <Modal open={schedModal} onClose={() => setSchedModal(false)} title="Nueva auditoría programada" maxWidth="max-w-md">
         <form onSubmit={handleCreateSchedule} className="space-y-3">
-          <input required value={sName} onChange={(e) => setSName(e.target.value)} placeholder="Ej. Auditoría VLAN Oficina" className="w-full h-9 px-3 rounded-lg text-xs input-field" />
-          <div>
-            <label className="block text-[11px] text-[var(--text-muted)] mb-1">IP, subred CIDR o rango</label>
-            <input
+          <Field label="Nombre">
+            <TextInput
+              required
+              value={sName}
+              onChange={(e) => setSName(e.target.value)}
+              placeholder="Ej. Auditoría VLAN Oficina"
+            />
+          </Field>
+          <Field label="IP, subred CIDR o rango">
+            <TextInput
               required
               value={sCidr}
               onChange={(e) => setSCidr(e.target.value)}
               placeholder="192.168.1.50 · 192.168.1.0/24 · 10.10.0.1-10.10.0.50"
-              className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+              className="font-mono-num"
             />
-          </div>
-          <div>
-            <label className="block text-[11px] text-[var(--text-muted)] mb-1">Intervalo (minutos)</label>
-            <input type="number" min={5} max={1440} value={sInterval} onChange={(e) => setSInterval(Number(e.target.value))} className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
-          </div>
+          </Field>
+          <Field label="Intervalo (minutos)">
+            <TextInput
+              type="number"
+              min={5}
+              max={1440}
+              value={sInterval}
+              onChange={(e) => setSInterval(Number(e.target.value))}
+              className="font-mono-num"
+            />
+          </Field>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setSchedModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">Guardar</button>
+            <Button type="button" variant="secondary" size="md" onClick={() => setSchedModal(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" size="md">
+              Guardar
+            </Button>
           </div>
         </form>
       </Modal>

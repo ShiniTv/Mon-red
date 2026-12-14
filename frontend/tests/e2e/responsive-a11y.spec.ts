@@ -100,4 +100,49 @@ test.describe('Responsive & a11y', () => {
       axeResults.violations.map((v) => `${v.id}: ${v.help}`).join('; ')
     ).toEqual([]);
   });
+
+  test('public report mode: no overflow and phone touch targets', async ({ page }, testInfo) => {
+    await page.goto('/?mode=report');
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForSelector('button, input, [role="button"], .report-shell', {
+      timeout: 30_000,
+    });
+
+    const hasHorizontalOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > window.innerWidth + 1;
+    });
+    expect(
+      hasHorizontalOverflow,
+      `Horizontal overflow on report ${testInfo.project.name}`
+    ).toBe(false);
+
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width < 768) {
+      const smallTargets = await page.evaluate(() => {
+        const interactive = Array.from(
+          document.querySelectorAll(
+            'button, input, select, [role="button"], .report-submit, .report-icon-btn'
+          )
+        );
+        return interactive
+          .filter((el) => {
+            const rect = el.getBoundingClientRect();
+            const style = window.getComputedStyle(el);
+            if (rect.width === 0 || rect.height === 0 || style.display === 'none') return false;
+            if (style.visibility === 'hidden' || style.opacity === '0') return false;
+            return rect.width < 44 || rect.height < 44;
+          })
+          .map((el) => ({
+            tag: el.tagName,
+            cls: el.className?.toString?.().slice(0, 40) ?? '',
+            width: Math.round(el.getBoundingClientRect().width),
+            height: Math.round(el.getBoundingClientRect().height),
+          }));
+      });
+      expect(
+        smallTargets,
+        `Report touch targets < 44×44 on ${testInfo.project.name}: ${JSON.stringify(smallTargets)}`
+      ).toEqual([]);
+    }
+  });
 });

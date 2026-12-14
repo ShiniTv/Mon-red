@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GitBranch, List, Map as MapIcon, Maximize2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../api/client';
+import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Field';
 import type { DeviceStatus, TopologyNode, TopologyResponse } from '../../types';
 import { DEVICE_TYPE_META, STATUS_META } from '../../components/ui/Primitives';
 import {
@@ -428,35 +430,45 @@ export function TopologyPage({
 
   const zoomControls = (
     <>
-      <button
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="w-8 px-0"
         onClick={() =>
           setZoom((z) => Math.max(MIN_MANUAL_ZOOM, Number((z - 0.15).toFixed(2))))
         }
-        className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
         title="Alejar"
+        aria-label="Alejar"
       >
         <ZoomOut className="w-3.5 h-3.5" />
-      </button>
-      <span className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg btn-secondary text-[11px] font-mono-num inline-flex items-center">
+      </Button>
+      <span className="h-8 px-2.5 rounded-lg btn-secondary text-[11px] font-mono-num inline-flex items-center">
         {Math.round(zoom * 100)}%
       </span>
-      <button
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="w-8 px-0"
         onClick={() =>
           setZoom((z) => Math.min(MAX_MANUAL_ZOOM, Number((z + 0.15).toFixed(2))))
         }
-        className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
         title="Acercar"
+        aria-label="Acercar"
       >
         <ZoomIn className="w-3.5 h-3.5" />
-      </button>
-      <button
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
         onClick={applyFitZoom}
-        className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg btn-secondary text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
         title="Ajustar al área visible"
       >
         <Maximize2 className="w-3.5 h-3.5" />
         Ajustar
-      </button>
+      </Button>
     </>
   );
 
@@ -472,10 +484,11 @@ export function TopologyPage({
         actions={
           <>
             {sites.length > 0 && (
-              <select
+              <Select
                 value={siteFilter}
                 onChange={(e) => setSiteFilter(e.target.value)}
-                className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg text-xs input-field max-w-[10rem] sm:max-w-none"
+                aria-label="Sede"
+                className="!w-auto max-w-[10rem] sm:max-w-none"
               >
                 <option value="all">Todas las sedes</option>
                 {sites.map((s) => (
@@ -483,46 +496,39 @@ export function TopologyPage({
                     {s}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             <div className="hidden md:flex items-center gap-2">{zoomControls}</div>
-            <button
-              onClick={load}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={load}>
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualizar</span>
-            </button>
+            </Button>
           </>
         }
       />
 
       {/* Mobile map/list toggle */}
       <div className="md:hidden shrink-0 flex items-center gap-1">
-        <button
+        <Button
           type="button"
+          variant={mobileView === 'map' ? 'primary' : 'secondary'}
+          size="md"
+          className="flex-1"
           onClick={() => setMobileView('map')}
-          className={`h-10 flex-1 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-            mobileView === 'map'
-              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-              : 'btn-secondary'
-          }`}
         >
           <MapIcon className="w-3.5 h-3.5" />
           Mapa
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant={mobileView === 'list' ? 'primary' : 'secondary'}
+          size="md"
+          className="flex-1"
           onClick={() => setMobileView('list')}
-          className={`h-10 flex-1 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-            mobileView === 'list'
-              ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-              : 'btn-secondary'
-          }`}
         >
           <List className="w-3.5 h-3.5" />
           Por sede
-        </button>
+        </Button>
       </div>
 
       <div className="shrink-0 hidden sm:flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[var(--text-secondary)]">

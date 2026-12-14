@@ -5,7 +5,6 @@ import {
   LifeBuoy,
   LogOut,
   Plus,
-  X,
 } from 'lucide-react';
 import { Moon as MoonIcon, Sun as SunIcon } from 'lucide';
 import { api } from '../../api/client';
@@ -17,6 +16,8 @@ import type {
   ServiceRecordDto,
   ServiceStatus,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
 import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import { SERVICE_DEPARTMENTS } from './departments';
@@ -296,82 +297,65 @@ export function PortalPage({
 
       <Modal open={formOpen} onClose={() => setFormOpen(false)} title="Reportar falla">
         <form onSubmit={handleCreate} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-              ¿Qué está fallando?
-            </span>
-            <input
+          <Field label="¿Qué está fallando?">
+            <TextInput
               required
               autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ej. La cámara del lobby no enfoca"
-              className="w-full h-11 px-3.5 rounded-xl text-[15px] input-field"
             />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-[var(--text-secondary)]">Detalle</span>
-            <textarea
+          </Field>
+          <Field label="Detalle">
+            <TextTextarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
               placeholder="Cuéntanos qué ves, desde cuándo y si afecta el trabajo…"
-              className="w-full px-3.5 py-3 rounded-xl text-[15px] input-field resize-y min-h-[110px]"
             />
-          </label>
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1.5">
-              <span className="text-[12px] font-medium text-[var(--text-secondary)]">Categoría</span>
-              <select
+            <Field label="Categoría">
+              <Select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ServiceCategory)}
-                className="w-full h-10 px-3 rounded-xl text-sm input-field"
               >
                 {(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => (
                   <option key={c} value={c}>
                     {CATEGORY_LABELS[c]}
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-[12px] font-medium text-[var(--text-secondary)]">Urgencia</span>
-              <select
+              </Select>
+            </Field>
+            <Field label="Urgencia">
+              <Select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as ServicePriority)}
-                className="w-full h-10 px-3 rounded-xl text-sm input-field"
               >
                 {(Object.keys(PRIORITY_LABELS) as ServicePriority[]).map((p) => (
                   <option key={p} value={p}>
                     {PRIORITY_LABELS[p]}
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-[12px] font-medium text-[var(--text-secondary)]">Área</span>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl text-sm input-field"
-              >
+              </Select>
+            </Field>
+            <Field label="Área">
+              <Select value={department} onChange={(e) => setDepartment(e.target.value)}>
                 <option value="">Seleccionar…</option>
                 {SERVICE_DEPARTMENTS.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-[12px] font-medium text-[var(--text-secondary)]">Ubicación</span>
-              <input
+              </Select>
+            </Field>
+            <Field label="Ubicación">
+              <TextInput
                 value={locationText}
                 onChange={(e) => setLocationText(e.target.value)}
                 placeholder="Piso, torre, oficina…"
-                className="w-full h-10 px-3 rounded-xl text-sm input-field"
               />
-            </label>
+            </Field>
           </div>
           <div>
             <input
@@ -381,120 +365,95 @@ export function PortalPage({
               className="hidden"
               onChange={(e) => setPendingFile(e.target.files?.[0] || null)}
             />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="min-h-11 h-11 px-3 rounded-xl btn-secondary text-sm inline-flex items-center gap-2 cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => fileRef.current?.click()}>
               <ImagePlus className="w-4 h-4" />
               {pendingFile ? pendingFile.name : 'Adjuntar foto (opcional)'}
-            </button>
+            </Button>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="min-h-11 h-11 px-4 rounded-xl btn-secondary text-sm cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => setFormOpen(false)}>
               Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-11 h-11 px-5 rounded-xl btn-primary text-sm font-medium cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={saving}>
               {saving ? 'Enviando…' : 'Enviar reporte'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
 
-      {detailOpen && detail && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-6">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/35 backdrop-blur-[2px] cursor-pointer"
-            onClick={() => setDetailOpen(false)}
-            aria-label="Cerrar"
-          />
-          <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="min-w-0">
-                <div className="text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] mb-1">
-                  {STATUS_LABELS[detail.status]} · {CATEGORY_LABELS[detail.category]}
-                </div>
-                <h3 className="text-xl font-semibold tracking-tight">{detail.title}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetailOpen(false)}
-                className="min-h-11 min-w-11 h-11 w-11 rounded-xl hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer shrink-0"
-                aria-label="Cerrar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed mb-4">
-              {detail.description || 'Sin detalle adicional.'}
-            </p>
-            <div className="text-xs text-[var(--text-muted)] mb-4 font-mono-num">
-              Actualizado {formatDateTime(detail.updated_at)}
-              {detail.assigned_to_name ? ` · Atiende: ${detail.assigned_to_name}` : ''}
-            </div>
-
-            {(detail.media || []).length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-4">
-                {detail.media.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setLightbox(m)}
-                    className="min-h-11 min-w-11 w-16 h-16 rounded-lg overflow-hidden border border-[var(--border-hairline)] cursor-pointer"
-                  >
-                    <img
-                      src={api.mediaThumbUrl(m.id)}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-2 mb-4">
-              {(detail.comments || []).map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-xl bg-[var(--bg-subtle)] px-3 py-2.5 border border-[var(--border-hairline)]"
-                >
-                  <div className="flex justify-between gap-2 text-xs text-[var(--text-muted)] mb-1">
-                    <span className="font-medium text-[var(--text-secondary)]">{c.author_name}</span>
-                    <span className="font-mono-num">{formatDateTime(c.created_at)}</span>
-                  </div>
-                  <p className="text-sm whitespace-pre-wrap">{c.body}</p>
-                </div>
-              ))}
-            </div>
-
-            {detail.status !== 'closed' && detail.status !== 'cancelled' && (
-              <form onSubmit={handleComment} className="flex gap-2">
-                <input
+      {detail && (
+        <Modal
+          open={detailOpen}
+          onClose={() => setDetailOpen(false)}
+          title={detail.title}
+          maxWidth="max-w-lg"
+          footer={
+            detail.status !== 'closed' && detail.status !== 'cancelled' ? (
+              <form onSubmit={handleComment} className="flex gap-2 w-full">
+                <TextInput
                   value={commentBody}
                   onChange={(e) => setCommentBody(e.target.value)}
                   placeholder="Añadir un comentario…"
-                  className="flex-1 min-h-11 h-11 px-3 rounded-xl text-base sm:text-sm input-field"
+                  aria-label="Añadir un comentario"
+                  className="flex-1 min-w-0"
                 />
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
+                  size="md"
                   disabled={commentSaving || !commentBody.trim()}
-                  className="min-h-11 h-11 px-4 rounded-xl btn-primary text-sm cursor-pointer"
                 >
                   Enviar
-                </button>
+                </Button>
               </form>
-            )}
+            ) : undefined
+          }
+        >
+          <div className="text-[var(--text-caption)] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
+            {STATUS_LABELS[detail.status]} · {CATEGORY_LABELS[detail.category]}
           </div>
-        </div>
+          <p className="text-[var(--text-body)] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed mb-4">
+            {detail.description || 'Sin detalle adicional.'}
+          </p>
+          <div className="text-[var(--text-caption)] text-[var(--text-muted)] mb-4 font-mono-num">
+            Actualizado {formatDateTime(detail.updated_at)}
+            {detail.assigned_to_name ? ` · Atiende: ${detail.assigned_to_name}` : ''}
+          </div>
+
+          {(detail.media || []).length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {detail.media.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setLightbox(m)}
+                  className="min-h-11 min-w-11 w-16 h-16 rounded-[var(--radius-control)] overflow-hidden border border-[var(--border-hairline)] cursor-pointer"
+                >
+                  <img
+                    src={api.mediaThumbUrl(m.id)}
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {(detail.comments || []).map((c) => (
+              <div
+                key={c.id}
+                className="rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] px-3 py-2.5 border border-[var(--border-hairline)]"
+              >
+                <div className="flex justify-between gap-2 text-[var(--text-caption)] text-[var(--text-muted)] mb-1">
+                  <span className="font-medium text-[var(--text-secondary)]">{c.author_name}</span>
+                  <span className="font-mono-num">{formatDateTime(c.created_at)}</span>
+                </div>
+                <p className="text-[var(--text-body)] whitespace-pre-wrap">{c.body}</p>
+              </div>
+            ))}
+          </div>
+        </Modal>
       )}
 
       {lightbox && (

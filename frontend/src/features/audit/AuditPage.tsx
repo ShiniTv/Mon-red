@@ -18,6 +18,8 @@ import type {
   AuditSummaryReport,
   ScheduledReportRow,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Select, TextInput } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   DEVICE_TYPE_META,
@@ -188,14 +190,17 @@ export function AuditPage({
                 <span className="sm:hidden">Excel</span>
               </a>
               {tab === 'report' && (
-                <button
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  className="w-full sm:w-auto"
                   onClick={() => window.print()}
-                  className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Imprimir / PDF</span>
                   <span className="sm:hidden">PDF</span>
-                </button>
+                </Button>
               )}
             </div>
           }
@@ -206,16 +211,15 @@ export function AuditPage({
       <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 no-print">
         <label className="md:hidden block">
           <span className="sr-only">Vista</span>
-          <select
+          <Select
             value={tab}
             onChange={(e) => setTab(e.target.value as AuditTab)}
-            className="w-full h-11 px-3 rounded-xl text-[15px] input-field select-field"
             aria-label="Vista"
           >
             <option value="logs">Bitácora SHA-256</option>
             <option value="report">Reporte SLA / MTTR</option>
             <option value="scheduled">Programados</option>
-          </select>
+          </Select>
         </label>
         <div className="hidden md:block">
           <SegmentedTabs
@@ -242,11 +246,12 @@ export function AuditPage({
               className="relative flex-1 min-w-0 sm:max-w-80"
             >
               <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <TextInput
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar usuario, equipo, IP o acción..."
-                className="w-full h-11 md:h-8 pl-8 pr-3 rounded-xl md:rounded-lg text-xs input-field"
+                aria-label="Buscar usuario, equipo, IP o acción..."
+                className="!pl-8"
               />
             </form>
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -258,14 +263,11 @@ export function AuditPage({
                 />
                 Solo remotas
               </label>
-              <button
-                onClick={handleVerifyChain}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              <Button type="button" variant="secondary" size="md" onClick={handleVerifyChain}>
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                 <span className="hidden sm:inline">Verificar integridad SHA-256</span>
                 <span className="sm:hidden">Verificar</span>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -461,15 +463,15 @@ export function AuditPage({
           <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 no-print">
             <span className="text-xs text-[var(--text-muted)] w-full sm:w-auto">Período de análisis:</span>
             {[7, 30, 90].map((d) => (
-              <button
+              <Button
                 key={d}
+                type="button"
+                variant={reportDays === d ? 'primary' : 'secondary'}
+                size="md"
                 onClick={() => setReportDays(d)}
-                className={`min-h-11 md:min-h-0 h-11 md:h-7 px-3 md:px-2.5 rounded-xl md:rounded-md text-xs cursor-pointer ${
-                  reportDays === d ? 'btn-primary' : 'btn-secondary'
-                }`}
               >
                 {d} días
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -671,13 +673,10 @@ export function AuditPage({
               Envía automáticamente resúmenes ejecutivos de SLA, incidentes y hallazgos a gerencia por correo SMTP (requiere canal de correo activo).
             </p>
             {isAdmin && (
-              <button
-                onClick={() => setSchedModal(true)}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              <Button type="button" variant="primary" size="md" onClick={() => setSchedModal(true)}>
                 <Plus className="w-3.5 h-3.5" />
                 Programar reporte
-              </button>
+              </Button>
             )}
           </div>
           <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
@@ -708,22 +707,41 @@ export function AuditPage({
 
       <Modal open={schedModal} onClose={() => setSchedModal(false)} title="Programar envío de reporte ejecutivo" maxWidth="max-w-md">
         <form onSubmit={handleCreateScheduled} className="space-y-3">
-          <input required value={srName} onChange={(e) => setSrName(e.target.value)} placeholder="Ej. Reporte Semanal de SLA Gerencia" className="w-full h-9 px-3 rounded-lg text-xs input-field" />
-          <select value={srFreq} onChange={(e) => setSrFreq(e.target.value as 'daily' | 'weekly')} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+          <TextInput
+            required
+            value={srName}
+            onChange={(e) => setSrName(e.target.value)}
+            placeholder="Ej. Reporte Semanal de SLA Gerencia"
+            aria-label="Nombre del reporte"
+          />
+          <Select
+            value={srFreq}
+            onChange={(e) => setSrFreq(e.target.value as 'daily' | 'weekly')}
+            aria-label="Frecuencia"
+          >
             <option value="daily">Diario (últimas 24h)</option>
             <option value="weekly">Semanal (últimos 7 días)</option>
-          </select>
-          <select required value={srChannelId} onChange={(e) => setSrChannelId(e.target.value)} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+          </Select>
+          <Select
+            required
+            value={srChannelId}
+            onChange={(e) => setSrChannelId(e.target.value)}
+            aria-label="Canal de destino"
+          >
             <option value="">Selecciona canal de destino...</option>
             {channels.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.channel_type})
               </option>
             ))}
-          </select>
+          </Select>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setSchedModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">Guardar</button>
+            <Button type="button" variant="secondary" size="md" onClick={() => setSchedModal(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" size="md">
+              Guardar
+            </Button>
           </div>
         </form>
       </Modal>

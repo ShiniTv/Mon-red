@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { KnowledgeArticle } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { TextInput, TextTextarea } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
 import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
 
@@ -119,22 +121,16 @@ export function KnowledgePage({
         subtitle="Procedimientos y notas por marca, tipo de equipo o modelo para el NOC."
         actions={
           <>
-            <button
-              onClick={load}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={load}>
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualizar</span>
-            </button>
+            </Button>
             {canOperate && (
-              <button
-                onClick={openCreate}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              <Button type="button" variant="primary" size="md" onClick={openCreate}>
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Nuevo artículo</span>
                 <span className="sm:hidden">Nuevo</span>
-              </button>
+              </Button>
             )}
           </>
         }
@@ -143,20 +139,18 @@ export function KnowledgePage({
       <div className="shrink-0 flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1 max-w-full sm:max-w-md">
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-          <input
+          <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && load()}
             placeholder="Buscar por título, vendor o contenido..."
-            className="w-full h-11 md:h-9 pl-8 pr-3 rounded-xl md:rounded-lg text-xs input-field"
+            aria-label="Buscar por título, vendor o contenido..."
+            className="!pl-8"
           />
         </div>
-        <button
-          onClick={load}
-          className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs btn-secondary cursor-pointer shrink-0"
-        >
+        <Button type="button" variant="secondary" size="md" className="shrink-0" onClick={load}>
           Buscar
-        </button>
+        </Button>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -183,18 +177,24 @@ export function KnowledgePage({
                       </div>
                       {canOperate && (
                         <div className="flex items-center gap-1 shrink-0">
-                          <button
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="md"
                             onClick={() => openEdit(a)}
-                            className="h-11 md:h-7 px-3 md:px-2.5 rounded-xl md:rounded-md text-xs md:text-[11px] btn-secondary cursor-pointer"
                           >
                             Editar
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="md"
+                            className="w-11 px-0 md:w-8"
                             onClick={() => handleDelete(a.id)}
-                            className="h-11 w-11 md:h-7 md:w-7 rounded-xl md:rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                            aria-label="Eliminar artículo"
                           >
-                            <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
-                          </button>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -228,56 +228,49 @@ export function KnowledgePage({
         maxWidth="max-w-xl"
       >
         <form onSubmit={handleSave} className="space-y-3">
-          <input
+          <TextInput
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Título"
-            className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
+            aria-label="Título"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input
+            <TextInput
               value={vendor}
               onChange={(e) => setVendor(e.target.value)}
               placeholder="Marca / vendor (ej. MikroTik)"
-              className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
+              aria-label="Marca / vendor (ej. MikroTik)"
             />
-            <input
+            <TextInput
               value={deviceType}
               onChange={(e) => setDeviceType(e.target.value)}
               placeholder="Tipo (router, switch, camera…)"
-              className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
+              aria-label="Tipo (router, switch, camera…)"
             />
           </div>
-          <input
+          <TextInput
             value={tags}
             onChange={(e) => setTags(e.target.value)}
             placeholder="Etiquetas separadas por coma"
-            className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
+            aria-label="Etiquetas separadas por coma"
           />
-          <textarea
+          <TextTextarea
             required
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={10}
             placeholder="Procedimiento, comandos, checklist…"
-            className="w-full px-3 py-2 rounded-xl md:rounded-lg text-xs font-mono-num input-field resize-y min-h-[160px]"
+            aria-label="Procedimiento, comandos, checklist…"
+            className="font-mono-num !min-h-[160px]"
           />
           <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setModal(false)}
-              className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-xs btn-secondary cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => setModal(false)}>
               Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-xs btn-primary cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

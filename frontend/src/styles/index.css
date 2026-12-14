@@ -162,15 +162,29 @@ button:active:not(:disabled),
   --radius-sheet: 16px;
 }
 .pb-mobile-tab,
-.phone-tab-pad,
-.{
+.phone-tab-pad {
   padding-bottom: var(--chrome-clearance);
 }
 @media (min-width: 768px) {
   .pb-mobile-tab,
-  .phone-tab-pad,
-  .{
+  .phone-tab-pad {
     padding-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:active:not(:disabled),
+  [role='button']:active,
+  .btn-primary:active:not(:disabled) {
+    transform: none !important;
   }
 }
 
@@ -492,7 +506,7 @@ a {
 }
 .input-field::placeholder {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.25;
   opacity: 0.85;
 }
@@ -512,7 +526,11 @@ a {
   }
 }
 
-/* Subtle custom scrollbars */
+/* Subtle custom scrollbars (system chrome — no third-party scrollbar libs) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -612,16 +630,11 @@ a {
 }
 
 .report-shell {
-  --report-danger: #e11d48;
-  --report-success: #059669;
+  --report-danger: var(--status-danger-fg);
+  --report-success: var(--status-ok-fg);
   letter-spacing: -0.011em;
   background: var(--bg-canvas);
   color: var(--text-primary);
-}
-
-.dark .report-shell {
-  --report-danger: #fb7185;
-  --report-success: #34d399;
 }
 
 .report-top {
@@ -962,7 +975,7 @@ a {
 }
 
 .report-field-plain {
-  min-height: 36px;
+  min-height: 44px;
 }
 
 .report-area {
@@ -1279,33 +1292,34 @@ a {
 
   .report-field,
   .report-field-plain {
-    height: 32px;
-    min-height: 32px;
+    min-height: 44px;
+    height: auto;
   }
 
   .report-shortcut {
-    min-height: 28px;
-    padding-top: 3px;
-    padding-bottom: 3px;
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
   .report-attach {
-    min-height: 32px;
-    padding-top: 4px;
-    padding-bottom: 4px;
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
   .report-urgency {
-    min-height: 32px;
+    min-height: 44px;
   }
 
   .report-submit {
-    height: 34px;
-    min-height: 34px;
+    height: auto;
+    min-height: 44px;
   }
 
   .report-area textarea {
-    height: 36px;
+    min-height: 44px;
+    font-size: 16px;
   }
 
   .report-attach-meta,
@@ -1407,10 +1421,10 @@ a {
   justify-content: center;
   gap: 6px;
   width: 100%;
-  min-height: 36px;
-  height: 36px;
-  border-radius: 8px;
-  font-size: 12px;
+  min-height: 44px;
+  height: auto;
+  border-radius: var(--radius-control);
+  font-size: var(--text-label);
   font-weight: 500;
   cursor: pointer;
   transition: opacity 150ms ease, transform 120ms ease, background-color 150ms ease;
@@ -1452,13 +1466,16 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .report-icon-btn:hover {
@@ -1468,11 +1485,5 @@ a {
 
 .portal-shell {
   letter-spacing: -0.015em;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(120, 120, 140, 0.08), transparent 55%);
-}
-
-.dark .portal-shell {
-  background-image:
-    radial-gradient(ellipse 70% 45% at 50% -15%, rgba(255, 255, 255, 0.04), transparent 50%);
+  background-color: var(--bg-canvas);
 }

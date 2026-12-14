@@ -19,6 +19,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { Button } from '../../components/ui/Button';
+import { Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import type {
   AuditLogEntry,
   DeviceDetailResponse,
@@ -338,65 +340,79 @@ export function DeviceDrawer({
             </div>
             {canOperate && (
               <div className="grid grid-cols-2 md:flex md:flex-wrap md:items-center gap-2 w-full md:w-auto">
-                <button
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={handlePingNow}
                   disabled={checking}
                   title="Ejecutar ping / servicios / SNMP ahora"
-                  className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                   Sondear
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={() => handleDiagnose('ping')}
                   disabled={diagTool !== null}
-                  className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                 >
                   {diagTool === 'ping' ? 'Ping…' : 'Ping'}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={() => handleDiagnose('traceroute')}
                   disabled={diagTool !== null}
-                  className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
                 >
                   {diagTool === 'traceroute' ? 'Ruta…' : 'Ruta'}
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="md:w-8 md:px-0"
                   onClick={handleToggleMaintenance}
                   title={
                     dev.status === 'maintenance'
                       ? 'Reanudar monitoreo'
                       : 'Pausar en modo mantenimiento'
                   }
-                  className="h-11 md:h-8 md:w-8 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   {dev.status === 'maintenance' ? (
                     <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
                   ) : (
                     <PauseCircle className="w-3.5 h-3.5" />
                   )}
-                  <span className="md:hidden text-xs">
+                  <span className="md:hidden">
                     {dev.status === 'maintenance' ? 'Reanudar' : 'Pausar'}
                   </span>
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="md:w-8 md:px-0"
                   onClick={() => onEdit(dev)}
                   title="Editar ficha"
-                  className="h-11 md:h-8 md:w-8 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span className="md:hidden text-xs">Editar</span>
-                </button>
-                <button
+                  <span className="md:hidden">Editar</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="md"
+                  className="md:w-8 md:px-0"
                   onClick={handleDelete}
                   title="Eliminar equipo"
-                  className="h-11 md:h-8 md:w-8 rounded-[var(--radius-panel)] md:rounded-lg btn-secondary inline-flex items-center justify-center gap-1.5 text-rose-500 cursor-pointer touch-manipulation"
+                  aria-label="Eliminar equipo"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span className="md:hidden text-xs">Eliminar</span>
-                </button>
+                  <span className="md:hidden">Eliminar</span>
+                </Button>
               </div>
             )}
           </div>
@@ -462,27 +478,23 @@ export function DeviceDrawer({
             {showAddSvc && (
               <form onSubmit={handleAddService} className="p-3 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
-                  <input
+                  <TextInput
                     required
                     value={svcName}
                     onChange={(e) => setSvcName(e.target.value)}
-                    placeholder="Nombre (ej. Portal Web HTTPS)"
-                    className="h-8 px-2.5 rounded-lg text-xs input-field"
-                  />
-                  <select
+                    placeholder="Nombre (ej. Portal Web HTTPS)" aria-label="Nombre (ej. Portal Web HTTPS)" />
+                  <Select
                     value={svcType}
-                    onChange={(e) => setSvcType(e.target.value as DeviceServiceRow['service_type'])}
-                    className="h-8 px-2 rounded-lg text-xs input-field"
-                  >
+                    onChange={(e) => setSvcType(e.target.value as DeviceServiceRow['service_type'])} aria-label="Tipo de servicio">
                     <option value="https">HTTPS + SSL</option>
                     <option value="http">HTTP</option>
                     <option value="tls">Certificado TLS/SSL</option>
                     <option value="tcp">Puerto TCP</option>
                     <option value="dns">Servidor DNS</option>
                     <option value="rtsp">RTSP (cámaras / DVR)</option>
-                  </select>
+                  </Select>
                 </div>
-                <input
+                <TextInput
                   value={svcTarget}
                   onChange={(e) => setSvcTarget(e.target.value)}
                   placeholder={
@@ -496,15 +508,15 @@ export function DeviceDrawer({
                       ? '554 o rtsp://host/stream'
                       : dev.ip_address
                   }
-                  className="w-full h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num" aria-label="Destino del servicio"
                 />
                 <div className="flex justify-end gap-1.5">
-                  <button type="button" onClick={() => setShowAddSvc(false)} className="h-7 px-2.5 rounded text-xs btn-secondary cursor-pointer">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setShowAddSvc(false)}>
                     Cancelar
-                  </button>
-                  <button type="submit" className="h-7 px-3 rounded text-xs btn-primary cursor-pointer">
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm">
                     Guardar
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
@@ -692,12 +704,10 @@ export function DeviceDrawer({
             </div>
 
             {(canRemote ?? canOperate) && hasAnyRemote && (
-              <input
+              <TextInput
                 value={remoteReason}
                 onChange={(e) => setRemoteReason(e.target.value)}
-                placeholder="Motivo / ticket opcional (ej. Revisión de servicio ERP)"
-                className="w-full h-8 px-2.5 rounded-lg text-xs input-field"
-              />
+                placeholder="Motivo / ticket opcional (ej. Revisión de servicio ERP)" aria-label="Motivo / ticket opcional (ej. Revisión de servicio ERP)" />
             )}
 
             {hasAnyRemote ? (
@@ -799,8 +809,10 @@ export function DeviceDrawer({
                   </button>
                 )}
                 {canOperate && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setSvcFormOpen((v) => !v);
                       setSvcTitle('');
@@ -809,11 +821,10 @@ export function DeviceDrawer({
                       setSvcSchedule(false);
                       setSvcScheduledAt('');
                     }}
-                    className="h-6 px-1.5 rounded-md btn-secondary text-[10px] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     Nuevo
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -855,31 +866,25 @@ export function DeviceDrawer({
                   }
                 }}
               >
-                <input
+                <TextInput
                   required
                   value={svcTitle}
                   onChange={(e) => setSvcTitle(e.target.value)}
-                  placeholder="Título del servicio"
-                  className="w-full h-8 px-2.5 rounded-lg text-xs input-field"
-                />
-                <select
+                  placeholder="Título del servicio" aria-label="Título del servicio" />
+                <Select
                   value={recordType}
-                  onChange={(e) => setRecordType(e.target.value as ServiceType)}
-                  className="w-full h-8 px-2 rounded-lg text-xs input-field"
-                >
+                  onChange={(e) => setRecordType(e.target.value as ServiceType)} aria-label="Tipo de registro">
                   {(Object.keys(SERVICE_TYPE_SHORT) as ServiceType[]).map((t) => (
                     <option key={t} value={t}>
                       {SERVICE_TYPE_SHORT[t]}
                     </option>
                   ))}
-                </select>
-                <textarea
+                </Select>
+                <TextTextarea
                   value={svcDesc}
                   onChange={(e) => setSvcDesc(e.target.value)}
                   rows={2}
-                  placeholder="Descripción (opcional)"
-                  className="w-full px-2.5 py-1.5 rounded-lg text-xs input-field resize-y"
-                />
+                  placeholder="Descripción (opcional)" aria-label="Descripción (opcional)" />
                 <label className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
@@ -898,21 +903,15 @@ export function DeviceDrawer({
                   Programar para una fecha
                 </label>
                 {svcSchedule && (
-                  <input
+                  <TextInput
                     type="datetime-local"
                     required
                     value={svcScheduledAt}
-                    onChange={(e) => setSvcScheduledAt(e.target.value)}
-                    className="w-full h-8 px-2 rounded-lg text-xs input-field"
-                  />
+                    onChange={(e) => setSvcScheduledAt(e.target.value)} aria-label="Fecha y hora" />
                 )}
-                <button
-                  type="submit"
-                  disabled={svcSaving}
-                  className="h-8 px-3 rounded-lg text-xs btn-primary cursor-pointer disabled:opacity-50"
-                >
+                <Button type="submit" variant="primary" size="sm" disabled={svcSaving}>
                   {svcSaving ? 'Guardando…' : svcSchedule ? 'Programar servicio' : 'Registrar servicio'}
-                </button>
+                </Button>
               </form>
             )}
 
@@ -1023,39 +1022,31 @@ export function DeviceDrawer({
                   }
                 }}
               >
-                <select
+                <Select
                   value={cmdKey}
-                  onChange={(e) => setCmdKey(e.target.value)}
-                  className="w-full h-8 px-2 rounded-lg text-xs input-field"
-                >
+                  onChange={(e) => setCmdKey(e.target.value)} aria-label="Comando">
                   <option value="system_info">system_info</option>
                   <option value="flush_dns">flush_dns</option>
                   <option value="service_restart">service_restart</option>
-                </select>
+                </Select>
                 {cmdKey === 'service_restart' && (
-                  <input
+                  <TextInput
                     required
                     value={cmdService}
                     onChange={(e) => setCmdService(e.target.value)}
                     placeholder="Nombre del servicio (ej. Spooler)"
-                    className="w-full h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num" aria-label="Nombre del servicio (ej. Spooler)"
                   />
                 )}
-                <input
+                <TextInput
                   required
                   minLength={3}
                   value={cmdReason}
                   onChange={(e) => setCmdReason(e.target.value)}
-                  placeholder="Motivo (auditoría)"
-                  className="w-full h-8 px-2.5 rounded-lg text-xs input-field"
-                />
-                <button
-                  type="submit"
-                  disabled={cmdBusy}
-                  className="h-8 px-3 rounded-lg text-xs btn-primary cursor-pointer"
-                >
+                  placeholder="Motivo (auditoría)" aria-label="Motivo (auditoría)" />
+                <Button type="submit" variant="primary" size="sm" disabled={cmdBusy}>
                   {cmdBusy ? 'Encolando…' : 'Encolar comando'}
-                </button>
+                </Button>
               </form>
               {remoteJobs.length > 0 && (
                 <div className="rounded-[var(--radius-panel)] surface-card divide-y divide-[var(--border-hairline)] max-h-40 overflow-auto text-[11px]">
@@ -1159,15 +1150,10 @@ function RemoteButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-    >
+    <Button type="button" variant="primary" size="sm" disabled={disabled} onClick={onClick}>
       {icon}
       <span>{label}</span>
-    </button>
+    </Button>
   );
 }
 

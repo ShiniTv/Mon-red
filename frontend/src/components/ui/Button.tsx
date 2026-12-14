@@ -8,7 +8,8 @@ const VARIANT: Record<Variant, string> = {
   secondary: 'btn-secondary',
   ghost:
     'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent',
-  danger: 'bg-rose-500 text-white hover:bg-rose-600 border border-transparent',
+  danger:
+    'bg-[var(--status-danger-fg)] text-[var(--accent-fg)] dark:text-[var(--bg-canvas)] hover:opacity-90 border border-transparent',
 };
 
 const SIZE: Record<Size, string> = {

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowRight, ShieldCheck, Activity } from 'lucide-react';
 import { api } from '../../api/client';
+import { Button } from '../../components/ui/Button';
+import { Field, TextInput } from '../../components/ui/Field';
 import type { AuthUser } from '../../types';
 
 export function AuthScreen({
@@ -94,11 +96,8 @@ export function AuthScreen({
           )}
 
           <div className="space-y-3">
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                Usuario
-              </label>
-              <input
+            <Field label="Usuario">
+              <TextInput
                 type="text"
                 required
                 autoFocus={!needsMfa}
@@ -106,45 +105,33 @@ export function AuthScreen({
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
                 autoComplete="username"
-                className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
               />
-            </div>
+            </Field>
 
             {needsSetup && (
               <>
-                <div>
-                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                    Nombre completo
-                  </label>
-                  <input
+                <Field label="Nombre completo">
+                  <TextInput
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ej. Carlos Pérez — Infraestructura TI"
-                    className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                   />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                    Correo corporativo (opcional)
-                  </label>
-                  <input
+                </Field>
+                <Field label="Correo corporativo" optional>
+                  <TextInput
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ti@empresa.com"
-                    className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                   />
-                </div>
+                </Field>
               </>
             )}
 
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                Contraseña {needsSetup && <span className="text-[var(--text-muted)]">(mín. 8 caracteres)</span>}
-              </label>
-              <input
+            <Field label="Contraseña" hint={needsSetup ? 'Mín. 8 caracteres' : undefined}>
+              <TextInput
                 type="password"
                 required
                 minLength={needsSetup ? 8 : 1}
@@ -152,16 +139,12 @@ export function AuthScreen({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
                 autoComplete={needsSetup ? 'new-password' : 'current-password'}
-                className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
               />
-            </div>
+            </Field>
 
             {needsSetup && (
-              <div>
-                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                  Confirmar contraseña
-                </label>
-                <input
+              <Field label="Confirmar contraseña">
+                <TextInput
                   type="password"
                   required
                   minLength={8}
@@ -169,17 +152,13 @@ export function AuthScreen({
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="••••••••••••"
                   autoComplete="new-password"
-                  className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
                 />
-              </div>
+              </Field>
             )}
 
             {!needsSetup && needsMfa && (
-              <div>
-                <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                  Código MFA (6 dígitos)
-                </label>
-                <input
+              <Field label="Código MFA (6 dígitos)">
+                <TextInput
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -190,17 +169,13 @@ export function AuthScreen({
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
-                  className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm font-mono-num tracking-[0.3em] input-field"
+                  className="font-mono-num tracking-[0.3em]"
                 />
-              </div>
+              </Field>
             )}
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full min-h-11 h-11 md:min-h-9 md:h-9 rounded-[var(--radius-panel)] md:rounded-lg text-[13px] font-medium btn-primary flex items-center justify-center gap-2 cursor-pointer touch-manipulation"
-          >
+          <Button type="submit" variant="primary" size="md" className="w-full" disabled={loading}>
             <span>
               {loading
                 ? 'Procesando...'
@@ -211,7 +186,7 @@ export function AuthScreen({
                 : 'Entrar al panel'}
             </span>
             <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </form>
 
         <p className="text-center text-xs text-[var(--text-secondary)]">

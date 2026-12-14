@@ -33,6 +33,8 @@ import {
   isDocumentSection,
   primaryTabsForEnv,
 } from './components/ui/mobileLayout';
+import { ToastStack } from './components/ui/Toast';
+import type { ToastItem } from './components/ui/Toast';
 import { api, useRealtimeEvents } from './api/client';
 import type {
   AuthUser,
@@ -231,12 +233,6 @@ function buildAppHash(opts: {
   if (opts.device) p.set('device', opts.device);
   p.set('section', opts.section);
   return `#${p.toString()}`;
-}
-
-interface ToastItem {
-  id: number;
-  message: string;
-  tone: 'info' | 'success' | 'error';
 }
 
 export function App() {
@@ -666,31 +662,7 @@ export function App() {
           onLogout={handleLogout}
           onToast={pushToast}
         />
-        <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))]">
-          {toasts.map((t) => (
-            <div
-              key={t.id}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-medium surface-elevated flex items-center gap-2 ${
-                t.tone === 'error'
-                  ? 'border-rose-500/40 text-rose-600 dark:text-rose-400'
-                  : t.tone === 'success'
-                    ? 'border-emerald-500/40'
-                    : ''
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  t.tone === 'error'
-                    ? 'bg-rose-500'
-                    : t.tone === 'success'
-                      ? 'bg-emerald-500'
-                      : 'bg-[var(--text-primary)]'
-                }`}
-              />
-              <span>{t.message}</span>
-            </div>
-          ))}
-        </div>
+        <ToastStack toasts={toasts} clearance="flush" />
       </div>
     );
   }
@@ -964,12 +936,14 @@ export function App() {
               >
                 Atender ahora
               </button>
-              <button
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => navigateSection('noc')}
-                className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-xl sm:rounded-md btn-secondary text-xs sm:text-[11px] cursor-pointer touch-manipulation"
               >
                 Abrir NOC
-              </button>
+              </Button>
               <button
                 onClick={() => setBannerDismissed(true)}
                 className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2 rounded-xl sm:rounded-md text-xs sm:text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer touch-manipulation"
@@ -1537,32 +1511,7 @@ export function App() {
         canViewSection={canSeeSection}
       />
 
-      {/* Minimalist Toasts */}
-      <div className="fixed bottom-[max(4.25rem,calc(3.5rem+env(safe-area-inset-bottom)))] md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[min(24rem,calc(100vw-1.5rem))] no-print">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`px-3.5 py-2.5 rounded-xl text-xs font-medium surface-elevated flex items-center gap-2 ${
-              t.tone === 'error'
-                ? 'border-rose-500/40 text-rose-600 dark:text-rose-400'
-                : t.tone === 'success'
-                ? 'border-emerald-500/40'
-                : ''
-            }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                t.tone === 'error'
-                  ? 'bg-rose-500'
-                  : t.tone === 'success'
-                  ? 'bg-emerald-500'
-                  : 'bg-[var(--text-primary)]'
-              }`}
-            />
-            <span>{t.message}</span>
-          </div>
-        ))}
-      </div>
+      <ToastStack toasts={toasts} clearance="tabs" />
     </div>
   );
 }

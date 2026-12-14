@@ -9,6 +9,8 @@ import type {
   UpsertDevicePayload,
   DeviceTemplate,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import { DEVICE_TYPE_META, Modal } from '../../components/ui/Primitives';
 
 export interface DeviceFormPrefill {
@@ -287,21 +289,12 @@ export function DeviceFormModal({
       maxWidth="max-w-2xl"
       footer={
         <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-11 md:h-8 px-4 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
-          >
+          <Button type="button" variant="secondary" size="md" onClick={onClose}>
             Cancelar
-          </button>
-          <button
-            type="submit"
-            form="device-form-modal"
-            disabled={saving}
-            className="h-11 md:h-8 px-4 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary cursor-pointer touch-manipulation"
-          >
+          </Button>
+          <Button type="submit" form="device-form-modal" variant="primary" size="md" disabled={saving}>
             {saving ? 'Guardando...' : editingDevice ? 'Guardar cambios' : 'Registrar equipo'}
-          </button>
+          </Button>
         </div>
       }
     >
@@ -311,14 +304,10 @@ export function DeviceFormModal({
         )}
 
         {!editingDevice && templates.length > 0 && (
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-              Plantilla de equipo
-            </label>
-            <select
+          <Field label="Plantilla de equipo">
+            <Select
               value={templateId}
               onChange={(e) => applyTemplate(e.target.value)}
-              className="w-full h-9 px-3 rounded-lg text-xs input-field"
             >
               <option value="">Sin plantilla…</option>
               {templates.map((t) => (
@@ -326,8 +315,8 @@ export function DeviceFormModal({
                   {t.name}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </Field>
         )}
 
         {/* Section 1: Identity */}
@@ -337,134 +326,114 @@ export function DeviceFormModal({
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Nombre visible *">
-              <input
+              <TextInput
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Ej. RTR-Core o SRV-ERP-01"
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="Ej. RTR-Core o SRV-ERP-01" />
             </Field>
             <Field label="Hostname *">
-              <input
+              <TextInput
                 required
                 value={hostname}
                 onChange={(e) => setHostname(e.target.value)}
                 placeholder="srv-erp-01.empresa.local"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Dirección IP *">
-              <input
+              <TextInput
                 required
                 value={ipAddress}
                 onChange={(e) => setIpAddress(e.target.value)}
                 placeholder="192.168.1.1"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Tipo de equipo *">
-              <select
+              <Select
                 value={deviceType}
-                onChange={(e) => setDeviceType(e.target.value as DeviceType)}
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              >
+                onChange={(e) => setDeviceType(e.target.value as DeviceType)}>
                 {(Object.keys(DEVICE_TYPE_META) as DeviceType[]).map((k) => (
                   <option key={k} value={k}>
                     {DEVICE_TYPE_META[k].label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Nodo Padre (Topología / Anti-tormentas)">
-              <select
+              <Select
                 value={parentDeviceId}
-                onChange={(e) => setParentDeviceId(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              >
+                onChange={(e) => setParentDeviceId(e.target.value)}>
                 <option value="">Ninguno (Nodo raíz / Core)</option>
                 {parentCandidates.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.display_name} ({p.ip_address})
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Criticidad">
-              <select
+              <Select
                 value={criticality}
-                onChange={(e) => setCriticality(e.target.value as Criticality)}
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              >
+                onChange={(e) => setCriticality(e.target.value as Criticality)}>
                 <option value="critical">Crítico (Core / Servidores)</option>
                 <option value="high">Alto (Operación clave)</option>
                 <option value="warning">Alerta (Seguimiento)</option>
                 <option value="normal">Normal (Estándar)</option>
-              </select>
+              </Select>
             </Field>
             <Field label="Sede / Sucursal">
-              <input
+              <TextInput
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
-                placeholder="Casa Matriz, Sucursal Norte..."
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="Casa Matriz, Sucursal Norte..." />
             </Field>
             <Field label="Departamento / Área">
-              <input
+              <TextInput
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                placeholder="TI, Data Center..."
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="TI, Data Center..." />
             </Field>
             <Field label="Código de activo (Auditoría)">
-              <input
+              <TextInput
                 value={assetTag}
                 onChange={(e) => setAssetTag(e.target.value)}
                 placeholder="ACT-TI-0042"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Usuario asignado / Responsable">
-              <input
+              <TextInput
                 value={assignedUser}
                 onChange={(e) => setAssignedUser(e.target.value)}
-                placeholder="Nombre del responsable"
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="Nombre del responsable" />
             </Field>
             <Field label="Sistema Operativo / Firmware">
-              <input
+              <TextInput
                 value={osInfo}
                 onChange={(e) => setOsInfo(e.target.value)}
-                placeholder="RouterOS 7 / Windows / Ubuntu"
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="RouterOS 7 / Windows / Ubuntu" />
             </Field>
             <Field label="Ubicación física">
-              <input
+              <TextInput
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="Rack A · Piso 2"
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="Rack A · Piso 2" />
             </Field>
             <Field label="Dirección MAC">
-              <input
+              <TextInput
                 value={macAddress}
                 onChange={(e) => setMacAddress(e.target.value)}
                 placeholder="AA:BB:CC:DD:EE:FF"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Fabricante / Modelo">
-              <input
+              <TextInput
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
-                placeholder="MikroTik / Dell / Ubiquiti"
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              />
+                placeholder="MikroTik / Dell / Ubiquiti" />
             </Field>
           </div>
         </div>
@@ -476,70 +445,68 @@ export function DeviceFormModal({
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Field label="Método">
-              <select
+              <Select
                 value={checkMethod}
-                onChange={(e) => setCheckMethod(e.target.value as CheckMethod)}
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
-              >
+                onChange={(e) => setCheckMethod(e.target.value as CheckMethod)}>
                 <option value="icmp_and_tcp">ICMP + TCP</option>
                 <option value="icmp">Solo Ping ICMP</option>
                 <option value="tcp">Solo Puertos TCP</option>
-              </select>
+              </Select>
             </Field>
             <Field label="Puertos TCP">
-              <input
+              <TextInput
                 value={tcpPortsStr}
                 onChange={(e) => setTcpPortsStr(e.target.value)}
                 placeholder="3389, 445, 22"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Intervalo (seg)">
-              <input
+              <TextInput
                 type="number"
                 min={10}
                 max={3600}
                 value={intervalSec}
                 onChange={(e) => setIntervalSec(Number(e.target.value))}
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Fallos p/ alerta">
-              <input
+              <TextInput
                 type="number"
                 min={1}
                 max={10}
                 value={failThreshold}
                 onChange={(e) => setFailThreshold(Number(e.target.value))}
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Degradado > ms">
-              <input
+              <TextInput
                 type="number"
                 min={10}
                 max={5000}
                 value={degradedLatencyMs}
                 onChange={(e) => setDegradedLatencyMs(Number(e.target.value))}
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Pérdida pqts > %">
-              <input
+              <TextInput
                 type="number"
                 min={1}
                 max={100}
                 value={packetLossThreshold}
                 onChange={(e) => setPacketLossThreshold(Number(e.target.value))}
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
             <Field label="Puertos esperados (Auditoría)" className="col-span-2">
-              <input
+              <TextInput
                 value={expectedPortsStr}
                 onChange={(e) => setExpectedPortsStr(e.target.value)}
                 placeholder="Ej. 22, 80, 443"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
               />
             </Field>
           </div>
@@ -554,18 +521,16 @@ export function DeviceFormModal({
               Habilitar telemetría SNMP v2c/v3 (interfaces, CPU, temperatura, tóner, UPS)
             </label>
             {snmpEnabled && (
-              <select
+              <Select
                 value={snmpProfileId}
-                onChange={(e) => setSnmpProfileId(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-lg text-xs input-field"
-              >
+                onChange={(e) => setSnmpProfileId(e.target.value)} aria-label="Perfil SNMP">
                 <option value="">Comunidad por defecto (public · UDP 161)</option>
                 {snmpProfiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.version} · :{p.port})
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </div>
         </div>
@@ -578,15 +543,15 @@ export function DeviceFormModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-2">
               <Field label="TeamViewer ID">
-                <input
+                <TextInput
                   value={teamviewerId}
                   onChange={(e) => setTeamviewerId(e.target.value)}
                   placeholder="1234567890"
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
               </Field>
               <Field label="Contraseña TeamViewer">
-                <input
+                <TextInput
                   type="password"
                   autoComplete="new-password"
                   value={clearTeamviewerPassword ? '' : teamviewerPassword}
@@ -600,7 +565,7 @@ export function DeviceFormModal({
                       ? '•••••••• (sin cambio)'
                       : 'Ctrl+V al conectar'
                   }
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
               </Field>
               {hasTeamviewerPassword && (
@@ -619,15 +584,15 @@ export function DeviceFormModal({
             </div>
             <div className="space-y-2">
               <Field label="AnyDesk ID / Alias">
-                <input
+                <TextInput
                   value={anydeskId}
                   onChange={(e) => setAnydeskId(e.target.value)}
                   placeholder="987654321"
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
               </Field>
               <Field label="Contraseña AnyDesk">
-                <input
+                <TextInput
                   type="password"
                   autoComplete="new-password"
                   value={clearAnydeskPassword ? '' : anydeskPassword}
@@ -641,7 +606,7 @@ export function DeviceFormModal({
                       ? '•••••••• (sin cambio)'
                       : 'Ctrl+V al conectar'
                   }
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
               </Field>
               {hasAnydeskPassword && (
@@ -660,15 +625,15 @@ export function DeviceFormModal({
             </div>
             <div className="space-y-2">
               <Field label="RustDesk ID">
-                <input
+                <TextInput
                   value={rustdeskId}
                   onChange={(e) => setRustdeskId(e.target.value)}
                   placeholder="555123456"
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
               </Field>
               <Field label="Contraseña RustDesk">
-                <input
+                <TextInput
                   type="password"
                   autoComplete="new-password"
                   value={clearRustdeskPassword ? '' : rustdeskPassword}
@@ -682,7 +647,7 @@ export function DeviceFormModal({
                       ? '•••••••• (sin cambio)'
                       : 'Ctrl+V al conectar'
                   }
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="font-mono-num"
                 />
               </Field>
               {hasRustdeskPassword && (
@@ -716,19 +681,19 @@ export function DeviceFormModal({
               </label>
               {rdpEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
+                  <TextInput
                     type="number"
                     value={rdpPort}
                     onChange={(e) => setRdpPort(Number(e.target.value))}
                     placeholder="3389"
-                    className="h-11 md:h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num"
+                    aria-label="Puerto RDP"
                   />
-                  <input
+                  <TextInput
                     value={rdpUsername}
                     onChange={(e) => setRdpUsername(e.target.value)}
                     placeholder="DOMINIO\usuario"
-                    className="h-11 md:h-8 px-2.5 rounded-lg text-xs input-field"
-                  />
+                    aria-label="Usuario RDP" />
                 </div>
               )}
             </div>
@@ -744,19 +709,19 @@ export function DeviceFormModal({
               </label>
               {sshEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
+                  <TextInput
                     type="number"
                     value={sshPort}
                     onChange={(e) => setSshPort(Number(e.target.value))}
                     placeholder="22"
-                    className="h-11 md:h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num"
+                    aria-label="Puerto SSH"
                   />
-                  <input
+                  <TextInput
                     value={sshUsername}
                     onChange={(e) => setSshUsername(e.target.value)}
                     placeholder="root / admin"
-                    className="h-8 px-2.5 rounded-lg text-xs input-field"
-                  />
+                    aria-label="Usuario SSH" />
                 </div>
               )}
             </div>
@@ -765,12 +730,12 @@ export function DeviceFormModal({
 
         {/* Notes */}
         <Field label="Notas de auditoría / observaciones">
-          <textarea
+          <TextTextarea
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Garantía, servicios, criticidad..."
-            className="w-full p-3 rounded-lg text-xs input-field resize-none"
+            className="!resize-none"
           />
         </Field>
       </form>
@@ -778,21 +743,3 @@ export function DeviceFormModal({
   );
 }
 
-function Field({
-  label,
-  className = '',
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}

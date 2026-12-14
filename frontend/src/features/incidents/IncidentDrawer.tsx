@@ -8,6 +8,8 @@ import type {
   IncidentContext,
   OperatorRow,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextTextarea } from '../../components/ui/Field';
 import { Sparkline } from '../../components/ui/Sparkline';
 import { KnowledgeHints } from '../knowledge/KnowledgeHints';
 import { SlaBadge } from './SlaBadge';
@@ -277,9 +279,6 @@ export function IncidentDrawer({
   const timeline = ctx?.timeline ?? [];
   const detailEntries = detailRows(ctx?.details);
 
-  const touchBtn =
-    'h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs font-medium cursor-pointer';
-
   return (
     <SlideDrawer
       open={Boolean(incidentId)}
@@ -354,23 +353,25 @@ export function IncidentDrawer({
                     <p className="text-[11px] text-[var(--text-secondary)]">{h.detail}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {h.suggested_action ? (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           disabled={busy !== null}
                           onClick={() => runStepAction(h.suggested_action!)}
-                          className="h-7 px-2 rounded-lg text-[11px] font-medium btn-secondary cursor-pointer"
                         >
                           {h.suggested_action}
-                        </button>
+                        </Button>
                       ) : null}
                       {h.target_device_id ? (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => onOpenDevice(h.target_device_id!)}
-                          className="h-7 px-2 rounded-lg text-[11px] font-medium btn-secondary cursor-pointer"
                         >
                           Abrir equipo
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   </div>
@@ -400,31 +401,33 @@ export function IncidentDrawer({
               </div>
               <div className="flex flex-wrap gap-1.5 items-center">
                 {!inc.assigned_to && (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="md"
                     onClick={() => act('claim')}
                     disabled={busy !== null}
-                    className={`${touchBtn} btn-primary`}
                   >
                     Me lo llevo
-                  </button>
+                  </Button>
                 )}
                 {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="md"
                     onClick={() => act('unassign')}
                     disabled={busy !== null}
-                    className={`${touchBtn} btn-secondary`}
                   >
                     Soltar
-                  </button>
+                  </Button>
                 )}
                 {(isAdmin || !inc.assigned_to || inc.assigned_to === currentUserId) && (
                   <>
-                    <select
+                    <Select
                       value={assignTo}
                       onChange={(e) => setAssignTo(e.target.value)}
-                      className="h-11 md:h-8 px-2 rounded-xl md:rounded-lg text-xs input-field min-w-0 flex-1 sm:min-w-[10rem] sm:flex-none"
+                      className="min-w-0 flex-1 sm:min-w-[10rem] sm:flex-none sm:!w-auto" aria-label="Pasar a"
                     >
                       <option value="">Pasar a…</option>
                       {operators
@@ -434,15 +437,16 @@ export function IncidentDrawer({
                             {op.full_name}
                           </option>
                         ))}
-                    </select>
-                    <button
+                    </Select>
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="md"
                       disabled={busy !== null || !assignTo}
                       onClick={() => act('assign')}
-                      className={`${touchBtn} btn-secondary`}
                     >
                       Asignar
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
@@ -451,88 +455,82 @@ export function IncidentDrawer({
 
           {canOperate && inc.status !== 'resolved' && (
             <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={probe}
-                disabled={busy !== null}
-                className={`${touchBtn} btn-secondary inline-flex items-center gap-1.5`}
-              >
+              <Button type="button" variant="secondary" size="md" onClick={probe} disabled={busy !== null}>
                 <RefreshCw className={`w-3.5 h-3.5 ${busy === 'probe' ? 'animate-spin' : ''}`} />
                 Sondear ahora
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => diagnose('ping')}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'ping' ? 'Ping…' : 'Ping'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => diagnose('traceroute')}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'traceroute' ? 'Ruta…' : 'Traceroute'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => diagnose('dns')}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'dns' ? 'DNS…' : 'DNS'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => diagnose('tcp')}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'tcp' ? 'TCP…' : 'TCP'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => diagnose('http')}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'http' ? 'HTTP…' : 'HTTP'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => diagnose('compare-neighbors')}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'compare-neighbors' ? 'Vecinos…' : 'Comparar vecinos'}
-              </button>
+              </Button>
               {onOpenSyslog && (
-                <button
-                  type="button"
-                  onClick={() => onOpenSyslog(inc.device_ip)}
-                  className={`${touchBtn} btn-secondary`}
-                >
+                <Button type="button" variant="secondary" size="md" onClick={() => onOpenSyslog(inc.device_ip)}>
                   Syslog en vivo
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => onOpenDevice(inc.device_id)}
-                className={`${touchBtn} btn-secondary inline-flex items-center gap-1.5`}
-              >
+              <Button type="button" variant="secondary" size="md" onClick={() => onOpenDevice(inc.device_id)}>
                 <Server className="w-3.5 h-3.5" />
                 Ficha
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => exportForensic()}
                 disabled={busy !== null}
-                className={`${touchBtn} btn-secondary`}
               >
                 {busy === 'export' ? 'Exportando…' : 'Export forense'}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -691,14 +689,16 @@ export function IncidentDrawer({
                           <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{step.detail}</p>
                         )}
                         {step.action && canOperate && inc.status !== 'resolved' && (
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="mt-2"
                             disabled={busy !== null}
                             onClick={() => runStepAction(step.action!)}
-                            className="mt-2 h-7 px-2 rounded-lg text-[11px] font-medium btn-secondary cursor-pointer"
                           >
                             Ejecutar
-                          </button>
+                          </Button>
                         )}
                         {who && (
                           <p className="text-[10px] font-mono-num text-[var(--text-muted)] mt-1">
@@ -715,38 +715,38 @@ export function IncidentDrawer({
 
           {canOperate && inc.status !== 'resolved' && (
             <section className="space-y-2">
-              <label className="text-xs font-semibold" htmlFor="incident-note">
-                Nota
-              </label>
-              <textarea
-                id="incident-note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                rows={3}
-                placeholder="Qué se hizo para dejar constancia"
-                className="w-full px-3 py-2 rounded-xl md:rounded-lg text-xs input-field"
-              />
+              <Field label="Nota">
+                <TextTextarea
+                  id="incident-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={3}
+                  placeholder="Qué se hizo para dejar constancia"
+                />
+              </Field>
               {/* Desktop CTAs (inline) */}
               <div className="hidden md:flex flex-wrap gap-2">
                 {inc.status === 'open' && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => act('acknowledge')}
                     disabled={busy !== null}
-                    className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                   >
                     Acusar recibo
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={() => act('resolve')}
                   disabled={busy !== null}
-                  className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Resolver
-                </button>
+                </Button>
               </div>
             </section>
           )}
@@ -759,24 +759,28 @@ export function IncidentDrawer({
             <div className="md:hidden sticky bottom-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
               <div className="flex gap-2">
                 {inc.status === 'open' && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="md"
+                    className="flex-1"
                     onClick={() => act('acknowledge')}
                     disabled={busy !== null}
-                    className="flex-1 h-11 rounded-xl text-xs font-medium btn-secondary cursor-pointer"
                   >
                     Acusar recibo
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="md"
+                  className="flex-1"
                   onClick={() => act('resolve')}
                   disabled={busy !== null}
-                  className="flex-1 h-11 rounded-xl text-xs font-medium btn-primary inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Resolver
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -809,15 +813,17 @@ function RemoteRow({
   return (
     <div className="flex flex-wrap gap-1.5">
       {tools.map((tool) => (
-        <button
+        <Button
           key={tool}
           type="button"
+          variant="secondary"
+          size="md"
+          className="uppercase"
           disabled={busy !== null}
           onClick={() => onLaunch(tool)}
-          className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs font-medium btn-secondary cursor-pointer uppercase"
         >
           {tool}
-        </button>
+        </Button>
       ))}
     </div>
   );

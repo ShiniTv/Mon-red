@@ -17,6 +17,7 @@ import {
   formatRelativeTime,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/ResponsiveData';
 
 export function OverviewPage({
@@ -65,27 +66,18 @@ export function OverviewPage({
         actions={
           canOperate ? (
             <>
-              <button
-                onClick={onCheckAll}
-                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
+              <Button type="button" variant="secondary" size="md" onClick={onCheckAll}>
                 <RefreshCw className="w-3.5 h-3.5" />
                 Verificar
-              </button>
-              <button
-                onClick={onOpenScanner}
-                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
+              </Button>
+              <Button type="button" variant="secondary" size="md" onClick={onOpenScanner}>
                 <Radar className="w-3.5 h-3.5" />
                 Auditar
-              </button>
-              <button
-                onClick={onOpenNewDevice}
-                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
+              </Button>
+              <Button type="button" variant="primary" size="md" onClick={onOpenNewDevice}>
                 <Plus className="w-3.5 h-3.5" />
                 Registrar
-              </button>
+              </Button>
             </>
           ) : undefined
         }
@@ -171,18 +163,12 @@ export function OverviewPage({
               </div>
               {canOperate && devices.length === 0 && (
                 <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
-                  <button
-                    onClick={onOpenScanner}
-                    className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
-                  >
+                  <Button type="button" variant="secondary" size="md" onClick={onOpenScanner}>
                     Descubrir red
-                  </button>
-                  <button
-                    onClick={onOpenNewDevice}
-                    className="h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-medium btn-primary cursor-pointer"
-                  >
+                  </Button>
+                  <Button type="button" variant="primary" size="md" onClick={onOpenNewDevice}>
                     Añadir primer equipo
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

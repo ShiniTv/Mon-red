@@ -32,6 +32,8 @@ import type {
   ServiceStatus,
   ServiceType,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
 import {
   ActiveFilterChips,
@@ -562,32 +564,25 @@ export function ServicesPage({
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => load()}
-              className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => load()}>
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualizar</span>
-            </button>
+            </Button>
             {canOperate && (
               <>
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={() => openCreate(undefined, true)}
-                  className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <CalendarClock className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Programar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openCreate()}
-                  className="h-11 md:h-9 px-3.5 rounded-xl md:rounded-lg btn-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                >
+                </Button>
+                <Button type="button" variant="primary" size="md" onClick={() => openCreate()}>
                   <Plus className="w-3.5 h-3.5" />
                   Nuevo
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -655,12 +650,13 @@ export function ServicesPage({
         <div className="mt-3 flex md:hidden items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
+            <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && load()}
               placeholder="Buscar título, solicitante…"
-              className="w-full h-11 pl-8 pr-3 rounded-xl text-xs input-field"
+              aria-label="Buscar título, solicitante"
+              className="!pl-8"
             />
           </div>
           <FilterTriggerButton
@@ -734,18 +730,20 @@ export function ServicesPage({
         <div className="mt-3 hidden md:flex flex-wrap gap-2 items-center">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
+            <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && load()}
               placeholder="Buscar título, solicitante, área…"
-              className="w-full h-9 pl-8 pr-3 rounded-lg text-sm input-field"
+              aria-label="Buscar título, solicitante, área"
+              className="!pl-8"
             />
           </div>
-          <select
+          <Select
+            aria-label="Categoría"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field"
+            className="!w-fit"
           >
             <option value="all">Categoría</option>
             {CATEGORIES.map((c) => (
@@ -753,11 +751,12 @@ export function ServicesPage({
                 {CATEGORY_LABELS[c]}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Prioridad"
             value={filterPriority}
             onChange={(e) => setFilterPriority(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field"
+            className="!w-fit"
           >
             <option value="all">Prioridad</option>
             {PRIORITIES.map((p) => (
@@ -765,11 +764,12 @@ export function ServicesPage({
                 {PRIORITY_LABELS[p]}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Estado"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field"
+            className="!w-fit"
           >
             <option value="all">Estado</option>
             {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
@@ -777,11 +777,12 @@ export function ServicesPage({
                 {STATUS_LABELS[s]}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Asignado"
             value={filterAssignee}
             onChange={(e) => setFilterAssignee(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field"
+            className="!w-fit"
           >
             <option value="all">Asignado</option>
             {operators.map((op) => (
@@ -789,11 +790,12 @@ export function ServicesPage({
                 {op.full_name}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
+            aria-label="Equipo"
             value={filterDevice}
             onChange={(e) => setFilterDevice(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field max-w-[180px]"
+            className="!w-fit max-w-[180px]"
           >
             <option value="">Equipo (opc.)</option>
             {devices.map((d) => (
@@ -801,26 +803,24 @@ export function ServicesPage({
                 {d.display_name || d.hostname}
               </option>
             ))}
-          </select>
-          <input
+          </Select>
+          <TextInput
             type="date"
+            aria-label="Desde"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field"
+            className="!w-auto"
           />
-          <input
+          <TextInput
             type="date"
+            aria-label="Hasta"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="h-9 px-2 rounded-lg text-xs input-field"
+            className="!w-auto"
           />
-          <button
-            type="button"
-            onClick={() => load()}
-            className="h-9 px-3 rounded-lg btn-secondary text-xs cursor-pointer"
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={() => load()}>
             Filtrar
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -869,32 +869,34 @@ export function ServicesPage({
                 {canOperate && (
                   <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex gap-2">
                     {row.status === 'open' && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="md"
+                        className="flex-1"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleQuickStatus(row.id, 'in_progress');
                         }}
-                        className="flex-1 h-11 rounded-xl text-[11px] font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5" />
                         Iniciar
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="md"
+                      className={row.status === 'open' ? 'w-11 shrink-0' : 'flex-1'}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDelete(row.id);
                       }}
-                      className={`${row.status === 'open' ? 'h-11 w-11' : 'flex-1 h-11'} rounded-xl btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer text-rose-500`}
                       aria-label="Eliminar"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      {row.status !== 'open' && (
-                        <span className="text-[11px] font-medium">Eliminar</span>
-                      )}
-                    </button>
+                      {row.status !== 'open' && <span>Eliminar</span>}
+                    </Button>
                   </div>
                 )}
               </DataCard>
@@ -1024,34 +1026,28 @@ export function ServicesPage({
         title="Filtros de tickets"
         footer={
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={clearListFilters}
-              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" className="flex-1" onClick={clearListFilters}>
               Limpiar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="md"
+              className="flex-1"
               onClick={() => {
                 load();
                 setFiltersOpen(false);
               }}
-              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
             >
               Aplicar
-            </button>
+            </Button>
           </div>
         }
       >
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Categoría
-          </div>
-          <select
+        <Field label="Categoría">
+          <Select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
           >
             <option value="all">Todas</option>
             {CATEGORIES.map((c) => (
@@ -1059,16 +1055,12 @@ export function ServicesPage({
                 {CATEGORY_LABELS[c]}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Prioridad
-          </div>
-          <select
+          </Select>
+        </Field>
+        <Field label="Prioridad">
+          <Select
             value={filterPriority}
             onChange={(e) => setFilterPriority(e.target.value)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
           >
             <option value="all">Todas</option>
             {PRIORITIES.map((p) => (
@@ -1076,33 +1068,22 @@ export function ServicesPage({
                 {PRIORITY_LABELS[p]}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Estado
-          </div>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
-          >
+          </Select>
+        </Field>
+        <Field label="Estado">
+          <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
             <option value="all">Todos</option>
             {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABELS[s]}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Asignado
-          </div>
-          <select
+          </Select>
+        </Field>
+        <Field label="Asignado">
+          <Select
             value={filterAssignee}
             onChange={(e) => setFilterAssignee(e.target.value)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
           >
             <option value="all">Todos</option>
             {operators.map((op) => (
@@ -1110,48 +1091,33 @@ export function ServicesPage({
                 {op.full_name}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Equipo
-          </div>
-          <select
-            value={filterDevice}
-            onChange={(e) => setFilterDevice(e.target.value)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
-          >
+          </Select>
+        </Field>
+        <Field label="Equipo">
+          <Select value={filterDevice} onChange={(e) => setFilterDevice(e.target.value)}>
             <option value="">Cualquiera</option>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.display_name || d.hostname}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </Field>
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-              Desde
-            </div>
-            <input
+          <Field label="Desde">
+            <TextInput
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl text-xs input-field"
             />
-          </div>
-          <div>
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-              Hasta
-            </div>
-            <input
+          </Field>
+          <Field label="Hasta">
+            <TextInput
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl text-xs input-field"
             />
-          </div>
+          </Field>
         </div>
       </FilterSheet>
 
@@ -1249,39 +1215,38 @@ export function ServicesPage({
 
                   {canOperate && (
                     <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(detail)}
-                        className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
-                      >
+                      <Button type="button" variant="secondary" size="md" onClick={() => openEdit(detail)}>
                         Editar
-                      </button>
+                      </Button>
                       {detail.status !== 'in_progress' && detail.status !== 'closed' && (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="md"
                           onClick={() => handleQuickStatus(detail.id, 'in_progress')}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                         >
                           En progreso
-                        </button>
+                        </Button>
                       )}
                       {detail.status !== 'closed' && (
-                        <button
+                        <Button
                           type="button"
+                          variant="primary"
+                          size="md"
                           onClick={() => handleQuickStatus(detail.id, 'closed')}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-primary text-xs cursor-pointer touch-manipulation"
                         >
                           Cerrar
-                        </button>
+                        </Button>
                       )}
                       {detail.device_id && onSelectDevice && (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="md"
                           onClick={() => onSelectDevice(detail.device_id!)}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs cursor-pointer touch-manipulation"
                         >
                           Ver equipo
-                        </button>
+                        </Button>
                       )}
                     </div>
                   )}
@@ -1361,22 +1326,24 @@ export function ServicesPage({
 
                     {canOperate && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
+                        <Select
+                          aria-label="Tipo de evidencia"
                           value={uploadKind}
                           onChange={(e) => setUploadKind(e.target.value as ServiceMediaKind)}
-                          className="h-11 md:h-8 px-2 rounded-xl md:rounded-lg text-xs input-field"
+                          className="!w-fit"
                         >
                           {(Object.keys(KIND_LABELS) as ServiceMediaKind[]).map((k) => (
                             <option key={k} value={k}>
                               {KIND_LABELS[k]}
                             </option>
                           ))}
-                        </select>
-                        <input
+                        </Select>
+                        <TextInput
                           value={uploadCaption}
                           onChange={(e) => setUploadCaption(e.target.value)}
                           placeholder="Leyenda"
-                          className="h-11 md:h-8 px-2 rounded-xl md:rounded-lg text-xs input-field flex-1 min-w-[120px]"
+                          aria-label="Leyenda"
+                          className="!w-auto flex-1 min-w-[120px]"
                         />
                         <input
                           ref={fileRef}
@@ -1386,11 +1353,12 @@ export function ServicesPage({
                           className="hidden"
                           onChange={(e) => handleUpload(e.target.files)}
                         />
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="md"
                           disabled={uploading}
                           onClick={() => fileRef.current?.click()}
-                          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {uploading ? (
                             <Upload className="w-3.5 h-3.5 animate-pulse" />
@@ -1398,7 +1366,7 @@ export function ServicesPage({
                             <ImagePlus className="w-3.5 h-3.5" />
                           )}
                           Subir
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </section>
@@ -1429,19 +1397,21 @@ export function ServicesPage({
                       ))}
                     </div>
                     <form onSubmit={handleComment} className="mt-3 flex gap-2">
-                      <input
+                      <TextInput
                         value={commentBody}
                         onChange={(e) => setCommentBody(e.target.value)}
                         placeholder="Escribe una actualización…"
-                        className="flex-1 h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-sm input-field"
+                        aria-label="Escribe una actualización"
+                        className="flex-1 min-w-0"
                       />
-                      <button
+                      <Button
                         type="submit"
+                        variant="primary"
+                        size="md"
                         disabled={commentSaving || !commentBody.trim()}
-                        className="h-11 md:h-9 px-3 rounded-xl md:rounded-lg btn-primary text-xs cursor-pointer"
                       >
                         Enviar
-                      </button>
+                      </Button>
                     </form>
                   </section>
                 </>
@@ -1458,125 +1428,110 @@ export function ServicesPage({
       >
         <form onSubmit={handleSave} className="space-y-3">
           <Field label="Título">
-            <input
+            <TextInput
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ej. Impresora de caja no conecta"
-              className="w-full h-9 px-3 rounded-lg text-sm input-field"
             />
           </Field>
           <Field label="Descripción">
-            <textarea
+            <TextTextarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
-              className="w-full px-3 py-2 rounded-lg text-sm input-field resize-y min-h-[96px]"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Categoría">
-              <select
+              <Select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ServiceCategory)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {CATEGORY_LABELS[c]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Prioridad">
-              <select
+              <Select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as ServicePriority)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {PRIORITY_LABELS[p]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Estado">
-              <select
+              <Select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ServiceStatus)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               >
                 {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
                   <option key={s} value={s}>
                     {STATUS_LABELS[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Tipo técnico">
-              <select
+              <Select
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value as ServiceType)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               >
                 {(Object.keys(SERVICE_TYPE_LABELS) as ServiceType[]).map((t) => (
                   <option key={t} value={t}>
                     {SERVICE_TYPE_LABELS[t]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
-            <Field label="Área / departamento">
-              <input
-                list="service-departments"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                placeholder="Caja, Contabilidad…"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
-              />
+            <div className="min-w-0">
+              <Field label="Área / departamento">
+                <TextInput
+                  list="service-departments"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder="Caja, Contabilidad…"
+                />
+              </Field>
               <datalist id="service-departments">
                 {SERVICE_DEPARTMENTS.map((d) => (
                   <option key={d} value={d} />
                 ))}
               </datalist>
-            </Field>
+            </div>
             <Field label="Ubicación">
-              <input
+              <TextInput
                 value={locationText}
                 onChange={(e) => setLocationText(e.target.value)}
                 placeholder="Piso 2, torre…"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               />
             </Field>
             <Field label="Solicitante">
-              <input
+              <TextInput
                 value={requesterName}
                 onChange={(e) => setRequesterName(e.target.value)}
                 placeholder="Nombre"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               />
             </Field>
             <Field label="Asignar a">
-              <select
-                value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
-              >
+              <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
                 <option value="">Sin asignar</option>
                 {operators.map((op) => (
                   <option key={op.id} value={op.id}>
                     {op.full_name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
-            <Field label="Equipo (opcional)">
-              <select
-                value={deviceId}
-                onChange={(e) => setDeviceId(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
-              >
+            <Field label="Equipo" optional>
+              <Select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
                 <option value="">Sin vincular</option>
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -1584,51 +1539,40 @@ export function ServicesPage({
                     {d.ip_address ? ` (${d.ip_address})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Técnico / realizador">
-              <input
+              <TextInput
                 value={performedBy}
                 onChange={(e) => setPerformedBy(e.target.value)}
                 placeholder="Nombre"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               />
             </Field>
             <Field label="Fecha / hora">
-              <input
+              <TextInput
                 type="datetime-local"
                 value={performedAt}
                 onChange={(e) => setPerformedAt(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
               />
             </Field>
             {status === 'scheduled' && (
               <Field label="Programado para">
-                <input
+                <TextInput
                   type="datetime-local"
                   required
                   value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg text-sm input-field"
                 />
               </Field>
             )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="h-9 px-3 rounded-lg btn-secondary text-xs cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => setFormOpen(false)}>
               Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="h-9 px-4 rounded-lg btn-primary text-xs font-medium cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={saving}>
               {saving ? 'Guardando…' : editing ? 'Guardar' : 'Crear'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
@@ -1745,14 +1689,5 @@ function Meta({ label, value }: { label: string; value: string }) {
       </div>
       <div className="text-[var(--text-primary)]">{value}</div>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-[11px] font-medium text-[var(--text-secondary)]">{label}</span>
-      {children}
-    </label>
   );
 }

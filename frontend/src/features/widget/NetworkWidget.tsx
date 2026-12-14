@@ -8,6 +8,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Moon as MoonIcon, Sun as SunIcon } from 'lucide';
+import { Button } from '../../components/ui/Button';
 import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import type { DeviceDto, FleetOverview, IncidentDto } from '../../types';
 import { formatRelativeTime } from '../../components/ui/Primitives';
@@ -154,31 +155,42 @@ export function NetworkWidget({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-8 px-0"
             onClick={() => void toggleFullscreen()}
             title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa / TV'}
-            className="h-7 w-7 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
+            aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
           >
             {isFullscreen ? (
               <Minimize2 className="w-3.5 h-3.5" />
             ) : (
               <Maximize2 className="w-3.5 h-3.5" />
             )}
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="!hidden sm:!inline-flex"
             onClick={() => setExpanded((v) => !v)}
             title={expanded ? 'Vista compacta' : 'Vista ampliada'}
-            className="h-7 px-2 rounded-lg btn-secondary text-[10px] font-medium cursor-pointer hidden sm:inline-flex items-center"
           >
             {expanded ? 'Compacto' : 'Ampliar'}
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-8 px-0"
             onClick={onToggleDark}
             title="Cambiar tema"
-            className="h-7 w-7 rounded-lg btn-secondary flex items-center justify-center cursor-pointer"
+            aria-label="Cambiar tema"
           >
             <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
-          </button>
+          </Button>
           <a
             href="/"
             target="_blank"

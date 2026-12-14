@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { Filter, X } from 'lucide-react';
+import { useOverlayBehavior } from './overlayBehavior';
+import { Button } from './Button';
 
 /** Minimum touch target for primary mobile controls. */
 export const TOUCH_TARGET =
@@ -97,45 +99,47 @@ export function FilterSheet({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useOverlayBehavior(open, onClose, panelRef);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center no-print md:hidden">
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+    <div className="fixed inset-0 z-50 flex items-end justify-center no-print md:hidden">
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/40 backdrop-blur-[2px] cursor-default border-0 p-0"
+        aria-label="Cerrar filtros"
         onClick={onClose}
-        aria-hidden
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="relative z-10 w-full sm:max-w-md max-h-[min(88dvh,640px)] flex flex-col rounded-t-[20px] sm:rounded-2xl surface-elevated pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+        aria-labelledby="filter-sheet-title"
+        tabIndex={-1}
+        className="relative z-10 w-full max-h-[min(88dvh,640px)] flex flex-col rounded-t-[var(--radius-sheet)] surface-elevated pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none"
       >
-        <div className="sm:hidden shrink-0 flex justify-center pt-2.5" aria-hidden>
+        <div className="shrink-0 flex justify-center pt-2.5" aria-hidden>
           <span className="sheet-handle" />
         </div>
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-hairline)]">
-          <h3 className="text-[17px] font-semibold tracking-tight leading-tight">{title}</h3>
+          <h3
+            id="filter-sheet-title"
+            className="text-[var(--text-title)] font-semibold tracking-tight leading-tight"
+          >
+            {title}
+          </h3>
           <button
             type="button"
             onClick={onClose}
-            className={`${TOUCH_TARGET} h-11 w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer`}
+            className={`${TOUCH_TARGET} h-11 w-11 rounded-[var(--radius-panel)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer`}
             aria-label="Cerrar filtros"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 text-xs [&_label]:text-xs">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 text-[var(--text-label)] [&_label]:text-[var(--text-label)]">
           {children}
         </div>
         {footer != null && (
@@ -158,10 +162,11 @@ export function FilterTriggerButton({
   label?: string;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="secondary"
       onClick={onClick}
-      className="md:hidden h-11 px-3.5 rounded-xl btn-secondary text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer shrink-0 touch-manipulation"
+      className="md:hidden shrink-0"
     >
       <Filter className="w-3.5 h-3.5" />
       {label}
@@ -170,7 +175,7 @@ export function FilterTriggerButton({
           {activeCount}
         </span>
       )}
-    </button>
+    </Button>
   );
 }
 

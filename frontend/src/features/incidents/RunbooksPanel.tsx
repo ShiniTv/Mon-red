@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { DeviceType, RunbookDto, RunbookStep } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Primitives';
 
 const INCIDENT_TYPES = [
@@ -134,14 +136,10 @@ export function RunbooksPanel({
           El más específico gana: tipo de incidente y de equipo, luego solo el incidente, luego solo el equipo, luego la guía general.
         </p>
         {isAdmin && (
-          <button
-            type="button"
-            onClick={startCreate}
-            className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0 touch-manipulation"
-          >
+          <Button type="button" variant="primary" size="md" className="shrink-0" onClick={startCreate}>
             <Plus className="w-3.5 h-3.5" />
             Nuevo
-          </button>
+          </Button>
         )}
       </div>
       <div className="flex-1 min-h-0 overflow-auto space-y-2">
@@ -158,22 +156,20 @@ export function RunbooksPanel({
               </div>
               {isAdmin && (
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => startEdit(row)}
-                    className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg text-xs font-medium btn-secondary cursor-pointer touch-manipulation"
-                  >
+                  <Button type="button" variant="secondary" size="md" onClick={() => startEdit(row)}>
                     Editar
-                  </button>
+                  </Button>
                   {!row.is_builtin && (
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="md"
                       onClick={() => remove(row)}
-                      className="h-11 w-11 md:h-8 md:w-8 rounded-xl md:rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer touch-manipulation"
                       aria-label="Eliminar procedimiento"
+                      className="w-11 md:w-8 shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -196,43 +192,36 @@ export function RunbooksPanel({
         title={editing ? 'Editar procedimiento' : 'Nuevo procedimiento'}
         footer={
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="h-8 px-3 rounded-lg text-xs btn-secondary cursor-pointer">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(false)}>
               Cancelar
-            </button>
-            <button
-              type="submit"
-              form="runbook-form"
-              disabled={saving}
-              className="h-8 px-3 rounded-lg text-xs btn-primary cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" form="runbook-form" variant="primary" size="sm" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar'}
-            </button>
+            </Button>
           </div>
         }
       >
         <form id="runbook-form" onSubmit={save} className="space-y-3">
-          <input
+          <TextInput
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre"
-            className="w-full h-9 px-3 rounded-lg text-sm input-field"
-          />
+            placeholder="Nombre" aria-label="Nombre" />
           <div className="grid grid-cols-2 gap-2">
-            <select value={incidentType} onChange={(e) => setIncidentType(e.target.value)} className="h-9 px-2 rounded-lg text-xs input-field">
+            <Select value={incidentType} onChange={(e) => setIncidentType(e.target.value)} aria-label="Tipo de incidente">
               {INCIDENT_TYPES.map((t) => (
                 <option key={t.id || 'any-inc'} value={t.id}>
                   {t.label}
                 </option>
               ))}
-            </select>
-            <select value={deviceType} onChange={(e) => setDeviceType(e.target.value)} className="h-9 px-2 rounded-lg text-xs input-field">
+            </Select>
+            <Select value={deviceType} onChange={(e) => setDeviceType(e.target.value)} aria-label="Tipo de equipo">
               {DEVICE_TYPES.map((t) => (
                 <option key={t.id || 'any-dev'} value={t.id}>
                   {t.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
@@ -241,23 +230,21 @@ export function RunbooksPanel({
           <div className="space-y-2">
             {steps.map((step, index) => (
               <div key={index} className="space-y-1.5 p-2 rounded-lg border border-[var(--border-hairline)]">
-                <input
+                <TextInput
                   value={step.title}
                   onChange={(e) =>
                     setSteps((prev) => prev.map((s, i) => (i === index ? { ...s, title: e.target.value } : s)))
                   }
                   placeholder={`Paso ${index + 1}`}
-                  className="w-full h-8 px-2 rounded-lg text-xs input-field"
+                  aria-label={`Paso ${index + 1}`}
                 />
-                <textarea
+                <TextTextarea
                   value={step.detail}
                   onChange={(e) =>
                     setSteps((prev) => prev.map((s, i) => (i === index ? { ...s, detail: e.target.value } : s)))
                   }
                   rows={2}
-                  placeholder="Qué mirar y qué hacer"
-                  className="w-full px-2 py-1.5 rounded-lg text-xs input-field"
-                />
+                  placeholder="Qué mirar y qué hacer" aria-label="Qué mirar y qué hacer" />
               </div>
             ))}
             <button

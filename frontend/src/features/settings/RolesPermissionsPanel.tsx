@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Shield, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { PermissionDef, RoleDto } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Primitives';
 
 export function RolesPermissionsPanel({
@@ -112,31 +114,31 @@ export function RolesPermissionsPanel({
             </p>
           </div>
         </div>
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="md"
           onClick={() => {
             setCreating(true);
             setName('');
             setDescription('');
             setPermissions(['app.staff']);
           }}
-          className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           Nuevo rol
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-3">
         <label className="lg:hidden block">
           <span className="sr-only">Rol</span>
-          <select
+          <Select
             value={selectedKey ?? ''}
             onChange={(e) => {
               const role = roles.find((r) => r.key === e.target.value);
               if (role) selectRole(role);
             }}
-            className="w-full h-11 px-3 rounded-xl text-[15px] input-field select-field"
             aria-label="Rol"
           >
             {roles.map((role) => (
@@ -146,7 +148,7 @@ export function RolesPermissionsPanel({
                 {` (${role.user_count})`}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <div className="hidden lg:block surface-card rounded-2xl p-2 space-y-1">
           <div className="flex flex-col gap-1 min-w-0">
@@ -174,22 +176,12 @@ export function RolesPermissionsPanel({
         {selected && (
           <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Nombre</span>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Descripción</span>
-                <input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
-                />
-              </label>
+              <Field label="Nombre">
+                <TextInput value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <Field label="Descripción">
+                <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
+              </Field>
             </div>
 
             <div className="space-y-3 max-h-[52vh] overflow-y-auto pr-1">
@@ -220,23 +212,25 @@ export function RolesPermissionsPanel({
 
             <div className="flex flex-wrap justify-end gap-2">
               {!selected.is_system && (
-                <button
+                <Button
                   type="button"
+                  variant="danger"
+                  size="md"
                   onClick={remove}
-                  className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs btn-secondary text-rose-500 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Eliminar
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 disabled={saving}
                 onClick={save}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary cursor-pointer"
               >
                 {saving ? 'Guardando…' : 'Guardar permisos'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -264,20 +258,22 @@ export function RolesPermissionsPanel({
             }
           }}
         >
-          <input
-            required
-            minLength={2}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre del rol"
-            className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
-          />
-          <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Descripción"
-            className="w-full h-11 md:h-9 px-3 rounded-xl md:rounded-lg text-xs input-field"
-          />
+          <Field label="Nombre">
+            <TextInput
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nombre del rol"
+            />
+          </Field>
+          <Field label="Descripción" optional>
+            <TextInput
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Descripción"
+            />
+          </Field>
           <div className="max-h-64 overflow-y-auto space-y-1">
             {catalog.map((item) => (
               <label
@@ -295,20 +291,22 @@ export function RolesPermissionsPanel({
             ))}
           </div>
           <div className="flex justify-end gap-2 pt-1">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={() => setCreating(false)}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs btn-secondary cursor-pointer"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
               disabled={saving}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary cursor-pointer"
             >
               {saving ? 'Creando…' : 'Crear rol'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

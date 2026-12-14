@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { DeviceDto, DeviceStatus, DeviceType } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   DeviceTypeBadge,
@@ -165,21 +167,15 @@ export function DevicesPage({
         actions={
           canOperate ? (
             <>
-              <button
-                onClick={() => setImportOpen(true)}
-                className="h-11 md:h-8 px-3 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(true)}>
                 <Upload className="w-3.5 h-3.5" />
                 <span className="hidden xs:inline sm:inline">Importar CSV</span>
                 <span className="sm:hidden">CSV</span>
-              </button>
-              <button
-                onClick={onNewDevice}
-                className="h-11 md:h-8 px-3.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              </Button>
+              <Button type="button" variant="primary" size="md" onClick={onNewDevice}>
                 <Plus className="w-3.5 h-3.5" />
                 Registrar
-              </button>
+              </Button>
             </>
           ) : undefined
         }
@@ -189,11 +185,11 @@ export function DevicesPage({
       <div className="shrink-0 flex md:hidden items-center gap-2">
         <div className="relative flex-1 min-w-0">
           <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
+          <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar nombre, IP, sede..."
-            className="w-full h-11 pl-8 pr-3 rounded-xl text-xs input-field"
+            className="!pl-8" aria-label="Buscar nombre, IP, sede..."
           />
         </div>
         <FilterTriggerButton
@@ -267,17 +263,17 @@ export function DevicesPage({
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">
             <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filtrar nombre, IP, sede, área..."
-              className="w-full h-8 pl-8 pr-3 rounded-lg text-xs input-field"
+              className="!pl-8" aria-label="Filtrar nombre, IP, sede, área..."
             />
           </div>
-          <select
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | DeviceStatus)}
-            className="h-8 px-2.5 rounded-lg text-xs input-field"
+            className="!w-auto" aria-label="Estado"
           >
             <option value="all">Todos los estados</option>
             <option value="online">Online</option>
@@ -285,7 +281,7 @@ export function DevicesPage({
             <option value="offline">Offline</option>
             <option value="unreachable">Inalcanzable</option>
             <option value="maintenance">Mantenimiento</option>
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -327,43 +323,50 @@ export function DevicesPage({
                       </div>
                     </div>
                     {canOperate && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="md"
+                        className="w-11 shrink-0 px-0"
                         onClick={(e) => {
                           e.stopPropagation();
                           setActionDeviceId(d.id);
                         }}
-                        className="h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer shrink-0"
                         aria-label="Acciones"
                       >
                         <MoreHorizontal className="w-4 h-4" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {canOperate && primaryRemote && (
                     <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex gap-2">
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="md"
+                        className="flex-1"
                         onClick={(e) => {
                           e.stopPropagation();
                           onQuickRemote(d, primaryRemote.tool);
                         }}
-                        className="flex-1 h-10 rounded-xl text-[11px] font-medium btn-secondary inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         {primaryRemote.label}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="md"
+                        className="w-11 shrink-0 px-0"
                         onClick={(e) => {
                           e.stopPropagation();
                           onQuickPing(d.id);
                         }}
-                        className="h-10 w-10 rounded-xl btn-secondary inline-flex items-center justify-center cursor-pointer"
                         title="Verificar ahora"
+                        aria-label="Verificar ahora"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </DataCard>
@@ -459,23 +462,29 @@ export function DevicesPage({
                       >
                         <div className="inline-flex items-center gap-1.5">
                           {canOperate && primaryRemote && (
-                            <button
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => onQuickRemote(d, primaryRemote.tool)}
                               title={`Conectar vía ${primaryRemote.label}`}
-                              className="h-7 px-2.5 rounded-md text-[11px] font-medium btn-secondary inline-flex items-center gap-1 cursor-pointer"
                             >
                               <ExternalLink className="w-3 h-3" />
                               {primaryRemote.label}
-                            </button>
+                            </Button>
                           )}
                           {canOperate && (
-                            <button
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              className="w-8 px-0"
                               onClick={() => onQuickPing(d.id)}
                               title="Verificar ahora"
-                              className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center cursor-pointer"
+                              aria-label="Verificar ahora"
                             >
                               <RefreshCw className="w-3 h-3" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -494,23 +503,27 @@ export function DevicesPage({
         title="Filtros de equipos"
         footer={
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
+              className="flex-1"
               onClick={() => {
                 setTypeFilter('all');
                 setStatusFilter('all');
               }}
-              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
             >
               Limpiar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="md"
+              className="flex-1"
               onClick={() => setFiltersOpen(false)}
-              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
             >
               Aplicar
-            </button>
+            </Button>
           </div>
         }
       >
@@ -529,30 +542,23 @@ export function DevicesPage({
               }
               const active = typeFilter === f.id;
               return (
-                <button
+                <Button
                   key={f.id}
                   type="button"
+                  size="md"
+                  variant={active ? 'primary' : 'secondary'}
                   onClick={() => setTypeFilter(f.id)}
-                  className={`h-10 px-3 rounded-xl text-xs font-medium cursor-pointer ${
-                    active
-                      ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                      : 'btn-secondary'
-                  }`}
                 >
                   {f.label} ({count})
-                </button>
+                </Button>
               );
             })}
           </div>
         </div>
-        <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
-            Estado
-          </div>
-          <select
+        <Field label="Estado">
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | DeviceStatus)}
-            className="w-full h-11 px-3 rounded-xl text-xs input-field"
           >
             <option value="all">Todos los estados</option>
             <option value="online">Online</option>
@@ -560,8 +566,8 @@ export function DevicesPage({
             <option value="offline">Offline</option>
             <option value="unreachable">Inalcanzable</option>
             <option value="maintenance">Mantenimiento</option>
-          </select>
-        </div>
+          </Select>
+        </Field>
       </FilterSheet>
 
       {/* Mobile overflow actions */}
@@ -572,40 +578,46 @@ export function DevicesPage({
       >
         {actionDevice && (
           <div className="space-y-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
+              className="w-full"
               onClick={() => {
                 onSelectDevice(actionDevice.id);
                 setActionDeviceId(null);
               }}
-              className="w-full h-11 rounded-xl btn-secondary text-xs font-medium cursor-pointer"
             >
               Ver ficha
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
+              className="w-full"
               onClick={() => {
                 onQuickPing(actionDevice.id);
                 setActionDeviceId(null);
               }}
-              className="w-full h-11 rounded-xl btn-secondary text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Verificar ahora
-            </button>
+            </Button>
             {primaryRemoteFor(actionDevice) && (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
+                className="w-full"
                 onClick={() => {
                   const r = primaryRemoteFor(actionDevice)!;
                   onQuickRemote(actionDevice, r.tool);
                   setActionDeviceId(null);
                 }}
-                className="w-full h-11 rounded-xl btn-primary text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 {primaryRemoteFor(actionDevice)!.label}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -636,12 +648,12 @@ export function DevicesPage({
               Cargar plantilla de ejemplo
             </button>
           </div>
-          <textarea
+          <TextTextarea
             rows={8}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
             placeholder={SAMPLE_CSV}
-            className="w-full p-3 rounded-lg text-xs font-mono-num input-field"
+            className="font-mono-num" aria-label="Contenido CSV"
           />
           {importErrors.length > 0 && (
             <div className="callout callout-danger text-xs space-y-1 max-h-32 overflow-y-auto">
@@ -651,20 +663,12 @@ export function DevicesPage({
             </div>
           )}
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setImportOpen(false)}
-              className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-xs btn-secondary cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(false)}>
               Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={importing || !csvText.trim()}
-              className="h-11 md:h-9 px-4 rounded-xl md:rounded-lg text-xs btn-primary cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={importing || !csvText.trim()}>
               {importing ? 'Importando...' : 'Importar equipos'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

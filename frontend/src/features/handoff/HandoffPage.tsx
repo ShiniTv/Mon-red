@@ -7,6 +7,7 @@ import {
   formatDateTime,
   formatRelativeTime,
 } from '../../components/ui/Primitives';
+import { Button } from '../../components/ui/Button';
 import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
 import { SlaBadge } from '../incidents/SlaBadge';
 
@@ -191,20 +192,22 @@ export function HandoffPage({
                       />
                     </div>
                     <div className="flex flex-wrap gap-1.5 shrink-0">
-                      <button
+                      <Button
                         type="button"
+                        variant="primary"
+                        size="md"
                         onClick={() => onSelectIncident(inc.id)}
-                        className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs font-medium btn-primary cursor-pointer"
                       >
                         Abrir incidente
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="md"
                         onClick={() => onSelectDevice(inc.device_id)}
-                        className="h-11 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                       >
                         Ficha equipo
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </DataCard>

@@ -25,6 +25,8 @@ import type {
   OnDutyOperator,
   OperatorRow,
 } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   formatDateTime,
@@ -476,33 +478,28 @@ export function IncidentsPage({
 
   function renderIncidentActions(inc: IncidentDto, mobile: boolean) {
     if (!canOperate || inc.status === 'resolved') return null;
-    const btn = mobile
-      ? 'h-11 px-3 rounded-xl text-xs font-medium cursor-pointer'
-      : 'h-8 px-3 rounded-lg text-xs font-medium cursor-pointer';
+    const size = mobile ? 'md' : 'sm';
     return (
       <div className={`flex flex-wrap items-center gap-2 ${mobile ? '' : 'justify-end'}`}>
         {!inc.assigned_to && (
-          <button onClick={() => handleAction(inc, 'claim')} className={`${btn} btn-primary`}>
+          <Button variant="primary" size={size} onClick={() => handleAction(inc, 'claim')}>
             Me lo llevo
-          </button>
+          </Button>
         )}
         {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
-          <button onClick={() => handleAction(inc, 'unassign')} className={`${btn} btn-secondary`}>
+          <Button variant="secondary" size={size} onClick={() => handleAction(inc, 'unassign')}>
             Soltar
-          </button>
+          </Button>
         )}
         {inc.status === 'open' && (
-          <button onClick={() => handleAction(inc, 'acknowledge')} className={`${btn} btn-secondary`}>
+          <Button variant="secondary" size={size} onClick={() => handleAction(inc, 'acknowledge')}>
             Acusar recibo
-          </button>
+          </Button>
         )}
-        <button
-          onClick={() => handleAction(inc, 'resolve')}
-          className={`${btn} btn-primary inline-flex items-center gap-1`}
-        >
+        <Button variant="primary" size={size} onClick={() => handleAction(inc, 'resolve')}>
           <Check className="w-3.5 h-3.5" />
           Resolver
-        </button>
+        </Button>
       </div>
     );
   }
@@ -710,13 +707,10 @@ export function IncidentsPage({
               Credenciales cifradas AES-256-GCM. WhatsApp vía whatsapp-web.js (puente local), Telegram, webhooks y SMTP HTML.
             </p>
             {isAdmin && (
-              <button
-                onClick={openCreateChannel}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-              >
+              <Button variant="primary" size="md" onClick={openCreateChannel}>
                 <Plus className="w-3.5 h-3.5" />
                 Añadir canal
-              </button>
+              </Button>
             )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 min-h-0 overflow-auto content-start">
@@ -758,33 +752,27 @@ export function IncidentsPage({
                     </div>
                     {isAdmin && (
                       <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
-                        <button
-                          onClick={() => openEditChannel(ch)}
-                          className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
-                        >
+                        <Button variant="secondary" size="sm" onClick={() => openEditChannel(ch)}>
                           <Pencil className="w-3 h-3" />
                           Editar
-                        </button>
-                        <button
-                          onClick={() => handleToggleChannel(ch)}
-                          className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
-                        >
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => handleToggleChannel(ch)}>
                           {ch.is_enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                           {ch.is_enabled ? 'Pausar' : 'Activar'}
-                        </button>
-                        <button
-                          onClick={() => handleTestChannel(ch.id)}
-                          className="h-7 px-2.5 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer"
-                        >
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => handleTestChannel(ch.id)}>
                           <Send className="w-3 h-3" />
                           Probar
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
                           onClick={() => handleDeleteChannel(ch.id)}
-                          className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                          aria-label="Eliminar canal"
+                          className="w-8 shrink-0"
                         >
                           <Trash2 className="w-3 h-3" />
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -811,7 +799,10 @@ export function IncidentsPage({
               </span>
             </p>
             {isAdmin && (
-              <button
+              <Button
+                variant="primary"
+                size="md"
+                className="shrink-0"
                 onClick={() => {
                   setTplEvent('service_ticket');
                   setTplCategory('');
@@ -822,11 +813,10 @@ export function IncidentsPage({
                   setTplEnabled(true);
                   setTemplateModal(true);
                 }}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0 touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nueva / editar
-              </button>
+              </Button>
             )}
           </div>
           <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
@@ -855,13 +845,15 @@ export function IncidentsPage({
                     </pre>
                   </div>
                   {isAdmin && (
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="shrink-0"
                       onClick={() => openEditTemplate(t)}
-                      className="h-7 px-2 rounded-md text-[11px] btn-secondary inline-flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3 h-3" />
                       Editar
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))
@@ -878,17 +870,18 @@ export function IncidentsPage({
               Base anti-abuso: fallas high+, seguridad high+, tickets/mantenimiento. WhatsApp = canal de acción, no espejo de toda la UI.
             </p>
             {isAdmin && (
-              <button
+              <Button
+                variant="primary"
+                size="md"
+                disabled={channels.length === 0}
                 onClick={() => {
                   setRChannelId(channels[0]?.id ?? '');
                   setRuleModal(true);
                 }}
-                disabled={channels.length === 0}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Nueva regla
-              </button>
+              </Button>
             )}
           </div>
           <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
@@ -906,9 +899,15 @@ export function IncidentsPage({
                     </div>
                   </div>
                   {isAdmin && (
-                    <button onClick={() => handleDeleteRule(r.id)} className="p-1.5 text-rose-500 cursor-pointer">
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleDeleteRule(r.id)}
+                      aria-label="Eliminar regla"
+                      className="w-8 shrink-0"
+                    >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))
@@ -921,13 +920,10 @@ export function IncidentsPage({
       {subTab === 'deliveries' && canOperate && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="shrink-0 flex justify-end">
-            <button
-              onClick={loadExtras}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
+            <Button variant="secondary" size="md" onClick={loadExtras}>
               <RefreshCw className="w-3.5 h-3.5" />
               Actualizar cola
-            </button>
+            </Button>
           </div>
 
           <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
@@ -1037,13 +1033,10 @@ export function IncidentsPage({
                 : onDuty.map((o) => `${o.full_name} (${o.shift_label})`).join(' · ')}
             </p>
             {isAdmin && (
-              <button
-                onClick={() => setShiftModal(true)}
-                className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-              >
+              <Button variant="primary" size="md" onClick={() => setShiftModal(true)}>
                 <Plus className="w-3.5 h-3.5" />
                 Nuevo turno
-              </button>
+              </Button>
             )}
           </div>
           <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
@@ -1068,7 +1061,11 @@ export function IncidentsPage({
                     </div>
                   </div>
                   {isAdmin && (
-                    <button
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      aria-label="Eliminar turno"
+                      className="w-8 shrink-0"
                       onClick={async () => {
                         if (!window.confirm('¿Eliminar este turno?')) return;
                         try {
@@ -1079,10 +1076,9 @@ export function IncidentsPage({
                           onToast(err instanceof Error ? err.message : 'Error', 'error');
                         }
                       }}
-                      className="p-1.5 text-rose-500 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))
@@ -1097,13 +1093,10 @@ export function IncidentsPage({
             <p className="text-xs text-[var(--text-muted)]">
               Silencia sondas durante la ventana y, si está activado, avisa a los canales al iniciar y al terminar.
             </p>
-            <button
-              onClick={() => setMwModal(true)}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer touch-manipulation"
-            >
+            <Button variant="primary" size="md" onClick={() => setMwModal(true)}>
               <Plus className="w-3.5 h-3.5" />
               Programar ventana
-            </button>
+            </Button>
           </div>
           <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
             {windows.length === 0 ? (
@@ -1121,9 +1114,15 @@ export function IncidentsPage({
                       {(w.notify_on_transition ?? 1) === 1 ? ' · notifica canales' : ' · sin aviso'}
                     </div>
                   </div>
-                  <button onClick={() => handleDeleteMw(w.id)} className="p-1.5 text-rose-500 cursor-pointer">
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => handleDeleteMw(w.id)}
+                    aria-label="Eliminar ventana"
+                    className="w-8 shrink-0"
+                  >
                     <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 </div>
               ))
             )}
@@ -1140,24 +1139,22 @@ export function IncidentsPage({
           {incidentTabs.map((tab) => {
             const active = subTab === tab.id;
             return (
-              <button
+              <Button
                 key={tab.id}
                 type="button"
+                variant={active ? 'primary' : 'secondary'}
+                size="md"
                 onClick={() => {
                   setSubTab(tab.id);
                   setSectionSheetOpen(false);
                 }}
-                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer inline-flex items-center justify-between gap-2 ${
-                  active
-                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                    : 'btn-secondary'
-                }`}
+                className="w-full !justify-between"
               >
                 <span>{tab.label}</span>
                 {tab.badge != null && tab.badge !== '' && (
                   <span className="font-mono-num text-xs opacity-80">{tab.badge}</span>
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -1169,23 +1166,27 @@ export function IncidentsPage({
         title="Filtros"
         footer={
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
+              className="flex-1"
               onClick={() => {
                 setFilter('active');
                 setOwnerFilter('all');
               }}
-              className="flex-1 h-11 rounded-xl btn-secondary text-xs cursor-pointer"
             >
               Limpiar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="md"
+              className="flex-1"
               onClick={() => setFiltersSheetOpen(false)}
-              className="flex-1 h-11 rounded-xl btn-primary text-xs cursor-pointer"
             >
               Aplicar
-            </button>
+            </Button>
           </div>
         }
       >
@@ -1201,18 +1202,16 @@ export function IncidentsPage({
                 { id: 'resolved' as const, label: 'Resueltos' },
               ] as const
             ).map((opt) => (
-              <button
+              <Button
                 key={opt.id}
                 type="button"
+                variant={filter === opt.id ? 'primary' : 'secondary'}
+                size="md"
                 onClick={() => setFilter(opt.id)}
-                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer ${
-                  filter === opt.id
-                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                    : 'btn-secondary'
-                }`}
+                className="w-full !justify-start"
               >
                 {opt.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -1228,18 +1227,16 @@ export function IncidentsPage({
                 { id: 'unassigned' as const, label: 'Sin dueño' },
               ] as const
             ).map((opt) => (
-              <button
+              <Button
                 key={opt.id}
                 type="button"
+                variant={ownerFilter === opt.id ? 'primary' : 'secondary'}
+                size="md"
                 onClick={() => setOwnerFilter(opt.id)}
-                className={`min-h-11 px-3 rounded-xl text-xs font-medium text-left cursor-pointer ${
-                  ownerFilter === opt.id
-                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                    : 'btn-secondary'
-                }`}
+                className="w-full !justify-start"
               >
                 {opt.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -1256,47 +1253,42 @@ export function IncidentsPage({
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleSaveChannel} className="space-y-4">
-          <div>
-            <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Nombre del canal</label>
-            <input required value={chName} onChange={(e) => setChName(e.target.value)} placeholder="Ej. Grupo TI WhatsApp / Guardia Telegram" className="w-full h-9 px-3 rounded-lg text-sm input-field" />
-          </div>
+          <Field label="Nombre del canal">
+            <TextInput required value={chName} onChange={(e) => setChName(e.target.value)} placeholder="Ej. Grupo TI WhatsApp / Guardia Telegram" />
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
-              <select
+            <Field label="Tipo">
+              <Select
                 value={chType}
                 disabled={!!editingChannelId}
                 onChange={(e) => setChType(e.target.value as typeof chType)}
-                className="w-full h-9 px-2 rounded-lg text-xs input-field disabled:opacity-60"
               >
                 <option value="telegram">Telegram Bot</option>
                 <option value="whatsapp">WhatsApp (whatsapp-web.js)</option>
                 <option value="webhook">Webhook (Teams/Slack)</option>
                 <option value="email">Correo SMTP HTML</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Criticidad mín.</label>
-              <select value={chCrit} onChange={(e) => setChCrit(e.target.value as Criticality)} className="w-full h-9 px-2 rounded-lg text-xs input-field">
+              </Select>
+            </Field>
+            <Field label="Criticidad mín.">
+              <Select value={chCrit} onChange={(e) => setChCrit(e.target.value as Criticality)}>
                 <option value="critical">Crítico</option>
                 <option value="high">Alto+</option>
                 <option value="warning">Alerta+</option>
                 <option value="normal">Todos</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Escalamiento</label>
-              <select value={chEsc} onChange={(e) => setChEsc(Number(e.target.value))} className="w-full h-9 px-2 rounded-lg text-xs input-field">
+              </Select>
+            </Field>
+            <Field label="Escalamiento">
+              <Select value={chEsc} onChange={(e) => setChEsc(Number(e.target.value))}>
                 <option value={1}>Nivel 1 (Inmediato)</option>
                 <option value={2}>Nivel 2 (Tras 10m)</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
           </div>
 
           {chType === 'telegram' && (
             <div className="space-y-3">
-              <input required value={botToken} onChange={(e) => setBotToken(e.target.value)} placeholder="Bot Token (123456:ABC...)" className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
-              <input required value={chatId} onChange={(e) => setChatId(e.target.value)} placeholder="Chat ID (-1001234567890)" className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
+              <TextInput required value={botToken} onChange={(e) => setBotToken(e.target.value)} placeholder="Bot Token (123456:ABC...)" className="font-mono-num" aria-label="Bot Token" />
+              <TextInput required value={chatId} onChange={(e) => setChatId(e.target.value)} placeholder="Chat ID (-1001234567890)" className="font-mono-num" aria-label="Chat ID" />
             </div>
           )}
 
@@ -1307,30 +1299,29 @@ export function IncidentsPage({
                 <span className="font-mono-num">http://127.0.0.1:3001/message/sendText/monred</span>.
                 Un canal por grupo (ej. «TI Guardia»).
               </p>
-              <input
+              <TextInput
                 required
                 value={waApiUrl}
                 onChange={(e) => setWaApiUrl(e.target.value)}
                 placeholder="http://127.0.0.1:3001/message/sendText/monred"
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num"
+                aria-label="URL del puente WhatsApp"
               />
-              <input
+              <TextInput
                 required={!editingChannelId}
                 value={waToken}
                 onChange={(e) => setWaToken(e.target.value)}
                 placeholder={editingChannelId ? 'API Key (dejar •••• para no cambiar)' : 'API Key del puente (.env)'}
-                className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                className="font-mono-num" aria-label="API Key"
               />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select
+                <Select
                   value={waDestKind}
-                  onChange={(e) => setWaDestKind(e.target.value as 'phone' | 'group')}
-                  className="h-9 px-2 rounded-lg text-xs input-field"
-                >
+                  onChange={(e) => setWaDestKind(e.target.value as 'phone' | 'group')} aria-label="Tipo de destino">
                   <option value="phone">Número</option>
                   <option value="group">Grupo</option>
-                </select>
-                <input
+                </Select>
+                <TextInput
                   required
                   value={waTo}
                   onChange={(e) => setWaTo(e.target.value)}
@@ -1339,48 +1330,49 @@ export function IncidentsPage({
                       ? 'JID grupo (ej. 120363...@g.us)'
                       : 'Teléfono E.164 (ej. 584141234567)'
                   }
-                  className="sm:col-span-2 h-9 px-3 rounded-lg text-xs font-mono-num input-field"
+                  className="sm:col-span-2 font-mono-num" aria-label="Destino WhatsApp"
                 />
               </div>
             </div>
           )}
 
           {chType === 'webhook' && (
-            <input required type="url" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://hooks.slack.com/services/..." className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field" />
+            <TextInput required type="url" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://hooks.slack.com/services/..." className="font-mono-num" aria-label="URL del webhook" />
           )}
 
           {chType === 'email' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input required value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.office365.com" className="h-9 px-3 rounded-lg text-xs input-field" />
+              <TextInput required value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.office365.com" aria-label="Servidor SMTP" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input type="number" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))} placeholder="587" className="h-9 px-2.5 rounded-lg text-xs font-mono-num input-field" />
-                <select value={smtpTls} onChange={(e) => setSmtpTls(e.target.value as typeof smtpTls)} className="h-9 px-2 rounded-lg text-xs input-field">
+                <TextInput type="number" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))} placeholder="587" className="font-mono-num" aria-label="Puerto SMTP" />
+                <Select value={smtpTls} onChange={(e) => setSmtpTls(e.target.value as typeof smtpTls)} aria-label="Cifrado SMTP">
                   <option value="starttls">STARTTLS</option>
                   <option value="tls">SMTPS (465)</option>
                   <option value="none">Relay LAN</option>
-                </select>
+                </Select>
               </div>
-              <input value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder="Usuario SMTP" className="h-9 px-3 rounded-lg text-xs input-field" />
-              <input type="password" value={smtpPass} onChange={(e) => setSmtpPass(e.target.value)} placeholder="Contraseña SMTP" className="h-9 px-3 rounded-lg text-xs input-field" />
-              <input required type="email" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} placeholder="Remitente (From)" className="h-9 px-3 rounded-lg text-xs input-field" />
-              <input required value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="Destinatarios (coma separados)" className="h-9 px-3 rounded-lg text-xs input-field" />
+              <TextInput value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder="Usuario SMTP" aria-label="Usuario SMTP" />
+              <TextInput type="password" value={smtpPass} onChange={(e) => setSmtpPass(e.target.value)} placeholder="Contraseña SMTP" aria-label="Contraseña SMTP" />
+              <TextInput required type="email" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} placeholder="Remitente (From)" aria-label="Remitente (From)" />
+              <TextInput required value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="Destinatarios (coma separados)" aria-label="Destinatarios (coma separados)" />
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={() => {
                 setChannelModal(false);
                 resetChannelForm();
               }}
-              className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer"
             >
               Cancelar
-            </button>
-            <button type="submit" disabled={savingCh} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={savingCh}>
               {savingCh ? 'Guardando...' : editingChannelId ? 'Guardar cambios' : 'Guardar canal'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
@@ -1388,22 +1380,22 @@ export function IncidentsPage({
       {/* MODAL: NEW RULE */}
       <Modal open={ruleModal} onClose={() => setRuleModal(false)} title="Nueva regla de enrutamiento" maxWidth="max-w-md">
         <form onSubmit={handleCreateRule} className="space-y-3">
-          <input required value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Nombre de la regla" className="w-full h-9 px-3 rounded-lg text-xs input-field" />
-          <select required value={rChannelId} onChange={(e) => setRChannelId(e.target.value)} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+          <TextInput required value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Nombre de la regla" aria-label="Nombre de la regla" />
+          <Select required value={rChannelId} onChange={(e) => setRChannelId(e.target.value)} aria-label="Canal">
             {channels.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.channel_type})</option>)}
-          </select>
+          </Select>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select value={rCrit} onChange={(e) => setRCrit(e.target.value as Criticality)} className="h-9 px-2 rounded-lg text-xs input-field">
+            <Select value={rCrit} onChange={(e) => setRCrit(e.target.value as Criticality)} aria-label="Criticidad">
               <option value="critical">Solo Crítico</option>
               <option value="high">Alto+</option>
               <option value="warning">Alerta+</option>
               <option value="normal">Todos</option>
-            </select>
-            <input value={rDeviceType} onChange={(e) => setRDeviceType(e.target.value)} placeholder="Tipo equipo (ej. router)" className="h-9 px-3 rounded-lg text-xs input-field" />
+            </Select>
+            <TextInput value={rDeviceType} onChange={(e) => setRDeviceType(e.target.value)} placeholder="Tipo equipo (ej. router)" aria-label="Tipo equipo (ej. router)" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input value={rSite} onChange={(e) => setRSite(e.target.value)} placeholder="Sede / área (opcional)" className="h-9 px-3 rounded-lg text-xs input-field" />
-            <select value={rIncType} onChange={(e) => setRIncType(e.target.value)} className="h-9 px-2 rounded-lg text-xs input-field">
+            <TextInput value={rSite} onChange={(e) => setRSite(e.target.value)} placeholder="Sede / área (opcional)" aria-label="Sede / área (opcional)" />
+            <Select value={rIncType} onChange={(e) => setRIncType(e.target.value)} aria-label="Tipo de evento">
               <option value="">Todos los eventos</option>
               <option value="service_ticket">Tickets de servicio</option>
               <option value="maintenance_start">Inicio de mantenimiento</option>
@@ -1421,15 +1413,15 @@ export function IncidentsPage({
               <option value="mac_change">Cambio de MAC</option>
               <option value="port_drift">Drift de puertos</option>
               <option value="syslog_alert">Alerta syslog</option>
-            </select>
+            </Select>
           </div>
           <p className="text-[10px] text-[var(--text-muted)]">
             Recomendado WhatsApp: fallas operativas (high+) · seguridad (high+) · tickets+mantenimiento (todos).
             Usa renotify vía API/script base; evita reglas que dupliquen los mismos eventos.
           </p>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setRuleModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">Guardar</button>
+            <Button type="button" variant="secondary" size="md" onClick={() => setRuleModal(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="md">Guardar</Button>
           </div>
         </form>
       </Modal>
@@ -1437,39 +1429,37 @@ export function IncidentsPage({
       {/* MODAL: NEW MAINTENANCE WINDOW */}
       <Modal open={mwModal} onClose={() => setMwModal(false)} title="Programar ventana de mantenimiento" maxWidth="max-w-md">
         <form onSubmit={handleCreateMw} className="space-y-3">
-          <input required value={mwName} onChange={(e) => setMwName(e.target.value)} placeholder="Ej. Actualización Firewall Domingo" className="w-full h-9 px-3 rounded-lg text-xs input-field" />
-          <select value={mwScope} onChange={(e) => setMwScope(e.target.value as 'global' | 'device')} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+          <TextInput required value={mwName} onChange={(e) => setMwName(e.target.value)} placeholder="Ej. Actualización Firewall Domingo" aria-label="Nombre de la ventana" />
+          <Select value={mwScope} onChange={(e) => setMwScope(e.target.value as 'global' | 'device')} aria-label="Alcance">
             <option value="global">Toda la red (Global)</option>
             <option value="device">Un equipo específico</option>
-          </select>
+          </Select>
           {mwScope === 'device' && (
-            <select required value={mwDeviceId} onChange={(e) => setMwDeviceId(e.target.value)} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+            <Select required value={mwDeviceId} onChange={(e) => setMwDeviceId(e.target.value)} aria-label="Equipo">
               <option value="">Selecciona equipo...</option>
               {devices.map((d) => <option key={d.id} value={d.id}>{d.display_name} ({d.ip_address})</option>)}
-            </select>
+            </Select>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] text-[var(--text-muted)] mb-1">Inicio</label>
-              <input required type="datetime-local" value={mwStart} onChange={(e) => setMwStart(e.target.value)} className="w-full h-9 px-2 rounded-lg text-xs input-field" />
-            </div>
-            <div>
-              <label className="block text-[10px] text-[var(--text-muted)] mb-1">Fin</label>
-              <input required type="datetime-local" value={mwEnd} onChange={(e) => setMwEnd(e.target.value)} className="w-full h-9 px-2 rounded-lg text-xs input-field" />
-            </div>
+            <Field label="Inicio">
+              <TextInput required type="datetime-local" value={mwStart} onChange={(e) => setMwStart(e.target.value)} />
+            </Field>
+            <Field label="Fin">
+              <TextInput required type="datetime-local" value={mwEnd} onChange={(e) => setMwEnd(e.target.value)} />
+            </Field>
           </div>
-          <select value={mwRecurrence} onChange={(e) => setMwRecurrence(e.target.value as 'once' | 'daily' | 'weekly')} className="w-full h-9 px-3 rounded-lg text-xs input-field">
+          <Select value={mwRecurrence} onChange={(e) => setMwRecurrence(e.target.value as 'once' | 'daily' | 'weekly')} aria-label="Recurrencia">
             <option value="once">Una sola vez</option>
             <option value="daily">Recurrente diario</option>
             <option value="weekly">Recurrente semanal</option>
-          </select>
+          </Select>
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input type="checkbox" checked={mwNotify} onChange={(e) => setMwNotify(e.target.checked)} />
             Avisar a canales al iniciar y al terminar (WhatsApp/Telegram/email según reglas)
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setMwModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">Programar</button>
+            <Button type="button" variant="secondary" size="md" onClick={() => setMwModal(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="md">Programar</Button>
           </div>
         </form>
       </Modal>
@@ -1482,11 +1472,9 @@ export function IncidentsPage({
       >
         <form onSubmit={handleSaveTemplate} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select
+            <Select
               value={tplEvent}
-              onChange={(e) => setTplEvent(e.target.value)}
-              className="h-9 px-2 rounded-lg text-xs input-field"
-            >
+              onChange={(e) => setTplEvent(e.target.value)} aria-label="Evento">
               <option value="service_ticket">Tickets de servicio</option>
               <option value="maintenance_start">Inicio mantenimiento</option>
               <option value="maintenance_end">Fin mantenimiento</option>
@@ -1503,40 +1491,36 @@ export function IncidentsPage({
               <option value="mac_change">Cambio de MAC</option>
               <option value="port_drift">Drift de puertos</option>
               <option value="syslog_alert">Alerta syslog</option>
-            </select>
-            <input
+            </Select>
+            <TextInput
               value={tplCategory}
               onChange={(e) => setTplCategory(e.target.value)}
-              placeholder="Categoría ticket (opcional, ej. caja)"
-              className="h-9 px-3 rounded-lg text-xs input-field"
-            />
+              placeholder="Categoría ticket (opcional, ej. caja)" aria-label="Categoría ticket (opcional, ej. caja)" />
           </div>
-          <input
+          <TextInput
             required
             value={tplSubject}
             onChange={(e) => setTplSubject(e.target.value)}
-            placeholder="Asunto / título"
-            className="w-full h-9 px-3 rounded-lg text-xs input-field"
-          />
-          <textarea
+            placeholder="Asunto / título" aria-label="Asunto / título" />
+          <TextTextarea
             required
             value={tplBody}
             onChange={(e) => setTplBody(e.target.value)}
             rows={8}
-            className="w-full px-3 py-2 rounded-lg text-xs font-mono-num input-field resize-y"
-            placeholder="Cuerpo con {{variables}}"
+            className="font-mono-num"
+            placeholder="Cuerpo con {{variables}}" aria-label="Cuerpo con {{variables}}"
           />
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input type="checkbox" checked={tplEnabled} onChange={(e) => setTplEnabled(e.target.checked)} />
             Plantilla activa
           </label>
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={() => setTemplateModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">
+            <Button type="button" variant="secondary" size="md" onClick={() => setTemplateModal(false)}>
               Cancelar
-            </button>
-            <button type="submit" disabled={savingTpl} className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={savingTpl}>
               {savingTpl ? 'Guardando…' : 'Guardar'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
@@ -1569,76 +1553,60 @@ export function IncidentsPage({
           }}
           className="space-y-3"
         >
-          <input
+          <TextInput
             required
             value={shLabel}
             onChange={(e) => setShLabel(e.target.value)}
-            placeholder="Etiqueta (ej. NOC mañana)"
-            className="w-full h-9 px-3 rounded-lg text-xs input-field"
-          />
-          <select
+            placeholder="Etiqueta (ej. NOC mañana)" aria-label="Etiqueta (ej. NOC mañana)" />
+          <Select
             required
             value={shUserId}
-            onChange={(e) => setShUserId(e.target.value)}
-            className="w-full h-9 px-3 rounded-lg text-xs input-field"
-          >
+            onChange={(e) => setShUserId(e.target.value)} aria-label="Operador">
             <option value="">Operador…</option>
             {operators.map((op) => (
               <option key={op.id} value={op.id}>
                 {op.full_name} ({op.role})
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             value={shRecurrence}
-            onChange={(e) => setShRecurrence(e.target.value as typeof shRecurrence)}
-            className="w-full h-9 px-3 rounded-lg text-xs input-field"
-          >
+            onChange={(e) => setShRecurrence(e.target.value as typeof shRecurrence)} aria-label="Recurrencia del turno">
             <option value="once">Una sola vez</option>
             <option value="daily">Diario</option>
             <option value="weekly">Semanal</option>
-          </select>
+          </Select>
           {shRecurrence === 'once' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
+              <TextInput
                 required
                 type="datetime-local"
                 value={shStart}
-                onChange={(e) => setShStart(e.target.value)}
-                className="h-9 px-2 rounded-lg text-xs input-field"
-              />
-              <input
+                onChange={(e) => setShStart(e.target.value)} aria-label="Inicio" />
+              <TextInput
                 required
                 type="datetime-local"
                 value={shEnd}
-                onChange={(e) => setShEnd(e.target.value)}
-                className="h-9 px-2 rounded-lg text-xs input-field"
-              />
+                onChange={(e) => setShEnd(e.target.value)} aria-label="Fin" />
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
+              <TextInput
                 required
                 type="time"
                 value={shStartTime}
-                onChange={(e) => setShStartTime(e.target.value)}
-                className="h-9 px-2 rounded-lg text-xs input-field"
-              />
-              <input
+                onChange={(e) => setShStartTime(e.target.value)} aria-label="Hora de inicio" />
+              <TextInput
                 required
                 type="time"
                 value={shEndTime}
-                onChange={(e) => setShEndTime(e.target.value)}
-                className="h-9 px-2 rounded-lg text-xs input-field"
-              />
+                onChange={(e) => setShEndTime(e.target.value)} aria-label="Hora de fin" />
             </div>
           )}
           {shRecurrence === 'weekly' && (
-            <select
+            <Select
               value={shWeekday}
-              onChange={(e) => setShWeekday(Number(e.target.value))}
-              className="w-full h-9 px-3 rounded-lg text-xs input-field"
-            >
+              onChange={(e) => setShWeekday(Number(e.target.value))} aria-label="Día de la semana">
               <option value={0}>Domingo</option>
               <option value={1}>Lunes</option>
               <option value={2}>Martes</option>
@@ -1646,19 +1614,15 @@ export function IncidentsPage({
               <option value={4}>Jueves</option>
               <option value={5}>Viernes</option>
               <option value={6}>Sábado</option>
-            </select>
+            </Select>
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShiftModal(false)}
-              className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => setShiftModal(false)}>
               Cancelar
-            </button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            </Button>
+            <Button type="submit" variant="primary" size="md">
               Guardar turno
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

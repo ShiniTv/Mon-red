@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, RefreshCw, Search, Terminal, Trash2 } from 'lucide-react';
 import { api, useRealtimeEvents } from '../../api/client';
 import type { Criticality, RealtimeEvent, SyslogEventRow, SyslogRuleRow } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput } from '../../components/ui/Field';
 import { CriticalityBadge, formatDateTime, Modal } from '../../components/ui/Primitives';
 import {
   DataCard,
@@ -152,22 +154,16 @@ export function SyslogPage({
         subtitle="Recibe eventos en vivo (UDP) desde routers MikroTik, Cisco, switches, firewalls y servidores con reglas de alerta automática."
         actions={
           <>
-            <button
-              onClick={load}
-              className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={load}>
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Actualizar
-            </button>
+            </Button>
             {isAdmin && (
-              <button
-                onClick={() => setRuleModal(true)}
-                className="min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-              >
+              <Button type="button" variant="primary" size="md" onClick={() => setRuleModal(true)}>
                 <Plus className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Nueva regla de alerta</span>
                 <span className="sm:hidden">Regla</span>
-              </button>
+              </Button>
             )}
           </>
         }
@@ -208,14 +204,16 @@ export function SyslogPage({
                 Crea una regla para convertir mensajes coincidentes en alertas automáticas según severidad y criticidad.
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="md"
+              className="shrink-0"
               onClick={() => setRuleModal(true)}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Nueva regla de alerta
-            </button>
+            </Button>
           </div>
         )
       )}
@@ -230,23 +228,25 @@ export function SyslogPage({
           className="relative flex-1 min-w-0 sm:min-w-[240px] max-w-full sm:max-w-md"
         >
           <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
+          <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filtrar mensaje, IP origen o servicio..."
-            className="w-full h-11 md:h-8 pl-8 pr-3 rounded-xl md:rounded-lg text-xs input-field"
+            aria-label="Filtrar mensaje, IP origen o servicio..."
+            className="!pl-8"
           />
         </form>
-        <select
+        <Select
           value={maxSev}
           onChange={(e) => setMaxSev(e.target.value)}
-          className="h-11 md:h-8 px-2.5 rounded-xl md:rounded-lg text-xs input-field shrink-0"
+          aria-label="Severidad"
+          className="!w-auto shrink-0"
         >
           <option value="">Todas las severidades</option>
           <option value="2">Solo Críticos (0-2)</option>
           <option value="3">Errores y superiores (0-3)</option>
           <option value="4">Warnings y superiores (0-4)</option>
-        </select>
+        </Select>
       </div>
 
       {/* Mobile card list */}
@@ -377,62 +377,53 @@ export function SyslogPage({
 
       <Modal open={ruleModal} onClose={() => setRuleModal(false)} title="Nueva regla de alerta Syslog" maxWidth="max-w-md">
         <form onSubmit={handleCreateRule} className="space-y-4">
-          <div>
-            <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Nombre</label>
-            <input
+          <Field label="Nombre">
+            <TextInput
               required
               value={rName}
               onChange={(e) => setRName(e.target.value)}
               placeholder="Ej. Caída de enlace WAN MikroTik"
-              className="w-full h-9 px-3 rounded-lg text-sm input-field"
             />
-          </div>
-          <div>
-            <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-              Texto / patrón a detectar (insensible a mayúsculas)
-            </label>
-            <input
+          </Field>
+          <Field label="Texto / patrón a detectar (insensible a mayúsculas)">
+            <TextInput
               required
               value={rPattern}
               onChange={(e) => setRPattern(e.target.value)}
               placeholder="Ej. link down, login failure, ether1"
-              className="w-full h-9 px-3 rounded-lg text-sm font-mono-num input-field"
+              className="font-mono-num"
             />
-          </div>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Severidad máx. Syslog</label>
-              <select
+            <Field label="Severidad máx. Syslog">
+              <Select
                 value={rMaxSev}
                 onChange={(e) => setRMaxSev(Number(e.target.value))}
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
               >
                 <option value={2}>0-2 (Crítico)</option>
                 <option value={3}>0-3 (Error)</option>
                 <option value={4}>0-4 (Warning)</option>
                 <option value={6}>0-6 (Incluye Info)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Criticidad de alerta</label>
-              <select
+              </Select>
+            </Field>
+            <Field label="Criticidad de alerta">
+              <Select
                 value={rCrit}
                 onChange={(e) => setRCrit(e.target.value as Criticality)}
-                className="w-full h-9 px-3 rounded-lg text-xs input-field"
               >
                 <option value="critical">Crítico</option>
                 <option value="high">Alto</option>
                 <option value="warning">Alerta</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setRuleModal(false)} className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer">
+            <Button type="button" variant="secondary" size="md" onClick={() => setRuleModal(false)}>
               Cancelar
-            </button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            </Button>
+            <Button type="submit" variant="primary" size="md">
               Guardar regla
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

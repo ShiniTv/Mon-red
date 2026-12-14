@@ -7,6 +7,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Volume2 as Volume2Icon, VolumeX as VolumeXIcon } from 'lucide';
+import { Button } from '../../components/ui/Button';
 import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import { api } from '../../api/client';
 import type { DeviceDto, FleetOverview, IncidentDto, OnDutyOperator } from '../../types';
@@ -250,25 +251,31 @@ export function NocPage({
                 {sseConnected ? 'Tiempo real' : 'Reconectando…'}
               </div>
               <div className="flex items-center gap-1.5 ml-auto">
-                <button
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="w-11 px-0"
                   onClick={onToggleSound}
                   title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
-                  className="min-h-11 min-w-11 h-11 w-11 rounded-[var(--radius-panel)] btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  aria-label={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
                 >
                   <MorphIconToggle
                     icon={soundEnabled ? Volume2Icon : VolumeXIcon}
                     size={14}
                     className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
                   />
-                </button>
-                <button
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={toggleFullscreen}
                   title="Pantalla completa (TV / Monitor NOC)"
-                  className="min-h-11 h-11 px-3 rounded-[var(--radius-panel)] text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                   TV
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -295,29 +302,32 @@ export function NocPage({
                 {sseConnected ? 'Tiempo Real Activo' : 'Reconectando SSE...'}
               </div>
             </div>
-            <button
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className={tvMode ? 'w-10 px-0' : 'w-11 px-0 md:w-8'}
               onClick={onToggleSound}
               title={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
-              className={`${
-                tvMode ? 'h-10 w-10' : 'h-11 w-11 md:h-8 md:w-8'
-              } rounded-[var(--radius-panel)] md:rounded-lg btn-secondary flex items-center justify-center cursor-pointer`}
+              aria-label={soundEnabled ? 'Silenciar alarma sonora' : 'Activar alarma sonora'}
             >
               <MorphIconToggle
                 icon={soundEnabled ? Volume2Icon : VolumeXIcon}
                 size={tvMode ? 16 : 14}
                 className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
               />
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={tvMode ? 'primary' : 'secondary'}
+              size="md"
+              className={tvMode ? 'px-4 text-sm' : undefined}
               onClick={toggleFullscreen}
               title="Pantalla completa (TV / Monitor NOC)"
-              className={`${
-                tvMode ? 'h-10 px-4 text-sm btn-primary' : 'h-11 md:h-8 px-3 text-xs btn-secondary'
-              } rounded-[var(--radius-panel)] md:rounded-lg inline-flex items-center gap-1.5 font-medium cursor-pointer`}
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               {isFullscreen ? 'Salir' : 'Pantalla TV'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -553,22 +563,24 @@ export function NocPage({
                     {canOperate && !tvMode && (
                       <div className="flex flex-wrap gap-1.5">
                         {!inc.assigned_to && (
-                          <button
+                          <Button
                             type="button"
+                            variant="primary"
+                            size="md"
                             onClick={() => onClaim(inc.id)}
-                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs md:text-[11px] font-medium btn-primary cursor-pointer"
                           >
                             Me lo llevo
-                          </button>
+                          </Button>
                         )}
                         {inc.status === 'open' && (
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="md"
                             onClick={() => onAcknowledge(inc.id)}
-                            className="h-11 md:h-8 px-3 md:px-2.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs md:text-[11px] font-medium btn-secondary cursor-pointer"
                           >
                             Acusar recibo
-                          </button>
+                          </Button>
                         )}
                       </div>
                     )}

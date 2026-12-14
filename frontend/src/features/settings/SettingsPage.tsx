@@ -35,6 +35,8 @@ import type {
   PermissionDef,
 } from '../../types';
 import { hasPermission } from '../../types';
+import { Button } from '../../components/ui/Button';
+import { Field, Select, TextInput } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
 import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
 import { RolesPermissionsPanel } from './RolesPermissionsPanel';
@@ -597,10 +599,9 @@ export function SettingsPage({
         {/* Section: select on phone, scroll rail on md+ */}
         <label className="md:hidden block shrink-0">
           <span className="sr-only">Sección</span>
-          <select
+          <Select
             value={settingsTab}
             onChange={(e) => setSettingsTab(e.target.value as SettingsTab)}
-            className="md:hidden w-full h-11 input-field select-field rounded-xl text-[15px] px-3"
             aria-label="Sección"
           >
             {settingsTabs.map((tab) => (
@@ -608,7 +609,7 @@ export function SettingsPage({
                 {tab.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <nav className="hidden md:flex shrink-0 flex-col gap-1 overflow-visible md:w-44 lg:w-52">
           {settingsTabs.map((tab) => {
@@ -715,8 +716,10 @@ export function SettingsPage({
                   producción. También: <span className="font-mono-num">mon-red.exe --preflight</span>
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 disabled={preflightBusy}
                 onClick={async () => {
                   setPreflightBusy(true);
@@ -738,11 +741,10 @@ export function SettingsPage({
                     setPreflightBusy(false);
                   }
                 }}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 {preflightBusy ? 'Verificando…' : 'Verificar ahora'}
-              </button>
+              </Button>
             </div>
             {preflight && (
               <div className="space-y-2">
@@ -825,8 +827,10 @@ export function SettingsPage({
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 disabled={pruneBusy}
                 onClick={async () => {
                   setPruneBusy(true);
@@ -849,12 +853,13 @@ export function SettingsPage({
                     setPruneBusy(false);
                   }
                 }}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
               >
                 {pruneBusy ? 'Podando…' : 'Podar ahora'}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="danger"
+                size="sm"
                 onClick={async () => {
                   if (
                     !window.confirm(
@@ -875,11 +880,10 @@ export function SettingsPage({
                     );
                   }
                 }}
-                className="h-8 px-3 rounded-lg text-xs font-medium btn-secondary inline-flex items-center gap-1.5 cursor-pointer text-rose-500 border-rose-500/30"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
                 Preparar para otra empresa
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -967,37 +971,34 @@ export function SettingsPage({
           </div>
 
           {/* Add CIDR or Range */}
-          <form onSubmit={handleAddSubnet} className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-end gap-2.5">
-            <div>
-              <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">Modo</label>
-              <select
+          <form onSubmit={handleAddSubnet} className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
+            <Field label="Modo" className="w-full sm:w-auto">
+              <Select
                 value={subnetMode}
                 onChange={(e) => setSubnetMode(e.target.value as 'cidr' | 'range')}
-                className="h-8 px-2.5 rounded-lg text-xs input-field"
+                className="sm:!w-fit"
               >
                 <option value="cidr">Red + Máscara CIDR</option>
                 <option value="range">Rango IP inicio - fin</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
 
             {subnetMode === 'cidr' ? (
               <>
-                <div>
-                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">IP de Red</label>
-                  <input
+                <Field label="IP de Red" className="w-full sm:w-36">
+                  <TextInput
                     required
                     value={cidrBase}
                     onChange={(e) => setCidrBase(e.target.value)}
                     placeholder="10.10.0.0"
-                    className="h-8 w-36 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">Máscara</label>
-                  <select
+                </Field>
+                <Field label="Máscara" className="w-full sm:w-auto">
+                  <Select
                     value={cidrMask}
                     onChange={(e) => setCidrMask(e.target.value)}
-                    className="h-8 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num sm:!w-fit"
                   >
                     <option value="24">/24 (255.255.255.0 · 254 IPs)</option>
                     <option value="23">/23 (255.255.254.0 · 510 IPs)</option>
@@ -1005,42 +1006,41 @@ export function SettingsPage({
                     <option value="21">/21 (255.255.248.0 · 2,046 IPs)</option>
                     <option value="20">/20 (255.255.240.0 · 4,094 IPs)</option>
                     <option value="19">/19 (255.255.224.0 · 8,190 IPs)</option>
-                  </select>
-                </div>
+                  </Select>
+                </Field>
               </>
             ) : (
               <>
-                <div>
-                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">IP Inicial</label>
-                  <input
+                <Field label="IP Inicial" className="w-full sm:w-36">
+                  <TextInput
                     required
                     value={rangeStart}
                     onChange={(e) => setRangeStart(e.target.value)}
                     placeholder="10.10.0.0"
-                    className="h-8 w-36 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1">IP Final</label>
-                  <input
+                </Field>
+                <Field label="IP Final" className="w-full sm:w-36">
+                  <TextInput
                     required
                     value={rangeEnd}
                     onChange={(e) => setRangeEnd(e.target.value)}
                     placeholder="10.10.10.255"
-                    className="h-8 w-36 px-2.5 rounded-lg text-xs font-mono-num input-field"
+                    className="font-mono-num"
                   />
-                </div>
+                </Field>
               </>
             )}
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="sm"
               disabled={savingSubnets}
-              className="h-8 px-3.5 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               {savingSubnets ? 'Guardando...' : 'Agregar rango'}
-            </button>
+            </Button>
           </form>
         </div>
       )}
@@ -1070,30 +1070,30 @@ export function SettingsPage({
         </div>
 
         {widgetEnabled && (
-          <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--text-secondary)]">Formato:</span>
-              <select
+          <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-3">
+            <Field label="Formato" className="w-full sm:w-auto min-w-0">
+              <Select
                 value={widgetPreset}
                 onChange={(e) => {
                   const next = e.target.value as 'compact' | 'secondary';
                   setWidgetPreset(next);
                   localStorage.setItem('mon-red-widget-preset', next);
                 }}
-                className="h-8 px-2.5 rounded-lg text-xs input-field"
+                className="sm:!w-fit max-w-full"
               >
                 <option value="compact">Widget Compacto (400 × 560)</option>
                 <option value="secondary">TV / Monitor secundario (fullscreen)</option>
-              </select>
-            </div>
-            <button
+              </Select>
+            </Field>
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => launchWidget(widgetPreset)}
-              className="h-8 px-3.5 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               {widgetPreset === 'secondary' ? 'Abrir en TV / fullscreen' : 'Abrir Widget en vivo'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -1135,28 +1135,28 @@ export function SettingsPage({
               ['normal', 'Normal'],
             ] as const
           ).map(([key, label]) => (
-            <label key={key} className="space-y-1">
-              <span className="text-[11px] text-[var(--text-secondary)]">{label}</span>
-              <input
+            <Field key={key} label={label}>
+              <TextInput
                 type="number"
                 min={1}
                 max={10080}
                 disabled={!isAdmin}
                 value={sla[key]}
                 onChange={(e) => setSla({ ...sla, [key]: Number(e.target.value) })}
-                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                className="font-mono-num"
               />
-            </label>
+            </Field>
           ))}
         </div>
         {isAdmin && (
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="sm"
             disabled={savingLimits === 'sla'}
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
           >
             {savingLimits === 'sla' ? 'Guardando…' : 'Guardar plazos'}
-          </button>
+          </Button>
         )}
       </form>
 
@@ -1177,28 +1177,28 @@ export function SettingsPage({
               ['low', 'Baja'],
             ] as const
           ).map(([key, label]) => (
-            <label key={key} className="space-y-1">
-              <span className="text-[11px] text-[var(--text-secondary)]">{label}</span>
-              <input
+            <Field key={key} label={label}>
+              <TextInput
                 type="number"
                 min={1}
                 max={10080}
                 disabled={!isAdmin}
                 value={serviceSla[key]}
                 onChange={(e) => setServiceSla({ ...serviceSla, [key]: Number(e.target.value) })}
-                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                className="font-mono-num"
               />
-            </label>
+            </Field>
           ))}
         </div>
         {isAdmin && (
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="sm"
             disabled={savingLimits === 'service-sla'}
-            className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
           >
             {savingLimits === 'service-sla' ? 'Guardando…' : 'Guardar SLA tickets'}
-          </button>
+          </Button>
         )}
       </form>
 
@@ -1219,9 +1219,8 @@ export function SettingsPage({
                   {row.device_id ? ' · solo este equipo' : ' · toda la flota'}
                 </div>
               </div>
-              <label className="space-y-1">
-                <span className="text-[11px] text-[var(--text-secondary)]">Aviso</span>
-                <input
+              <Field label="Aviso">
+                <TextInput
                   type="number"
                   disabled={!isAdmin}
                   value={row.warn_value}
@@ -1230,12 +1229,11 @@ export function SettingsPage({
                       list.map((item) => (item.id === row.id ? { ...item, warn_value: Number(e.target.value) } : item))
                     )
                   }
-                  className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                  className="font-mono-num"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[11px] text-[var(--text-secondary)]">Crítico</span>
-                <input
+              </Field>
+              <Field label="Crítico">
+                <TextInput
                   type="number"
                   disabled={!isAdmin}
                   value={row.crit_value}
@@ -1244,9 +1242,9 @@ export function SettingsPage({
                       list.map((item) => (item.id === row.id ? { ...item, crit_value: Number(e.target.value) } : item))
                     )
                   }
-                  className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                  className="font-mono-num"
                 />
-              </label>
+              </Field>
               <label className="inline-flex items-center gap-2 text-xs h-9">
                 <input
                   type="checkbox"
@@ -1261,14 +1259,15 @@ export function SettingsPage({
                 Activo
               </label>
               {isAdmin && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   disabled={savingLimits === row.id}
                   onClick={() => handleSaveThreshold(row)}
-                  className="h-9 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
                 >
                   {savingLimits === row.id ? '…' : 'Guardar'}
-                </button>
+                </Button>
               )}
             </div>
           ))}
@@ -1286,13 +1285,15 @@ export function SettingsPage({
             <h2 className="text-base font-semibold">Perfiles de Credenciales SNMP</h2>
           </div>
           {isAdmin && (
-            <button
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
               onClick={() => setSnmpModal(true)}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Nuevo perfil SNMP
-            </button>
+            </Button>
           )}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1339,26 +1340,29 @@ export function SettingsPage({
               <KeyRound className="w-4 h-4 text-[var(--text-secondary)]" />
               <h2 className="text-sm font-semibold">Cambiar mi contraseña</h2>
             </div>
-            <input
-              required
-              type="password"
-              value={curPw}
-              onChange={(e) => setCurPw(e.target.value)}
-              placeholder="Contraseña actual"
-              className="w-full h-9 px-3 rounded-lg text-xs input-field"
-            />
-            <input
-              required
-              minLength={8}
-              type="password"
-              value={newPw}
-              onChange={(e) => setNewPw(e.target.value)}
-              placeholder="Nueva contraseña (mín. 8 caracteres)"
-              className="w-full h-9 px-3 rounded-lg text-xs input-field"
-            />
-            <button type="submit" disabled={changingPw} className="h-8 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            <Field label="Contraseña actual">
+              <TextInput
+                required
+                type="password"
+                value={curPw}
+                onChange={(e) => setCurPw(e.target.value)}
+                autoComplete="current-password"
+              />
+            </Field>
+            <Field label="Nueva contraseña">
+              <TextInput
+                required
+                minLength={8}
+                type="password"
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                placeholder="Mín. 8 caracteres"
+                autoComplete="new-password"
+              />
+            </Field>
+            <Button type="submit" variant="primary" size="sm" disabled={changingPw}>
               {changingPw ? 'Actualizando...' : 'Actualizar contraseña'}
-            </button>
+            </Button>
           </form>
 
           <div className="surface-card p-5 space-y-3">
@@ -1376,14 +1380,15 @@ export function SettingsPage({
               </span>
             </div>
             {!mfaEnabled && !mfaSetup && (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="sm"
                 disabled={mfaBusy}
                 onClick={handleBeginMfa}
-                className="h-8 px-4 rounded-lg text-xs btn-primary cursor-pointer"
               >
                 {mfaBusy ? 'Generando…' : 'Activar MFA'}
-              </button>
+              </Button>
             )}
             {mfaSetup && (
               <form onSubmit={handleConfirmMfa} className="space-y-2">
@@ -1399,56 +1404,64 @@ export function SettingsPage({
                 >
                   Abrir enlace otpauth
                 </a>
-                <input
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Código de 6 dígitos"
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
-                />
+                <Field label="Código de 6 dígitos">
+                  <TextInput
+                    required
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    autoComplete="one-time-code"
+                    className="font-mono-num"
+                  />
+                </Field>
                 <div className="flex gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setMfaSetup(null);
                       setMfaCode('');
                     }}
-                    className="h-8 px-3 rounded-lg text-xs btn-secondary cursor-pointer"
                   >
                     Cancelar
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
+                    variant="primary"
+                    size="sm"
                     disabled={mfaBusy}
-                    className="h-8 px-4 rounded-lg text-xs btn-primary cursor-pointer"
                   >
                     Confirmar MFA
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
             {mfaEnabled && !mfaSetup && (
               <form onSubmit={handleDisableMfa} className="space-y-2">
-                <input
-                  required
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Código actual para desactivar"
-                  className="w-full h-9 px-3 rounded-lg text-xs font-mono-num input-field"
-                />
-                <button
+                <Field label="Código actual">
+                  <TextInput
+                    required
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Para desactivar MFA"
+                    autoComplete="one-time-code"
+                    className="font-mono-num"
+                  />
+                </Field>
+                <Button
                   type="submit"
+                  variant="danger"
+                  size="sm"
                   disabled={mfaBusy}
-                  className="h-8 px-4 rounded-lg text-xs btn-secondary text-rose-500 cursor-pointer"
                 >
                   Desactivar MFA
-                </button>
+                </Button>
               </form>
             )}
           </div>
@@ -1531,58 +1544,53 @@ export function SettingsPage({
             Portal público activo
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Críticos por IP
-              </span>
-              <input
+            <Field label="Críticos por IP">
+              <TextInput
                 type="number"
                 min={0}
                 max={1000}
                 value={criticalIpLimit}
                 onChange={(e) => setCriticalIpLimit(Number(e.target.value))}
-                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                className="font-mono-num"
               />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Críticos por MAC
-              </span>
-              <input
+            </Field>
+            <Field label="Críticos por MAC">
+              <TextInput
                 type="number"
                 min={0}
                 max={1000}
                 value={criticalMacLimit}
                 onChange={(e) => setCriticalMacLimit(Number(e.target.value))}
-                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                className="font-mono-num"
               />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Ventana (horas)
-              </span>
-              <input
+            </Field>
+            <Field label="Ventana (horas)">
+              <TextInput
                 type="number"
                 min={1}
                 max={720}
                 value={criticalWindowHours}
                 onChange={(e) => setCriticalWindowHours(Number(e.target.value))}
-                className="h-9 w-full px-3 rounded-lg text-xs input-field font-mono-num"
+                className="font-mono-num"
               />
-            </label>
+            </Field>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="password"
-              value={publicReportPin}
-              onChange={(e) => setPublicReportPin(e.target.value)}
-              placeholder={
-                publicReportConfigured ? 'Nuevo PIN (dejar vacío para no cambiar)' : 'PIN de acceso'
-              }
-              className="h-9 flex-1 px-3 rounded-lg text-xs input-field"
-            />
-            <button
+          <div className="flex flex-col sm:flex-row sm:items-end gap-2">
+            <Field label="PIN de acceso" className="flex-1 min-w-0">
+              <TextInput
+                type="password"
+                value={publicReportPin}
+                onChange={(e) => setPublicReportPin(e.target.value)}
+                placeholder={
+                  publicReportConfigured ? 'Nuevo PIN (dejar vacío para no cambiar)' : 'PIN de acceso'
+                }
+                autoComplete="new-password"
+              />
+            </Field>
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               disabled={publicReportSaving}
               onClick={async () => {
                 setPublicReportSaving(true);
@@ -1608,12 +1616,13 @@ export function SettingsPage({
                   setPublicReportSaving(false);
                 }
               }}
-              className="h-9 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
             >
               {publicReportSaving ? 'Guardando…' : 'Guardar'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={async () => {
                 const url = `${window.location.origin}/?mode=report`;
                 try {
@@ -1623,10 +1632,9 @@ export function SettingsPage({
                   onToast(url, 'info');
                 }
               }}
-              className="h-9 px-3 rounded-lg text-xs font-medium btn-secondary cursor-pointer"
             >
               Copiar URL
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -1643,13 +1651,15 @@ export function SettingsPage({
               <Users className="w-4 h-4 text-[var(--text-secondary)]" />
               <h2 className="text-base font-semibold">Usuarios y Roles</h2>
             </div>
-            <button
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
               onClick={() => setNewUserModal(true)}
-              className="h-11 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Nuevo usuario
-            </button>
+            </Button>
           </div>
 
           {users.length === 0 ? (
@@ -1689,30 +1699,33 @@ export function SettingsPage({
                         </div>
                       </div>
                       <div className="mt-3 space-y-2">
-                        <select
-                          disabled={u.id === currentUser.id}
-                          value={u.role}
-                          onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                          className="w-full h-11 px-3 rounded-xl text-xs input-field"
-                        >
-                          {(roles.length
-                            ? roles
-                            : [
-                                { key: 'admin', name: 'Administrador' },
-                                { key: 'technician', name: 'Técnico' },
-                                { key: 'auditor', name: 'Auditor' },
-                                { key: 'reporter', name: 'Reportero' },
-                              ]
-                          ).map((role) => (
-                            <option key={role.key} value={role.key}>
-                              {role.name}
-                            </option>
-                          ))}
-                        </select>
+                        <Field label="Rol">
+                          <Select
+                            disabled={u.id === currentUser.id}
+                            value={u.role}
+                            onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
+                          >
+                            {(roles.length
+                              ? roles
+                              : [
+                                  { key: 'admin', name: 'Administrador' },
+                                  { key: 'technician', name: 'Técnico' },
+                                  { key: 'auditor', name: 'Auditor' },
+                                  { key: 'reporter', name: 'Reportero' },
+                                ]
+                            ).map((role) => (
+                              <option key={role.key} value={role.key}>
+                                {role.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
                         <div className="flex flex-wrap gap-2">
                           {canManageRoles && (
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="md"
                               onClick={async () => {
                                 try {
                                   const [state, catalog] = await Promise.all([
@@ -1736,28 +1749,30 @@ export function SettingsPage({
                                   );
                                 }
                               }}
-                              className="h-11 px-3 rounded-xl text-xs btn-secondary cursor-pointer"
                             >
                               Permisos
-                            </button>
+                            </Button>
                           )}
                           {u.id !== currentUser.id && (
                             <>
-                              <button
+                              <Button
                                 type="button"
+                                variant="secondary"
+                                size="md"
                                 onClick={() => handleToggleActive(u)}
-                                className="h-11 px-3 rounded-xl text-xs btn-secondary cursor-pointer"
                               >
                                 {u.is_active ? 'Suspender' : 'Activar'}
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
+                                variant="danger"
+                                size="md"
                                 onClick={() => handleDeleteUser(u)}
-                                className="h-11 w-11 rounded-xl btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
                                 aria-label="Eliminar usuario"
+                                className="w-11 shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              </Button>
                             </>
                           )}
                         </div>
@@ -1789,11 +1804,12 @@ export function SettingsPage({
                             <div className="text-[11px] text-[var(--text-muted)]">{u.email || ''}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <select
+                            <Select
                               disabled={u.id === currentUser.id}
                               value={u.role}
                               onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                              className="h-7 px-2 rounded-md text-xs input-field"
+                              aria-label={`Rol de ${u.username}`}
+                              className="!w-auto"
                             >
                               {(roles.length
                                 ? roles
@@ -1808,7 +1824,7 @@ export function SettingsPage({
                                   {role.name}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </td>
                           <td className="py-3 px-4">
                             <span
@@ -1832,7 +1848,10 @@ export function SettingsPage({
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
                               {canManageRoles && (
-                                <button
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={async () => {
                                     try {
                                       const [state, catalog] = await Promise.all([
@@ -1857,25 +1876,30 @@ export function SettingsPage({
                                       );
                                     }
                                   }}
-                                  className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
                                 >
                                   Permisos
-                                </button>
+                                </Button>
                               )}
                               {u.id !== currentUser.id && (
                                 <>
-                                  <button
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
                                     onClick={() => handleToggleActive(u)}
-                                    className="h-7 px-2.5 rounded-md text-[11px] btn-secondary cursor-pointer"
                                   >
                                     {u.is_active ? 'Suspender' : 'Activar'}
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="danger"
+                                    size="sm"
                                     onClick={() => handleDeleteUser(u)}
-                                    className="h-7 w-7 rounded-md btn-secondary inline-flex items-center justify-center text-rose-500 cursor-pointer"
+                                    aria-label="Eliminar usuario"
+                                    className="w-8 shrink-0"
                                   >
                                     <Trash2 className="w-3 h-3" />
-                                  </button>
+                                  </Button>
                                 </>
                               )}
                             </div>
@@ -1902,28 +1926,63 @@ export function SettingsPage({
       {/* Modal: New User */}
       <Modal open={newUserModal} onClose={() => setNewUserModal(false)} title="Crear usuario" maxWidth="max-w-md">
         <form onSubmit={handleCreateUser} className="space-y-4">
-          <input required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario (ej. jperez)" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
-          <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre completo" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Correo (opcional)" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
-          <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field">
-            {(roles.length
-              ? roles
-              : [
-                  { key: 'technician', name: 'Técnico' },
-                  { key: 'auditor', name: 'Auditor' },
-                  { key: 'reporter', name: 'Reportero' },
-                  { key: 'admin', name: 'Administrador' },
-                ]
-            ).map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña temporal (mín. 8 caracteres)" className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm input-field" />
+          <Field label="Usuario">
+            <TextInput
+              required
+              minLength={3}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="ej. jperez"
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="Nombre completo">
+            <TextInput
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              autoComplete="name"
+            />
+          </Field>
+          <Field label="Correo" optional>
+            <TextInput
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
+          </Field>
+          <Field label="Rol">
+            <Select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+              {(roles.length
+                ? roles
+                : [
+                    { key: 'technician', name: 'Técnico' },
+                    { key: 'auditor', name: 'Auditor' },
+                    { key: 'reporter', name: 'Reportero' },
+                    { key: 'admin', name: 'Administrador' },
+                  ]
+              ).map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Contraseña temporal">
+            <TextInput
+              required
+              minLength={8}
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Mín. 8 caracteres"
+              autoComplete="new-password"
+            />
+          </Field>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setNewUserModal(false)} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-xs btn-secondary cursor-pointer">Cancelar</button>
-            <button type="submit" disabled={saving} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-xs btn-primary cursor-pointer">{saving ? 'Creando...' : 'Crear usuario'}</button>
+            <Button type="button" variant="secondary" size="md" onClick={() => setNewUserModal(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="md" disabled={saving}>{saving ? 'Creando...' : 'Crear usuario'}</Button>
           </div>
         </form>
       </Modal>
@@ -1940,9 +1999,9 @@ export function SettingsPage({
           </p>
           <div className="max-h-80 overflow-y-auto space-y-1.5">
             {permissionCatalog.map((item) => (
-              <label key={item.key} className="flex items-center justify-between gap-3 text-xs">
-                <span>{item.label}</span>
-                <select
+              <label key={item.key} className="flex items-center justify-between gap-3 text-xs min-w-0">
+                <span className="min-w-0">{item.label}</span>
+                <Select
                   value={permissionEffects[item.key] || 'inherit'}
                   onChange={(e) =>
                     setPermissionEffects((prev) => ({
@@ -1950,25 +2009,28 @@ export function SettingsPage({
                       [item.key]: e.target.value as 'inherit' | 'grant' | 'deny',
                     }))
                   }
-                  className="h-7 px-2 rounded-md text-[11px] input-field"
+                  className="!w-auto shrink-0"
                 >
                   <option value="inherit">Según el rol</option>
                   <option value="grant">Conceder</option>
                   <option value="deny">Denegar</option>
-                </select>
+                </Select>
               </label>
             ))}
           </div>
           <div className="flex justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setPermissionUser(null)}
-              className="h-8 px-3 rounded-lg text-xs btn-secondary cursor-pointer"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               disabled={permissionSaving || !permissionUser}
               onClick={async () => {
                 if (!permissionUser) return;
@@ -1992,10 +2054,9 @@ export function SettingsPage({
                   setPermissionSaving(false);
                 }
               }}
-              className="h-8 px-3 rounded-lg text-xs font-medium btn-primary cursor-pointer"
             >
               {permissionSaving ? 'Guardando…' : 'Guardar excepciones'}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -2008,58 +2069,68 @@ export function SettingsPage({
         maxWidth="max-w-md"
       >
         <form onSubmit={handleCreateSnmp} className="space-y-4">
-          <input
-            required
-            value={snmpName}
-            onChange={(e) => setSnmpName(e.target.value)}
-            placeholder="Ej. Core MikroTik / Switches"
-            className="w-full h-9 px-3 rounded-lg text-sm input-field"
-          />
-          <select
-            value={snmpVersion}
-            onChange={(e) => setSnmpVersion(e.target.value as 'v2c' | 'v3')}
-            className="w-full h-9 px-3 rounded-lg text-sm input-field"
-          >
-            <option value="v2c">SNMP v2c (comunidad)</option>
-            <option value="v3">SNMP v3 (USM)</option>
-          </select>
-          {snmpVersion === 'v2c' ? (
-            <input
+          <Field label="Nombre">
+            <TextInput
               required
-              type="password"
-              value={snmpComm}
-              onChange={(e) => setSnmpComm(e.target.value)}
-              placeholder="Comunidad SNMP (no uses public)"
-              className="w-full h-9 px-3 rounded-lg text-sm font-mono-num input-field"
+              value={snmpName}
+              onChange={(e) => setSnmpName(e.target.value)}
+              placeholder="Ej. Core MikroTik / Switches"
             />
+          </Field>
+          <Field label="Versión">
+            <Select
+              value={snmpVersion}
+              onChange={(e) => setSnmpVersion(e.target.value as 'v2c' | 'v3')}
+            >
+              <option value="v2c">SNMP v2c (comunidad)</option>
+              <option value="v3">SNMP v3 (USM)</option>
+            </Select>
+          </Field>
+          {snmpVersion === 'v2c' ? (
+            <Field label="Comunidad">
+              <TextInput
+                required
+                type="password"
+                value={snmpComm}
+                onChange={(e) => setSnmpComm(e.target.value)}
+                placeholder="No uses public"
+                autoComplete="off"
+                className="font-mono-num"
+              />
+            </Field>
           ) : (
             <>
-              <input
-                required
-                value={snmpV3User}
-                onChange={(e) => setSnmpV3User(e.target.value)}
-                placeholder="Usuario USM"
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
-              />
-              <select
-                value={snmpV3Proto}
-                onChange={(e) => setSnmpV3Proto(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg text-sm input-field"
-              >
-                <option value="sha1">Auth SHA-1</option>
-                <option value="sha256">Auth SHA-256</option>
-                <option value="md5">Auth MD5</option>
-              </select>
-              <input
-                required
-                minLength={8}
-                type="password"
-                value={snmpV3Pass}
-                onChange={(e) => setSnmpV3Pass(e.target.value)}
-                placeholder="Contraseña auth (mín. 8)"
-                className="w-full h-9 px-3 rounded-lg text-sm font-mono-num input-field"
-              />
-              <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <Field label="Usuario USM">
+                <TextInput
+                  required
+                  value={snmpV3User}
+                  onChange={(e) => setSnmpV3User(e.target.value)}
+                  autoComplete="off"
+                />
+              </Field>
+              <Field label="Protocolo de autenticación">
+                <Select
+                  value={snmpV3Proto}
+                  onChange={(e) => setSnmpV3Proto(e.target.value)}
+                >
+                  <option value="sha1">Auth SHA-1</option>
+                  <option value="sha256">Auth SHA-256</option>
+                  <option value="md5">Auth MD5</option>
+                </Select>
+              </Field>
+              <Field label="Contraseña de autenticación">
+                <TextInput
+                  required
+                  minLength={8}
+                  type="password"
+                  value={snmpV3Pass}
+                  onChange={(e) => setSnmpV3Pass(e.target.value)}
+                  placeholder="Mín. 8 caracteres"
+                  autoComplete="new-password"
+                  className="font-mono-num"
+                />
+              </Field>
+              <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer min-h-11">
                 <input
                   type="checkbox"
                   checked={snmpV3Priv}
@@ -2069,38 +2140,43 @@ export function SettingsPage({
               </label>
               {snmpV3Priv && (
                 <>
-                  <select
-                    value={snmpV3PrivProto}
-                    onChange={(e) => setSnmpV3PrivProto(e.target.value as 'aes128' | 'des')}
-                    className="w-full h-9 px-3 rounded-lg text-sm input-field"
-                  >
-                    <option value="aes128">AES-128-CFB</option>
-                    <option value="des">DES-CBC (legado)</option>
-                  </select>
-                  <input
-                    required
-                    minLength={8}
-                    type="password"
-                    value={snmpV3PrivPass}
-                    onChange={(e) => setSnmpV3PrivPass(e.target.value)}
-                    placeholder="Contraseña priv (mín. 8)"
-                    className="w-full h-9 px-3 rounded-lg text-sm font-mono-num input-field"
-                  />
+                  <Field label="Protocolo de privacidad">
+                    <Select
+                      value={snmpV3PrivProto}
+                      onChange={(e) => setSnmpV3PrivProto(e.target.value as 'aes128' | 'des')}
+                    >
+                      <option value="aes128">AES-128-CFB</option>
+                      <option value="des">DES-CBC (legado)</option>
+                    </Select>
+                  </Field>
+                  <Field label="Contraseña de privacidad">
+                    <TextInput
+                      required
+                      minLength={8}
+                      type="password"
+                      value={snmpV3PrivPass}
+                      onChange={(e) => setSnmpV3PrivPass(e.target.value)}
+                      placeholder="Mín. 8 caracteres"
+                      autoComplete="new-password"
+                      className="font-mono-num"
+                    />
+                  </Field>
                 </>
               )}
             </>
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setSnmpModal(false)}
-              className="h-9 px-4 rounded-lg text-xs btn-secondary cursor-pointer"
             >
               Cancelar
-            </button>
-            <button type="submit" className="h-9 px-4 rounded-lg text-xs btn-primary cursor-pointer">
+            </Button>
+            <Button type="submit" variant="primary" size="sm">
               Guardar perfil
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
