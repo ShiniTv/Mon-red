@@ -30,7 +30,11 @@ powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -BuildArtifacts -OldBackups -OrphanMedia
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes
 ```
+
+**clean-install** (carpeta liviana + sistema de cero): borra `build\`, `node_modules`, `dist\data` y `archive-pre-reset-*` **sin** copiar archive. Conserva exe/toml + codigo. Luego: `ops.ps1 build` → `ops.ps1 run` → setup admin en localhost.
+
 
 Equivalente binario (desde `dist\`):
 
