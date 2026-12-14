@@ -1,10 +1,7 @@
-﻿# Libera espacio de MON-RED sin borrar la base operativa ni el .exe.
+﻿# INTERNAL — preferir: .\ops.ps1 prune [-WhatIf] -BuildArtifacts -OldBackups ...
+# Libera espacio de MON-RED sin borrar la base operativa ni el .exe.
 # Uso (desde la raíz del repo):
-#   .\scripts\prune-disk.ps1 -WhatIf
-#   .\scripts\prune-disk.ps1 -BuildArtifacts
-#   .\scripts\prune-disk.ps1 -BuildArtifacts -NodeModules
-#   .\scripts\prune-disk.ps1 -OldBackups -ManualKeep 3
-#   .\scripts\prune-disk.ps1 -OrphanMedia
+#   powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups -OrphanMedia
 #   .\scripts\prune-disk.ps1 -BuildArtifacts -OldBackups -OrphanMedia
 
 [CmdletBinding()]

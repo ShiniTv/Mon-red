@@ -1,3 +1,4 @@
+# INTERNAL — preferir: .\scripts\install-windows-service.ps1 (documentado en ops / GUIA).
 # Registra MON-RED como servicio/tarea 24/7 (opcional; el uso normal es dist\mon-red.exe).
 param(
     [Parameter(Mandatory = $true)]

@@ -1,11 +1,12 @@
-﻿# Factory reset para usar MON-RED en otra empresa / otra red.
-# Conserva mon-red.exe y mon-red.toml. Borra DB, media y backups tras archivar data.
-# REQUISITO: mon-red.exe DETENIDO.
+﻿# INTERNAL — preferir: .\ops.ps1 factory-reset -ConfirmYes
+# Factory reset (nivel B) para otra empresa / otra red.
+# Conserva mon-red.exe y mon-red.toml. Archiva data; borra DB, media, backups y mon-red.key.
+# REQUISITO: mon-red.exe DETENIDO (y servicio MON-RED si aplica).
 #
 # Uso:
-#   .\scripts\factory-reset.ps1 -ConfirmYes
-#   .\scripts\factory-reset.ps1 -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"
-# Luego: cd dist; .\mon-red.exe  → asistente de setup
+#   powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes
+#   powershell -ExecutionPolicy Bypass -File .\scripts\factory-reset.ps1 -ConfirmYes
+#   ... -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"
 
 [CmdletBinding()]
 param(
@@ -17,14 +18,18 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
 if (-not $ConfirmYes) {
-    Write-Host "Factory reset BORRA la base, media y backups (tras archivar)." -ForegroundColor Yellow
-    Write-Host "Para continuar: .\scripts\factory-reset.ps1 -ConfirmYes" -ForegroundColor Cyan
+    Write-Host "Factory reset BORRA la base, media, backups y mon-red.key (tras archivar)." -ForegroundColor Yellow
+    Write-Host "Preferido: powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes" -ForegroundColor Cyan
     exit 1
 }
 
 $running = Get-Process -Name "mon-red","mon-red-server" -ErrorAction SilentlyContinue
 if ($running) {
     throw "Detén mon-red.exe antes del factory reset (PIDs: $($running.Id -join ', '))."
+}
+$svc = Get-Service -Name "MON-RED" -ErrorAction SilentlyContinue
+if ($svc -and $svc.Status -eq "Running") {
+    throw "El servicio MON-RED está Running. Deténlo antes del factory reset."
 }
 
 if (-not $DataDir) {
@@ -45,11 +50,11 @@ Write-Host "Archivando $DataDir → $archivePath ..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $parent | Out-Null
 Copy-Item -LiteralPath $DataDir -Destination $archivePath -Recurse -Force
 
-# Wipe contenido operativo; conservar el archivo fuera
 $toRemove = @(
     (Join-Path $DataDir "mon-red.db"),
     (Join-Path $DataDir "mon-red.db-wal"),
     (Join-Path $DataDir "mon-red.db-shm"),
+    (Join-Path $DataDir "mon-red.key"),
     (Join-Path $DataDir "preflight-last.json"),
     (Join-Path $DataDir ".factory-reset-pending")
 )
@@ -68,18 +73,18 @@ foreach ($dirName in @("media", "backups", "backups-manual")) {
     }
 }
 
-# Limpiar otros .db residuales en data (excepto nada dentro de archive)
 Get-ChildItem -LiteralPath $DataDir -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '\.db($|-wal$|-shm$)' -or $_.Name -eq 'preflight-last.json' } |
+    Where-Object { $_.Name -match '\.db($|-wal$|-shm$)' -or $_.Name -eq 'preflight-last.json' -or $_.Name -eq 'mon-red.key' } |
     ForEach-Object {
         Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
         Write-Host "  borrado $($_.Name)" -ForegroundColor Green
     }
 
 Write-Host ""
-Write-Host "Factory reset listo." -ForegroundColor Green
+Write-Host "Factory reset listo (nivel B)." -ForegroundColor Green
 Write-Host "Archivo de seguridad: $archivePath" -ForegroundColor Cyan
 Write-Host "Siguiente paso:" -ForegroundColor Cyan
-Write-Host "  cd dist" -ForegroundColor White
-Write-Host "  .\mon-red.exe" -ForegroundColor White
-Write-Host "Abre http://127.0.0.1:8440 y completa el setup (organización + admin)." -ForegroundColor White
+Write-Host "  1) Edita organization_name en mon-red.toml si es otra empresa" -ForegroundColor White
+Write-Host "  2) powershell -ExecutionPolicy Bypass -File .\ops.ps1 run" -ForegroundColor White
+Write-Host "  3) http://127.0.0.1:8440 → setup admin" -ForegroundColor White
+Write-Host "  4) ops.ps1 preflight" -ForegroundColor White
