@@ -82,13 +82,6 @@ pub enum MonitorCommand {
     PollSnmpNow(String),
 }
 
-#[derive(Debug, Clone)]
-pub struct LoginRateEntry {
-    pub failures: u32,
-    pub window_start: Instant,
-    pub locked_until: Option<Instant>,
-}
-
 #[derive(Clone)]
 pub struct AppState {
     pub pool: SqlitePool,
@@ -96,8 +89,10 @@ pub struct AppState {
     pub secret_box: SecretBox,
     pub events_tx: broadcast::Sender<RealtimeEvent>,
     pub monitor_tx: mpsc::Sender<MonitorCommand>,
-    pub login_limiter: Arc<Mutex<HashMap<String, LoginRateEntry>>>,
+    /// Claves con rate-limit reciente (detalle en SQLite `login_rate_limits`).
+    pub login_limiter: Arc<Mutex<HashMap<String, Instant>>>,
     pub shutdown_tx: watch::Sender<bool>,
+    pub license: crate::license::LicenseHandle,
 }
 
 impl AppState {

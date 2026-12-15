@@ -1,5 +1,5 @@
 use crate::audit::{record_audit, record_audit_with_diff};
-use crate::auth::{generate_token, hash_token, AuthUser, ClientIp, Role};
+use crate::auth::{generate_token, hash_token, AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::state::{AppState, MonitorCommand, RealtimeEvent};
 use axum::{

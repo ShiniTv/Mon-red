@@ -17,5 +17,24 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('react-dom') || id.includes('/react/') || id.includes('\\react\\')) {
+            return 'react-vendor';
+          }
+          if (id.includes('cmdk') || id.includes('@radix-ui')) {
+            return 'cmdk';
+          }
+          if (id.includes('morphicons')) {
+            return 'morphicons';
+          }
+          if (id.includes('lucide')) {
+            return 'icons';
+          }
+        },
+      },
+    },
   },
 })

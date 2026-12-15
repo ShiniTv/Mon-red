@@ -1,8 +1,17 @@
 /**
- * Apple Mac theme — GLOBAL (sidebar, chrome, content, auth).
- * Loaded after index.css. Operative UI with apple.com/mac language
- * (color, radius, shadow) — not a marketing landing layout.
- * Toggle: existing html.dark / .dark from the sidebar.
+ * Apple theme trial — GLOBAL (sidebar = macOS, phone chrome = iOS).
+ * Loaded after index.css. Not a marketing landing layout.
+ *
+ * Canonical sources (do not invent a second language):
+ * - macOS: https://developer.apple.com/design/human-interface-guidelines/designing-for-macos
+ * - Sidebars: https://developer.apple.com/design/human-interface-guidelines/sidebars
+ * - Tab bars: https://developer.apple.com/design/human-interface-guidelines/tab-bars
+ * - Design Resources / SF / kits: https://developer.apple.com/design/resources/
+ * - Figma iOS 27 UI: https://www.figma.com/community/file/1651309003795292092
+ * - Figma app icon: https://www.figma.com/community/file/1645923469870515372
+ *
+ * Breakpoint: phone chrome only < 768px; desktop = sidebar (macOS), no dock.
+ * Toggle: html.dark / .dark from the sidebar.
  */
 
 /* ─── Light tokens (override Operate :root) ─── */
@@ -42,17 +51,18 @@
   --chrome-bg: rgba(245, 245, 247, 0.82);
   --chrome-dock-bg: rgba(255, 255, 255, 0.92);
 
-  --radius-control: 12px;
-  --radius-panel: 18px;
-  --radius-sheet: 20px;
+  /* Dense Operate scale + SF tracking — do not inflate to 15px body / 18px panels */
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-sheet: 16px;
 
-  --type-display: 1.25rem;
-  --type-title: 1.125rem;
-  --type-body: 0.9375rem;
-  --type-label: 0.875rem;
-  --type-caption: 0.75rem;
+  --type-display: 1.125rem; /* 18px */
+  --type-title: 1rem; /* 16px */
+  --type-body: 0.8125rem; /* 13px */
+  --type-label: 0.75rem; /* 12px */
+  --type-caption: 0.6875rem; /* 11px */
   --leading-tight: 1.2;
-  --leading-body: 1.47;
+  --leading-body: 1.4;
   --tracking-tight: -0.022em;
 }
 
@@ -123,33 +133,156 @@ kbd {
   box-shadow: var(--shadow-elevated);
 }
 
-/* ─── Sidebar chrome: soft Apple separators, keep layout rules in index.css ─── */
-.sidebar-shell {
-  background-color: var(--bg-surface);
-  border-color: var(--border-hairline);
+/* ─── Sidebar (macOS HIG): full-height nav, accent on selection ─── */
+@media (min-width: 768px) {
+  .sidebar-shell {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-hairline);
+  }
+
+  .sidebar-header,
+  .sidebar-tools,
+  .sidebar-footer {
+    border-color: var(--border-hairline);
+  }
+
+  .sidebar-nav-item {
+    border-radius: 8px;
+    color: var(--text-secondary);
+  }
+
+  .sidebar-nav-item:hover {
+    background-color: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+    color: var(--text-primary);
+  }
+
+  /* Selected row — system accent (HIG: sidebar icons follow accent) */
+  .sidebar-nav-item[data-active='true'],
+  .sidebar-nav-item[aria-current='page'] {
+    background-color: color-mix(in srgb, var(--accent-bg) 14%, transparent);
+    color: var(--accent-bg);
+  }
+
+  .sidebar-nav-item[data-active='true'] .sidebar-icon-slot,
+  .sidebar-nav-item[aria-current='page'] .sidebar-icon-slot {
+    color: var(--accent-bg);
+  }
+
+  html.dark .sidebar-nav-item[data-active='true'],
+  html.dark .sidebar-nav-item[aria-current='page'],
+  .dark .sidebar-nav-item[data-active='true'],
+  .dark .sidebar-nav-item[aria-current='page'] {
+    background-color: color-mix(in srgb, var(--accent-bg) 22%, transparent);
+  }
+
+  .sidebar-search {
+    border-radius: var(--radius-control);
+    background-color: var(--bg-surface);
+  }
 }
 
-.sidebar-header,
-.sidebar-tools,
-.sidebar-footer {
-  border-color: var(--border-hairline);
+/* Page bands A/B — health ring + enter (respect reduced motion) */
+.overview-health-ring-arc {
+  transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.sidebar-nav-item {
-  border-radius: var(--radius-control);
+.page-situation,
+.page-enter,
+.overview-hero,
+.signal-strip-item,
+.overview-kpi-card {
+  animation: page-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.sidebar-search {
-  border-radius: var(--radius-control);
-  background-color: var(--bg-subtle);
+/* Band A metrics — compact inline, not tinted pills */
+.situation-stats {
+  min-width: 0;
+}
+.situation-stat {
+  line-height: var(--leading-tight);
 }
 
-/* Phone chrome */
-.phone-topbar,
-.phone-dock,
-.phone-tabbar {
-  background-color: var(--chrome-dock-bg);
-  border-color: var(--border-hairline);
+/* macOS-style segmented control track */
+.segmented-control {
+  min-width: 0;
+}
+
+.signal-strip-item:nth-child(2),
+.overview-kpi-card:nth-child(2) {
+  animation-delay: 60ms;
+}
+.signal-strip-item:nth-child(3),
+.overview-kpi-card:nth-child(3) {
+  animation-delay: 120ms;
+}
+.signal-strip-item:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Alias for older Overview class names */
+@keyframes overview-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-health-ring-arc {
+    transition: none;
+  }
+  .page-situation,
+  .page-enter,
+  .overview-hero,
+  .signal-strip-item,
+  .overview-kpi-card {
+    animation: none;
+  }
+}
+
+/* Phone chrome glass — only below md; desktop is sidebar-only */
+@media (max-width: 767.98px) {
+  .phone-topbar,
+  .phone-dock {
+    background: transparent;
+  }
+
+  .phone-topbar-inner,
+  .phone-tabbar {
+    background-color: var(--chrome-dock-bg);
+    border-color: var(--border-hairline);
+  }
+
+  html.dark .phone-topbar-inner,
+  html.dark .phone-tabbar,
+  .dark .phone-topbar-inner,
+  .dark .phone-tabbar {
+    background-color: rgba(44, 44, 46, 0.78);
+  }
+
+  :root:not(.dark) .phone-topbar-inner,
+  :root:not(.dark) .phone-tabbar {
+    background-color: rgba(255, 255, 255, 0.78);
+  }
+
+  .phone-topbar-action {
+    background-color: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+  }
 }
 
 /* ─── Headers / tabs ─── */

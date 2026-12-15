@@ -666,7 +666,9 @@ export function IncidentDrawer({
                     <li
                       key={`${ctx.runbook?.id}-${index}`}
                       className={`rounded-xl surface-card p-3 flex gap-3 ${
-                        autoDone ? 'ring-1 ring-emerald-500/40 bg-emerald-500/5' : ''
+                        autoDone
+                          ? 'ring-1 ring-[var(--status-ok-border)] bg-[var(--status-ok-bg)]'
+                          : ''
                       }`}
                     >
                       <input
@@ -680,7 +682,7 @@ export function IncidentDrawer({
                         <div className="flex flex-wrap items-center gap-2">
                           <div className="text-xs font-medium">{step.title}</div>
                           {autoDone && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                            <span className="text-xs px-1.5 py-0.5 rounded border status-chip status-chip-ok">
                               Auto-verificado
                             </span>
                           )}

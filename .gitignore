@@ -9,6 +9,9 @@
 *.db-wal
 *.db-shm
 *.key
+/backend/license-keys/*.sk
+/license.lic
+**/license.lic
 /data/
 /backend/data/
 mon-red.toml

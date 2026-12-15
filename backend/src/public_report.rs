@@ -1,6 +1,6 @@
 //! Portal público de reportes con PIN (sin cuenta de usuario).
 
-use crate::auth::{hash_password, verify_password, AuthUser, ClientIp, Role};
+use crate::auth::{hash_password, verify_password, AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::service_records::{self, notify_ticket};
 use crate::sla;
@@ -144,9 +144,14 @@ pub async fn public_report_config(
         .await
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    let org_name = crate::company::effective_organization_name(
+        &state.pool,
+        &state.config.server.organization_name,
+    )
+    .await;
     Ok(Json(PublicReportConfig {
         enabled,
-        org_name: state.config.server.organization_name.clone(),
+        org_name,
     }))
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -18,9 +18,11 @@ import type {
   AuditSummaryReport,
   ScheduledReportRow,
 } from '../../types';
-import { Button } from '../../components/ui/Button';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Callout } from '../../components/ui/Callout';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { DropdownMenu } from '../../components/ui/DropdownMenu';
-import { Select, TextInput } from '../../components/ui/Field';
+import { TextInput } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   DEVICE_TYPE_META,
@@ -31,19 +33,29 @@ import {
 import {
   DataCard,
   DataList,
+  DataRow,
+  DataTableSurface,
+  KpiStat,
+  OperateRow,
   PageHeader,
+  PanelShell,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import { PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
+import { WorkbenchGrid } from '../../components/ui/WorkbenchGrid';
 
 type AuditTab = 'logs' | 'report' | 'scheduled';
 
 export function AuditPage({
   isAdmin,
   onToast,
+  productName = 'MON-RED',
 }: {
   isAdmin: boolean;
   onToast?: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  productName?: string;
 }) {
   const [tab, setTab] = useState<AuditTab>('logs');
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
@@ -122,6 +134,10 @@ export function AuditPage({
 
   async function handleCreateScheduled(e: React.FormEvent) {
     e.preventDefault();
+    if (!srChannelId) {
+      onToast?.('Selecciona un canal de destino', 'error');
+      return;
+    }
     try {
       await api.createScheduledReport({
         name: srName.trim(),
@@ -159,76 +175,67 @@ export function AuditPage({
         ? 'No hay registros de auditoría para este filtro.'
         : null;
 
+  const remoteInLogs = useMemo(
+    () => logs.filter((l) => l.action.startsWith('remote.')).length,
+    [logs]
+  );
+
+  const fillWorkbench =
+    tab === 'logs'
+      ? displayedLogs.length > 0
+      : tab === 'report'
+        ? Boolean(report)
+        : scheduled.length > 0;
+
+  const exportItems = [
+    {
+      id: 'inventory',
+      label: 'Inventario CSV',
+      href: '/api/reports/inventory.csv',
+    },
+    {
+      id: 'xlsx',
+      label: 'Excel (.xlsx)',
+      href: `/api/reports/executive.xlsx?days=${reportDays}`,
+    },
+    ...(tab === 'report'
+      ? [
+          {
+            id: 'pdf',
+            label: 'Imprimir / PDF',
+            onSelect: () => window.print(),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="h-full min-h-0 flex flex-col gap-3">
-      <div className="no-print">
+    <PageRoot>
+      <div className="hidden md:block no-print">
         <PageHeader
           title="Auditoría, SLA y Reportes"
           titleMobile="Auditoría"
           subtitle="Bitácora inmutable encadenada SHA-256 con IP de origen y diffs, reportes ejecutivos SLA/MTTR y exportación Excel/PDF."
           actions={
             <div className="flex items-center gap-2 flex-wrap justify-end">
-              <div className="md:hidden">
-                <DropdownMenu
-                  label="Exportar"
-                  trigger={
-                    <Button type="button" variant="secondary" size="md">
-                      <Download className="w-3.5 h-3.5" />
-                      Exportar
-                    </Button>
-                  }
-                  items={[
-                    {
-                      id: 'inventory',
-                      label: 'Inventario CSV',
-                      href: '/api/reports/inventory.csv',
-                    },
-                    {
-                      id: 'xlsx',
-                      label: 'Excel (.xlsx)',
-                      href: `/api/reports/executive.xlsx?days=${reportDays}`,
-                    },
-                    ...(tab === 'report'
-                      ? [
-                          {
-                            id: 'pdf',
-                            label: 'Imprimir / PDF',
-                            onSelect: () => window.print(),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </div>
-              <a
-                href="/api/reports/inventory.csv"
-                className="hidden md:inline-flex h-8 px-3 rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
-              >
+              <Button href="/api/reports/inventory.csv" variant="secondary" size="sm">
                 <Download className="w-3.5 h-3.5" />
                 Inventario CSV
-              </a>
-              <a
-                href="/api/reports/audit.csv"
-                className="hidden md:inline-flex h-8 px-3 rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
-              >
+              </Button>
+              <Button href="/api/reports/audit.csv" variant="secondary" size="sm">
                 <Download className="w-3.5 h-3.5" />
                 Bitácora CSV
-              </a>
-              <a
+              </Button>
+              <Button
                 href={`/api/reports/executive.xlsx?days=${reportDays}`}
-                className="hidden md:inline-flex h-8 px-3 rounded-lg text-xs font-medium btn-secondary items-center gap-1.5"
+                variant="secondary"
+                size="sm"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
                 Excel (.xlsx)
-              </a>
+              </Button>
               {tab === 'report' && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  className="hidden md:inline-flex"
-                  onClick={() => window.print()}
-                >
+                <Button type="button" variant="primary" size="sm" onClick={() => window.print()}>
                   <Printer className="w-3.5 h-3.5" />
                   Imprimir / PDF
                 </Button>
@@ -239,18 +246,27 @@ export function AuditPage({
       </div>
 
       {/* Tabs: SelectMenu on phone, segmented on md+ */}
-      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2 no-print">
-        <div className="md:hidden">
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-1.5 no-print">
+        <div className="md:hidden flex items-center gap-1.5">
           <SelectMenu
             label="Vista"
             value={tab}
             onChange={setTab}
-            className="w-full [&>button]:w-full"
+            className="flex-1 min-w-0 [&>button]:w-full"
             options={[
               { id: 'logs', label: 'Bitácora SHA-256' },
               { id: 'report', label: 'Reporte SLA / MTTR' },
               { id: 'scheduled', label: 'Programados' },
             ]}
+          />
+          <DropdownMenu
+            label="Exportar"
+            trigger={
+              <IconButton label="Exportar">
+                <Download className="w-3.5 h-3.5" />
+              </IconButton>
+            }
+            items={exportItems}
           />
         </div>
         <div className="hidden md:block">
@@ -266,18 +282,123 @@ export function AuditPage({
         </div>
       </div>
 
+      <PageSituation
+        variant="strip"
+        eyebrow="Actividad reciente"
+        title={
+          tab === 'logs'
+            ? loading && logs.length === 0
+              ? 'Cargando bitácora…'
+              : `${displayedLogs.length} registros`
+            : tab === 'report'
+              ? report
+                ? `Reporte · ${report.period_days} días`
+                : 'Generando reporte…'
+              : scheduled.length > 0
+                ? `${scheduled.length} programados`
+                : 'Sin envíos programados'
+        }
+        detail={
+          tab === 'logs'
+            ? onlyRemote
+              ? 'Filtro: solo acciones remotas'
+              : search.trim()
+                ? `Búsqueda: «${search.trim()}»`
+                : 'Hasta 200 eventos encadenados SHA-256'
+            : tab === 'report'
+              ? report
+                ? `${report.organization_name} · ${formatDateTime(report.generated_at)}`
+                : `Período de análisis: ${reportDays} días`
+              : 'Resúmenes ejecutivos por correo SMTP'
+        }
+        chips={
+          tab === 'logs'
+            ? [
+                { label: 'Visibles', value: displayedLogs.length, tone: 'neutral' as const },
+                {
+                  label: 'Remotas',
+                  value: remoteInLogs,
+                  tone: remoteInLogs > 0 ? ('warn' as const) : ('neutral' as const),
+                },
+                {
+                  label: 'Cadena',
+                  value: chainResult ? (chainResult.valid ? 'Íntegra' : 'Rota') : '—',
+                  tone: chainResult
+                    ? chainResult.valid
+                      ? ('ok' as const)
+                      : ('danger' as const)
+                    : ('neutral' as const),
+                },
+              ]
+            : tab === 'report' && report
+              ? [
+                  { label: 'Equipos', value: report.totals.total_devices, tone: 'neutral' as const },
+                  {
+                    label: 'Offline',
+                    value: report.totals.offline,
+                    tone: report.totals.offline > 0 ? ('danger' as const) : ('ok' as const),
+                  },
+                  {
+                    label: 'Inc. abiertos',
+                    value: report.totals.open_incidents,
+                    tone: report.totals.open_incidents > 0 ? ('warn' as const) : ('neutral' as const),
+                  },
+                ]
+              : [
+                  { label: 'Programados', value: scheduled.length, tone: 'neutral' as const },
+                  {
+                    label: 'Canales',
+                    value: channels.length,
+                    tone: channels.length > 0 ? ('ok' as const) : ('neutral' as const),
+                  },
+                ]
+        }
+      />
+
+      <WorkbenchGrid layout="full" fill={fillWorkbench}>
       {/* TAB 1: AUDIT LOGS */}
       {tab === 'logs' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="shrink-0 flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center justify-between gap-2 md:gap-3">
+        <div className="min-w-0 flex flex-col gap-3 md:gap-3.5 md:flex-1 md:min-h-0">
+          {/* Phone: one compact filters band */}
+          <div className="md:hidden shrink-0 flex items-center gap-1.5 no-print">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 loadLogs();
               }}
-              className="relative flex-1 min-w-0 md:max-w-80"
+              className="relative flex-1 min-w-0"
             >
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <TextInput
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar…"
+                aria-label="Buscar usuario, equipo, IP o acción..."
+                className="!pl-8"
+              />
+            </form>
+            <Checkbox
+              label="Solo remotas"
+              checked={onlyRemote}
+              onChange={setOnlyRemote}
+              className="shrink-0 !gap-1.5 !min-h-11"
+            />
+            <Button type="button" variant="secondary" size="sm" onClick={handleVerifyChain} className="shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
+              Verificar
+            </Button>
+          </div>
+
+          {/* Desktop filters */}
+          <div className="hidden md:flex shrink-0 flex-row flex-wrap items-center justify-between gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                loadLogs();
+              }}
+              className="relative flex-1 min-w-0 max-w-sm"
+            >
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <TextInput
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -286,46 +407,33 @@ export function AuditPage({
                 className="!pl-8"
               />
             </form>
-            <div className="flex items-center gap-2 md:gap-3 flex-wrap">
-              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer h-11 md:h-8">
-                <input
-                  type="checkbox"
-                  checked={onlyRemote}
-                  onChange={(e) => setOnlyRemote(e.target.checked)}
-                />
-                Solo remotas
-              </label>
-              <Button type="button" variant="secondary" size="md" onClick={handleVerifyChain}>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span className="hidden md:inline">Verificar integridad SHA-256</span>
-                <span className="md:hidden">Verificar</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Checkbox label="Solo remotas" checked={onlyRemote} onChange={setOnlyRemote} />
+              <Button type="button" variant="secondary" size="sm" onClick={handleVerifyChain}>
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
+                Verificar integridad SHA-256
               </Button>
             </div>
           </div>
 
           {chainResult && (
-            <div
-              className={`shrink-0 p-3 rounded-xl text-xs flex items-center gap-2 border ${
-                chainResult.valid
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
-              }`}
+            <Callout
+              tone={chainResult.valid ? 'info' : 'danger'}
+              icon={chainResult.valid ? CheckCircle2 : ShieldAlert}
+              className="shrink-0"
             >
-              {chainResult.valid ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <ShieldAlert className="w-4 h-4 shrink-0" />
-              )}
               {chainResult.valid
                 ? `Cadena criptográfica SHA-256 verificada sin alteraciones (${chainResult.verified_chained_entries} encadenados de ${chainResult.total_entries} totales).`
                 : `Alteración detectada en el registro ID ${chainResult.first_broken_id}.`}
-            </div>
+            </Callout>
           )}
 
-          {/* Mobile card list */}
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          {/* Phone: compact cards */}
+          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad">
             {logsEmpty ? (
-              <div className="py-10 text-center text-xs text-[var(--text-muted)]">{logsEmpty}</div>
+              <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                {logsEmpty}
+              </div>
             ) : (
               <DataList>
                 {displayedLogs.map((entry) => {
@@ -334,61 +442,56 @@ export function AuditPage({
                   return (
                     <DataCard
                       key={entry.id}
+                      className="!p-0 overflow-hidden"
                       onClick={hasDiff ? () => setExpandedLogId(expanded ? null : entry.id) : undefined}
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono-num text-[var(--text-muted)]">
-                            {formatDateTime(entry.created_at)}
+                      <OperateRow
+                        title={entry.actor_username}
+                        chips={
+                          <span className="status-chip status-chip-neutral font-mono-num text-[length:var(--type-caption)]">
+                            {entry.action}
                           </span>
-                          <span className="font-mono-num text-xs text-[var(--text-muted)]">
-                            {entry.entry_hash ? entry.entry_hash.slice(0, 10) : '—'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-medium">{entry.actor_username}</span>
-                          {entry.client_ip && (
-                            <span className="text-xs font-mono-num text-[var(--text-muted)]">
-                              {entry.client_ip}
+                        }
+                        meta={
+                          <>
+                            <span>{formatDateTime(entry.created_at)}</span>
+                            {entry.client_ip && <span>{entry.client_ip}</span>}
+                            <span>{entry.entry_hash ? entry.entry_hash.slice(0, 10) : '—'}</span>
+                            <span
+                              className={`w-full basis-full text-[var(--text-secondary)] font-sans font-normal ${
+                                expanded ? '' : 'line-clamp-2'
+                              }`}
+                            >
+                              {entry.summary}
                             </span>
+                            {hasDiff && (
+                              <span className="text-[var(--status-info-fg)]">
+                                {expanded ? 'Ocultar diff' : 'Ver diff'}
+                              </span>
+                            )}
+                          </>
+                        }
+                      />
+                      {expanded && (
+                        <div className="grid grid-cols-1 gap-2 text-[length:var(--type-caption)] font-mono-num px-3 pb-2">
+                          {entry.before_json && (
+                            <div>
+                              <div className="uppercase text-[var(--text-muted)] mb-0.5">Antes</div>
+                              <pre className="p-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
+                                {entry.before_json}
+                              </pre>
+                            </div>
+                          )}
+                          {entry.after_json && (
+                            <div>
+                              <div className="uppercase text-[var(--text-muted)] mb-0.5">Después</div>
+                              <pre className="p-2 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
+                                {entry.after_json}
+                              </pre>
+                            </div>
                           )}
                         </div>
-                        <span className="inline-block px-2 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-xs text-[var(--text-secondary)]">
-                          {entry.action}
-                        </span>
-                        <p
-                          className={`text-xs text-[var(--text-secondary)] ${
-                            expanded ? '' : 'line-clamp-2'
-                          }`}
-                        >
-                          {entry.summary}
-                        </p>
-                        {hasDiff && (
-                          <span className="text-xs text-sky-500">
-                            {expanded ? 'ocultar diff' : 'ver diff'}
-                          </span>
-                        )}
-                        {expanded && (
-                          <div className="grid grid-cols-1 gap-2 text-xs font-mono-num pt-1">
-                            {entry.before_json && (
-                              <div>
-                                <div className="text-xs uppercase text-[var(--text-muted)] mb-1">Antes</div>
-                                <pre className="p-2 rounded bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
-                                  {entry.before_json}
-                                </pre>
-                              </div>
-                            )}
-                            {entry.after_json && (
-                              <div>
-                                <div className="text-xs uppercase text-[var(--text-muted)] mb-1">Después</div>
-                                <pre className="p-2 rounded bg-[var(--bg-subtle)] overflow-x-auto max-h-40 whitespace-pre-wrap break-words">
-                                  {entry.after_json}
-                                </pre>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      )}
                     </DataCard>
                   );
                 })}
@@ -397,22 +500,25 @@ export function AuditPage({
           </div>
 
           {/* Desktop table */}
-          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
+          <div className="hidden md:flex surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-0 flex-col">
             <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
-                  <tr className="border-b border-[var(--border-hairline)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                    <th className="py-3 px-4">Fecha</th>
-                    <th className="py-3 px-4">Usuario / IP</th>
-                    <th className="py-3 px-4">Acción</th>
-                    <th className="py-3 px-4">Detalle</th>
-                    <th className="py-3 px-4 text-right">Hash</th>
+                  <tr className="border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="py-2 px-3">Fecha</th>
+                    <th className="py-2 px-3">Usuario / IP</th>
+                    <th className="py-2 px-3">Acción</th>
+                    <th className="py-2 px-3">Detalle</th>
+                    <th className="py-2 px-3 text-right">Hash</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
+                <tbody className="divide-y divide-[var(--border-hairline)] text-[length:var(--type-label)]">
                   {logsEmpty ? (
                     <tr>
-                      <td colSpan={5} className="py-10 text-center text-[var(--text-muted)]">
+                      <td
+                        colSpan={5}
+                        className="px-3 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]"
+                      >
                         {logsEmpty}
                       </td>
                     </tr>
@@ -426,50 +532,52 @@ export function AuditPage({
                             onClick={() => hasDiff && setExpandedLogId(expanded ? null : entry.id)}
                             className={`hover:bg-[var(--bg-hover)]/40 ${hasDiff ? 'cursor-pointer' : ''}`}
                           >
-                            <td className="py-2.5 px-4 whitespace-nowrap font-mono-num text-[11px] text-[var(--text-muted)]">
+                            <td className="py-2 px-3 whitespace-nowrap font-mono-num text-[length:var(--type-caption)] text-[var(--text-muted)]">
                               {formatDateTime(entry.created_at)}
                             </td>
-                            <td className="py-2.5 px-4 whitespace-nowrap">
-                              <div className="font-medium">{entry.actor_username}</div>
+                            <td className="py-2 px-3 whitespace-nowrap">
+                              <div className="font-semibold text-[length:var(--type-body)]">
+                                {entry.actor_username}
+                              </div>
                               {entry.client_ip && (
-                                <div className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                                <div className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
                                   {entry.client_ip}
                                 </div>
                               )}
                             </td>
-                            <td className="py-2.5 px-4 whitespace-nowrap">
-                              <span className="px-2 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-[11px] text-[var(--text-secondary)]">
+                            <td className="py-2 px-3 whitespace-nowrap">
+                              <span className="px-1.5 py-px rounded bg-[var(--bg-subtle)] font-mono-num text-[length:var(--type-caption)] text-[var(--text-secondary)]">
                                 {entry.action}
                               </span>
                             </td>
-                            <td className="py-2.5 px-4 text-[var(--text-secondary)]">
+                            <td className="py-2 px-3 text-[var(--text-secondary)]">
                               {entry.summary}
                               {hasDiff && (
-                                <span className="ml-2 text-[10px] text-sky-500 underline">
+                                <span className="ml-2 text-[length:var(--type-caption)] text-[var(--status-info-fg)] underline">
                                   {expanded ? 'ocultar diff' : 'ver diff'}
                                 </span>
                               )}
                             </td>
-                            <td className="py-2.5 px-4 text-right font-mono-num text-[10px] text-[var(--text-muted)]">
+                            <td className="py-2 px-3 text-right font-mono-num text-[length:var(--type-caption)] text-[var(--text-muted)]">
                               {entry.entry_hash ? entry.entry_hash.slice(0, 10) : '—'}
                             </td>
                           </tr>
                           {expanded && (
                             <tr className="bg-[var(--bg-subtle)]/60">
-                              <td colSpan={5} className="p-3">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono-num">
+                              <td colSpan={5} className="p-2.5">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[length:var(--type-caption)] font-mono-num">
                                   {entry.before_json && (
                                     <div>
-                                      <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1">Antes</div>
-                                      <pre className="p-2 rounded bg-[var(--bg-surface)] overflow-x-auto max-h-40">
+                                      <div className="uppercase text-[var(--text-muted)] mb-0.5">Antes</div>
+                                      <pre className="p-2 rounded-[var(--radius-control)] bg-[var(--bg-surface)] overflow-x-auto max-h-40">
                                         {entry.before_json}
                                       </pre>
                                     </div>
                                   )}
                                   {entry.after_json && (
                                     <div>
-                                      <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1">Después</div>
-                                      <pre className="p-2 rounded bg-[var(--bg-surface)] overflow-x-auto max-h-40">
+                                      <div className="uppercase text-[var(--text-muted)] mb-0.5">Después</div>
+                                      <pre className="p-2 rounded-[var(--radius-control)] bg-[var(--bg-surface)] overflow-x-auto max-h-40">
                                         {entry.after_json}
                                       </pre>
                                     </div>
@@ -491,15 +599,17 @@ export function AuditPage({
 
       {/* TAB 2: EXECUTIVE REPORT */}
       {tab === 'report' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+        <div className="min-w-0 flex flex-col gap-3 md:gap-3.5 md:flex-1 md:min-h-0 overflow-hidden">
           <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 no-print">
-            <span className="text-xs text-[var(--text-muted)] w-full sm:w-auto">Período de análisis:</span>
+            <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] w-full md:w-auto">
+              Período de análisis:
+            </span>
             {[7, 30, 90].map((d) => (
               <Button
                 key={d}
                 type="button"
                 variant={reportDays === d ? 'primary' : 'secondary'}
-                size="md"
+                size="sm"
                 onClick={() => setReportDays(d)}
               >
                 {d} días
@@ -507,111 +617,189 @@ export function AuditPage({
             ))}
           </div>
 
-          <div className="surface-card p-8 space-y-8 print-container flex-1 min-h-0 overflow-auto">
+          <div className="surface-card rounded-[var(--radius-panel)] p-3 md:p-4 space-y-4 print-container flex-1 min-h-0 overflow-auto">
             {!report ? (
-              <div className="py-12 text-center text-xs text-[var(--text-muted)]">
+              <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
                 Generando reporte ejecutivo...
               </div>
             ) : (
               <>
-                {/* Report Header */}
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
-                  <div className="min-w-0">
-                    <div className="text-[11px] uppercase tracking-widest text-[var(--text-muted)] font-semibold">
-                      Reporte Ejecutivo de Auditoría y SLA ({report.period_days} días)
+                {/* Report Header — cabecera corporativa */}
+                <div className="border-b border-[var(--border-hairline)] pb-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="shrink-0 w-14 h-14 md:w-16 md:h-16 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-muted)] flex items-center justify-center overflow-hidden print:border-black/20">
+                        <img
+                          src={
+                            report.company?.has_logo
+                              ? api.companyLogoUrl(report.company.updated_at)
+                              : report.company?.has_system_logo
+                                ? api.systemLogoUrl(report.company.updated_at)
+                                : api.engineLogoUrl()
+                          }
+                          alt=""
+                          className="max-w-[85%] max-h-[85%] object-contain"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[length:var(--type-caption)] uppercase tracking-[0.14em] text-[var(--text-muted)] font-semibold">
+                          Reporte ejecutivo de auditoría y SLA
+                        </div>
+                        <h2 className="text-[length:var(--type-title)] font-semibold tracking-tight mt-0.5">
+                          {report.organization_name}
+                        </h2>
+                        {(report.company?.legal_name || report.company?.tax_id) && (
+                          <div className="text-[length:var(--type-caption)] text-[var(--text-secondary)] mt-0.5">
+                            {[report.company.legal_name, report.company.tax_id]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        )}
+                        {(report.company?.address ||
+                          report.company?.city ||
+                          report.company?.phone ||
+                          report.company?.email) && (
+                          <div className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-1 space-y-0.5">
+                            {(report.company.address || report.company.city) && (
+                              <div>
+                                {[report.company.address, report.company.city]
+                                  .filter(Boolean)
+                                  .join(', ')}
+                              </div>
+                            )}
+                            {(report.company.phone || report.company.email) && (
+                              <div>
+                                {[report.company.phone, report.company.email]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <h2 className="text-xl font-semibold tracking-tight mt-1">
-                      {report.organization_name}
-                    </h2>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Generado con MON-RED
+                    <div className="text-left md:text-right text-[length:var(--type-label)] text-[var(--text-secondary)] space-y-1 min-w-[11rem]">
+                      <div className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-hairline)] px-2 py-1 text-[length:var(--type-caption)] font-semibold tracking-wide">
+                        <img
+                          src={
+                            report.company?.has_system_logo
+                              ? api.systemLogoUrl(report.company.updated_at)
+                              : api.engineLogoUrl()
+                          }
+                          alt=""
+                          className="w-4 h-4 object-contain"
+                        />
+                        {report.company?.product_name?.trim() || productName}
+                      </div>
+                      <div className="font-mono-num">
+                        Período: {report.period_days} días
+                      </div>
+                      <div className="font-mono-num">
+                        Generado: {formatDateTime(report.generated_at)}
+                      </div>
+                      <div>Emitido por: {report.generated_by}</div>
                     </div>
-                  </div>
-                  <div className="text-right text-xs text-[var(--text-secondary)] font-mono-num">
-                    <div>Generado: {formatDateTime(report.generated_at)}</div>
-                    <div>Emitido por: {report.generated_by}</div>
                   </div>
                 </div>
 
                 {/* Totals + SLA + MTTR */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                  <SummaryCell label="Equipos" value={String(report.totals.total_devices)} />
-                  <SummaryCell label="Online" value={String(report.totals.online)} />
-                  <SummaryCell label="Offline" value={String(report.totals.offline)} />
-                  <SummaryCell
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+                  <KpiStat label="Equipos" value={String(report.totals.total_devices)} />
+                  <KpiStat label="Online" value={String(report.totals.online)} accent="ok" />
+                  <KpiStat
+                    label="Offline"
+                    value={String(report.totals.offline)}
+                    accent={report.totals.offline > 0 ? 'danger' : 'neutral'}
+                  />
+                  <KpiStat
                     label={`SLA ${report.period_days}d`}
-                    value={report.sla_metrics.fleet_sla_pct != null ? `${report.sla_metrics.fleet_sla_pct.toFixed(2)}%` : '—'}
+                    value={
+                      report.sla_metrics.fleet_sla_pct != null
+                        ? `${report.sla_metrics.fleet_sla_pct.toFixed(2)}%`
+                        : '—'
+                    }
                   />
-                  <SummaryCell
+                  <KpiStat
                     label="MTTR Medio"
-                    value={report.sla_metrics.mttr_minutes != null ? `${report.sla_metrics.mttr_minutes.toFixed(1)}m` : '—'}
+                    value={
+                      report.sla_metrics.mttr_minutes != null
+                        ? `${report.sla_metrics.mttr_minutes.toFixed(1)}m`
+                        : '—'
+                    }
                   />
-                  <SummaryCell label="Inc. Abiertos" value={String(report.totals.open_incidents)} />
-                  <SummaryCell label="Hallazgos Seg." value={String(report.totals.open_findings)} />
+                  <KpiStat
+                    label="Inc. Abiertos"
+                    value={String(report.totals.open_incidents)}
+                    accent={report.totals.open_incidents > 0 ? 'warn' : 'neutral'}
+                  />
+                  <KpiStat
+                    label="Hallazgos Seg."
+                    value={String(report.totals.open_findings)}
+                    accent={report.totals.open_findings > 0 ? 'warn' : 'neutral'}
+                  />
                 </div>
 
                 {/* Inventory: DataCard list on phone, table on md+ */}
-                <div className="space-y-2.5">
-                  <h3 className="text-sm font-semibold">
+                <div className="space-y-2">
+                  <h3 className="text-[length:var(--type-body)] font-semibold">
                     1. Inventario y Disponibilidad SLA ({report.period_days} días)
                   </h3>
                   <div className="md:hidden">
                     <DataList>
                       {report.devices.map((d) => (
                         <DataCard key={d.id}>
-                          <div className="space-y-1.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="text-sm font-medium truncate">{d.display_name}</div>
-                                <div className="text-xs font-mono-num text-[var(--text-muted)]">
-                                  {d.asset_tag || '—'} · {d.ip_address}
-                                </div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="text-[length:var(--type-body)] font-semibold truncate">
+                                {d.display_name}
                               </div>
-                              <StatusBadge status={d.status} />
+                              <div className="meta text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+                                {d.asset_tag || '—'} · {d.ip_address}
+                                {' · '}
+                                SLA{' '}
+                                {d.uptime_30d_pct != null ? `${d.uptime_30d_pct.toFixed(2)}%` : '—'}
+                              </div>
+                              <p className="text-[length:var(--type-label)] text-[var(--text-secondary)] line-clamp-2">
+                                {DEVICE_TYPE_META[d.device_type]?.label ?? d.device_type}
+                                {' · '}
+                                {[d.site_name, d.department].filter(Boolean).join(' · ') || '—'}
+                              </p>
                             </div>
-                            <div className="text-xs text-[var(--text-secondary)]">
-                              {DEVICE_TYPE_META[d.device_type]?.label ?? d.device_type}
-                              {' · '}
-                              {[d.site_name, d.department].filter(Boolean).join(' · ') || '—'}
-                            </div>
-                            <div className="text-xs font-mono-num text-[var(--text-muted)]">
-                              SLA:{' '}
-                              {d.uptime_30d_pct != null ? `${d.uptime_30d_pct.toFixed(2)}%` : '—'}
-                            </div>
+                            <StatusBadge status={d.status} />
                           </div>
                         </DataCard>
                       ))}
                     </DataList>
                   </div>
-                  <div className="hidden md:block overflow-x-auto border border-[var(--border-hairline)] rounded-xl">
-                    <table className="w-full text-left border-collapse text-xs">
+                  <div className="hidden md:block overflow-x-auto border border-[var(--border-hairline)] rounded-[var(--radius-panel)]">
+                    <table className="w-full text-left border-collapse text-[length:var(--type-label)]">
                       <thead>
-                        <tr className="border-b border-[var(--border-hairline)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
-                          <th className="py-2.5 px-3">Código</th>
-                          <th className="py-2.5 px-3">Equipo</th>
-                          <th className="py-2.5 px-3">Tipo</th>
-                          <th className="py-2.5 px-3">IP</th>
-                          <th className="py-2.5 px-3">Sede / Área</th>
-                          <th className="py-2.5 px-3">Estado</th>
-                          <th className="py-2.5 px-3 text-right">SLA</th>
+                        <tr className="border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] uppercase tracking-wider text-[var(--text-muted)]">
+                          <th className="py-2 px-3">Código</th>
+                          <th className="py-2 px-3">Equipo</th>
+                          <th className="py-2 px-3">Tipo</th>
+                          <th className="py-2 px-3">IP</th>
+                          <th className="py-2 px-3">Sede / Área</th>
+                          <th className="py-2 px-3">Estado</th>
+                          <th className="py-2 px-3 text-right">SLA</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--border-hairline)]">
                         {report.devices.map((d) => (
                           <tr key={d.id}>
-                            <td className="py-2 px-3 font-mono-num">{d.asset_tag || '—'}</td>
-                            <td className="py-2 px-3 font-medium">{d.display_name}</td>
-                            <td className="py-2 px-3">
+                            <td className="py-1.5 px-3 font-mono-num">{d.asset_tag || '—'}</td>
+                            <td className="py-1.5 px-3 font-semibold">{d.display_name}</td>
+                            <td className="py-1.5 px-3">
                               {DEVICE_TYPE_META[d.device_type]?.label ?? d.device_type}
                             </td>
-                            <td className="py-2 px-3 font-mono-num">{d.ip_address}</td>
-                            <td className="py-2 px-3 text-[var(--text-secondary)]">
+                            <td className="py-1.5 px-3 font-mono-num">{d.ip_address}</td>
+                            <td className="py-1.5 px-3 text-[var(--text-secondary)]">
                               {[d.site_name, d.department].filter(Boolean).join(' · ') || '—'}
                             </td>
-                            <td className="py-2 px-3">
+                            <td className="py-1.5 px-3">
                               <StatusBadge status={d.status} />
                             </td>
-                            <td className="py-2 px-3 text-right font-mono-num">
+                            <td className="py-1.5 px-3 text-right font-mono-num">
                               {d.uptime_30d_pct != null ? `${d.uptime_30d_pct.toFixed(2)}%` : '—'}
                             </td>
                           </tr>
@@ -623,73 +811,96 @@ export function AuditPage({
 
                 {/* Expiring SSL Certificates */}
                 {report.expiring_certs.length > 0 && (
-                  <div className="space-y-2.5">
-                    <h3 className="text-sm font-semibold">
+                  <div className="space-y-2">
+                    <h3 className="text-[length:var(--type-body)] font-semibold">
                       2. Certificados TLS / SSL Próximos a Vencer
                     </h3>
-                    <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-xl text-xs">
+                    <DataTableSurface>
                       {report.expiring_certs.map((c, idx) => (
-                        <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                          <div>
-                            <span className="font-medium">{c.device_name}</span> · {c.service_name}{' '}
-                            <span className="font-mono-num text-[var(--text-muted)]">({c.target})</span>
-                          </div>
-                          <span className="font-mono-num font-semibold text-rose-500">
-                            {c.ssl_days_remaining != null ? `${c.ssl_days_remaining} días` : '—'}
-                          </span>
-                        </div>
+                        <OperateRow
+                          key={idx}
+                          title={c.device_name}
+                          meta={
+                            <>
+                              <span>{c.service_name}</span>
+                              <span className="font-mono-num">({c.target})</span>
+                            </>
+                          }
+                          metric={
+                            <span className="font-mono-num font-semibold text-[var(--status-danger-fg)]">
+                              {c.ssl_days_remaining != null ? `${c.ssl_days_remaining} días` : '—'}
+                            </span>
+                          }
+                        />
                       ))}
-                    </div>
+                    </DataTableSurface>
                   </div>
                 )}
 
                 {/* Open Security Findings */}
                 {report.security_findings.length > 0 && (
-                  <div className="space-y-2.5">
-                    <h3 className="text-sm font-semibold">
+                  <div className="space-y-2">
+                    <h3 className="text-[length:var(--type-body)] font-semibold">
                       3. Hallazgos de Seguridad de Red Abiertos
                     </h3>
-                    <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-xl text-xs">
+                    <DataTableSurface>
                       {report.security_findings.map((f) => (
-                        <div key={f.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2">
-                            <CriticalityBadge criticality={f.severity} />
-                            <span className="font-medium">{f.summary}</span>
-                          </div>
-                          <span className="font-mono-num text-[var(--text-muted)]">{f.ip_address || '—'}</span>
-                        </div>
+                        <OperateRow
+                          key={f.id}
+                          title={<span className="line-clamp-2">{f.summary}</span>}
+                          chips={<CriticalityBadge criticality={f.severity} />}
+                          metric={
+                            <span className="font-mono-num text-[var(--text-muted)]">
+                              {f.ip_address || '—'}
+                            </span>
+                          }
+                        />
                       ))}
-                    </div>
+                    </DataTableSurface>
                   </div>
                 )}
 
                 {/* Remote Sessions */}
-                <div className="space-y-2.5">
-                  <h3 className="text-sm font-semibold">
+                <div className="space-y-2">
+                  <h3 className="text-[length:var(--type-body)] font-semibold">
                     4. Últimas Conexiones Remotas Auditadas
                   </h3>
                   {report.recent_remote_sessions.length === 0 ? (
-                    <p className="text-xs text-[var(--text-muted)]">
+                    <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
                       No se han registrado conexiones remotas todavía.
                     </p>
                   ) : (
-                    <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-xl text-xs">
+                    <DataTableSurface>
                       {report.recent_remote_sessions.map((s) => (
-                        <div
+                        <OperateRow
                           key={s.id}
-                          className="px-3.5 py-2.5 flex items-center justify-between gap-4"
-                        >
-                          <div>
-                            <span className="font-medium">{s.actor_username}</span>
-                            <span className="text-[var(--text-secondary)]"> — {s.summary}</span>
-                          </div>
-                          <span className="font-mono-num text-[11px] text-[var(--text-muted)] shrink-0">
-                            {formatDateTime(s.created_at)}
-                          </span>
-                        </div>
+                          title={s.actor_username}
+                          meta={
+                            <span className="line-clamp-2 text-[var(--text-secondary)] font-sans font-normal">
+                              {s.summary}
+                            </span>
+                          }
+                          metric={
+                            <span className="font-mono-num text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                              {formatDateTime(s.created_at)}
+                            </span>
+                          }
+                        />
                       ))}
-                    </div>
+                    </DataTableSurface>
                   )}
+                </div>
+
+                <div className="pt-3 mt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-end justify-between gap-2 text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                  <div className="min-w-0">
+                    {report.company?.report_footer?.trim()
+                      ? report.company.report_footer
+                      : `Documento generado por ${report.company?.product_name?.trim() || productName} para ${report.organization_name}. Uso interno.`}
+                  </div>
+                  <div className="shrink-0 font-mono-num">
+                    {report.company?.website ||
+                      `${report.company?.product_name?.trim() || productName} · Auditoría y gestión`}
+                  </div>
                 </div>
               </>
             )}
@@ -699,43 +910,73 @@ export function AuditPage({
 
       {/* TAB 3: SCHEDULED REPORTS */}
       {tab === 'scheduled' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between">
-            <p className="text-xs text-[var(--text-muted)]">
-              Envía automáticamente resúmenes ejecutivos de SLA, incidentes y hallazgos a gerencia por correo SMTP (requiere canal de correo activo).
+        <div className="min-w-0 flex flex-col gap-3 md:gap-3.5 md:flex-1 md:min-h-0 overflow-hidden">
+          <div className="shrink-0 flex items-start justify-between gap-2">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] min-w-0">
+              Envía automáticamente resúmenes ejecutivos de SLA, incidentes y hallazgos a gerencia por
+              correo SMTP (requiere canal de correo activo).
             </p>
             {isAdmin && (
-              <Button type="button" variant="primary" size="md" onClick={() => setSchedModal(true)}>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setSchedModal(true)}
+              >
                 <Plus className="w-3.5 h-3.5" />
                 Programar reporte
               </Button>
             )}
           </div>
-          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
-            {scheduled.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin reportes programados.
-              </div>
-            ) : (
-              scheduled.map((s) => (
-                <div key={s.id} className="px-4 py-3.5 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="font-medium">{s.name}</div>
-                    <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
-                      Tipo: {s.report_type} · Frecuencia: {s.frequency} · Último envío: {formatDateTime(s.last_sent_at)}
-                    </div>
-                  </div>
-                  {isAdmin && (
-                    <button onClick={() => handleDeleteScheduled(s.id)} className="p-1.5 text-rose-500 cursor-pointer">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
+          {scheduled.length === 0 ? (
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Sin reportes programados.
+            </div>
+          ) : (
+            <PanelShell
+              className="flex-1 min-h-0"
+              fill
+              title="Reportes programados"
+              count={scheduled.length}
+              bodyClassName="divide-y divide-[var(--border-hairline)]"
+            >
+              {scheduled.map((s) => (
+                <OperateRow
+                  key={s.id}
+                  title={s.name}
+                  chips={
+                    <span className="status-chip status-chip-neutral font-mono-num uppercase">
+                      {s.frequency}
+                    </span>
+                  }
+                  meta={
+                    <>
+                      <span>Tipo: {s.report_type}</span>
+                      <span>Último envío: {formatDateTime(s.last_sent_at)}</span>
+                    </>
+                  }
+                  actions={
+                    isAdmin ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="text-[var(--status-danger-fg)]"
+                        onClick={() => handleDeleteScheduled(s.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Eliminar
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </PanelShell>
+          )}
         </div>
       )}
+      </WorkbenchGrid>
 
       <Modal open={schedModal} onClose={() => setSchedModal(false)} title="Programar envío de reporte ejecutivo" maxWidth="max-w-md">
         <form onSubmit={handleCreateScheduled} className="space-y-3">
@@ -746,46 +987,38 @@ export function AuditPage({
             placeholder="Ej. Reporte Semanal de SLA Gerencia"
             aria-label="Nombre del reporte"
           />
-          <Select
+          <SelectMenu
+            label="Frecuencia"
             value={srFreq}
-            onChange={(e) => setSrFreq(e.target.value as 'daily' | 'weekly')}
-            aria-label="Frecuencia"
-          >
-            <option value="daily">Diario (últimas 24h)</option>
-            <option value="weekly">Semanal (últimos 7 días)</option>
-          </Select>
-          <Select
-            required
-            value={srChannelId}
-            onChange={(e) => setSrChannelId(e.target.value)}
-            aria-label="Canal de destino"
-          >
-            <option value="">Selecciona canal de destino...</option>
-            {channels.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.channel_type})
-              </option>
-            ))}
-          </Select>
+            onChange={(id) => setSrFreq(id as 'daily' | 'weekly')}
+            options={[
+              { id: 'daily', label: 'Diario (últimas 24h)' },
+              { id: 'weekly', label: 'Semanal (últimos 7 días)' },
+            ]}
+          />
+          <SelectMenu
+            label="Canal de destino"
+            value={srChannelId || 'none'}
+            onChange={(id) => setSrChannelId(id === 'none' ? '' : id)}
+            options={[
+              { id: 'none', label: 'Selecciona canal de destino...' },
+              ...channels.map((c) => ({
+                id: c.id,
+                label: `${c.name} (${c.channel_type})`,
+              })),
+            ]}
+          />
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setSchedModal(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setSchedModal(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md">
+            <Button type="submit" variant="primary" size="sm">
               Guardar
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageRoot>
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
-      <div className="text-xl font-semibold font-mono-num mt-1">{value}</div>
-    </div>
-  );
-}

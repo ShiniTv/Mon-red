@@ -12,9 +12,9 @@ Source of truth: `frontend/DESIGN.md` + tokens in `frontend/src/styles/index.css
 
 1. Use shared controls from `frontend/src/components/ui/` (Button, Field, Modal, SlideDrawer, FilterSheet, Toast, etc.). Do not invent one-off buttons, modals, or selects in feature pages.
 2. **No new UI libraries** (shadcn, Radix direct, Headless UI, react-select, framer-motion, Vaul, Sonner, overlay-scrollbars). `cmdk` stays encapsulated/restyled only.
-3. Colors: semantic CSS variables only (`--bg-*`, `--text-*`, `--border-*`, `--accent-*`, `--status-*`). No raw hex, no `violet-*` / purple gradients, no Inter/Roboto.
+3. Colors: semantic CSS variables only (`--bg-*`, `--text-*`, `--border-*`, `--accent-*`, `--status-*`). No raw hex, no `violet-*` / purple gradients, no Inter/Roboto/IBM Plex. Type = San Francisco system stack (SF Pro / SF Mono) per DESIGN.md.
 4. Breakpoints: shell and overlays pivot at **`md` (768px)** only — never `sm` for chrome/overlays.
-5. Selects: native `<select>` via Field for forms/sheet filters; `SelectMenu` for phone view/section switches; combobox/cmdk only when search is required.
+5. Selects: always `SelectMenu` (Operate chrome). Do not use native `<Select>` / OS pickers in staff UI. Combobox/cmdk only when the list needs search.
 6. Touch: interactive targets ≥ 44×44px below `md`; inputs ≥ 16px on phone.
 7. Impeccable / Taste Skill are **audit-only**. If a skill suggests a new palette, Inter, glassmorphism, or 1440-first layout, **ignore it** — DESIGN.md wins. Repo viewports: 360 / 390 / 768 / 1280.
 8. Morphicons only on state toggles (theme, audio, notifications, sheet close) — not static nav icons.

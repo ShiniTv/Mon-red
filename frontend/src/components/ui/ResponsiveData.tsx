@@ -450,7 +450,7 @@ export function SegmentedTabs<T extends string>({
   const compact = variant === 'compact';
   return (
     <div
-      className={`shrink-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden pb-0.5 ${className}`}
+      className={`segmented-control shrink-0 inline-flex max-w-full flex-nowrap items-center gap-0.5 p-0.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden rounded-[var(--radius-control)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] ${className}`}
       role="tablist"
     >
       {tabs.map((tab) => {
@@ -465,18 +465,18 @@ export function SegmentedTabs<T extends string>({
             aria-selected={active}
             title={tab.label}
             onClick={() => onChange(tab.id)}
-            className={`snap-start shrink-0 min-h-11 h-11 md:min-h-0 md:h-7 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
+            className={`snap-start shrink-0 min-h-11 h-11 md:min-h-0 md:h-7 px-2.5 md:px-2 rounded-[calc(var(--radius-control)-2px)] text-[length:var(--type-label)] md:text-[length:var(--type-caption)] font-medium transition-colors cursor-pointer inline-flex items-center gap-1 touch-manipulation ${
               active
-                ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-subtle)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {compact ? <span className="md:hidden">{label}</span> : null}
             <span className={compact ? 'hidden md:inline' : undefined}>{tab.label}</span>
             {tab.badge != null && tab.badge !== '' && (
               <span
-                className={`font-mono-num text-xs ${
-                  active ? 'opacity-75' : 'text-[var(--text-muted)]'
+                className={`font-mono-num text-[length:var(--type-caption)] tabular-nums ${
+                  active ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'
                 }`}
               >
                 {tab.badge}
@@ -548,7 +548,7 @@ export function ActiveFilterChips({
           key={c.id}
           type="button"
           onClick={c.onClear}
-          className="min-h-11 md:min-h-0 h-11 md:h-7 pl-2.5 pr-2 rounded-full text-xs bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
+          className="min-h-11 md:min-h-0 h-11 md:h-7 pl-2.5 pr-2 rounded-[var(--radius-control)] text-[length:var(--type-caption)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
         >
           {c.label}
           <X className="w-3 h-3 text-[var(--text-muted)]" />

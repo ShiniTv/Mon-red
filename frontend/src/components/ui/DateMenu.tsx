@@ -146,8 +146,7 @@ export function DateMenu({
   }, [open, close]);
 
   const pos = useAnchoredMenuPosition(open, triggerRef, panelRef, {
-    minWidth: PANEL_W,
-    maxWidth: PANEL_W,
+    matchTriggerWidth: true,
     align,
     estimatedHeight: PANEL_EST_H,
   });
@@ -188,8 +187,8 @@ export function DateMenu({
   const shellOpen =
     open && pos
       ? pos.side === 'below'
-        ? 'rounded-t-[var(--radius-control)] md:rounded-t-md rounded-b-none relative z-50'
-        : 'rounded-b-[var(--radius-control)] md:rounded-b-md rounded-t-none relative z-50'
+        ? '!rounded-t-[var(--radius-control)] md:!rounded-t-md !rounded-b-none relative z-50'
+        : '!rounded-b-[var(--radius-control)] md:!rounded-b-md !rounded-t-none relative z-50'
       : 'rounded-[var(--radius-control)] md:rounded-md';
 
   const panel =
@@ -204,14 +203,14 @@ export function DateMenu({
             data-side={pos.side}
             className={`apple-content-scope select-menu-panel border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none p-1.5 box-border overflow-y-auto overscroll-contain ${
               pos.side === 'below'
-                ? 'rounded-b-[var(--radius-panel)] rounded-t-none border-t-0'
-                : 'rounded-t-[var(--radius-panel)] rounded-b-none border-b-0'
+                ? '!rounded-b-[var(--radius-control)] md:!rounded-b-md !rounded-t-none border-t-0'
+                : '!rounded-t-[var(--radius-control)] md:!rounded-t-md !rounded-b-none border-b-0'
             }`}
             style={{
               position: 'fixed',
               top: pos.top,
               left: pos.left,
-              width: PANEL_W,
+              width: pos.width,
               maxHeight: pos.maxHeight,
               zIndex: 80,
             }}
@@ -326,7 +325,8 @@ export function DateMenu({
       </span>
       <div
         ref={triggerRef}
-        className={`min-w-[9.5rem] max-w-full pl-2.5 pr-1 inline-flex items-center gap-1 font-medium transition-[border-radius] duration-200 ${BUTTON_SIZE.md} ${BUTTON_VARIANT.secondary} ${shellOpen}`}
+        className={`max-w-full pl-2.5 pr-1 inline-flex items-center gap-1 font-medium transition-[border-radius] duration-200 ${BUTTON_SIZE.md} ${BUTTON_VARIANT.secondary} ${shellOpen}`}
+        style={{ minWidth: PANEL_W }}
       >
         <input
           ref={inputRef}

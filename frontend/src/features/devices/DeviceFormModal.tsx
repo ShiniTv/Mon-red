@@ -10,7 +10,8 @@ import type {
   DeviceTemplate,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { Field, TextInput, TextTextarea } from '../../components/ui/Field';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { DEVICE_TYPE_META, Modal } from '../../components/ui/Primitives';
 
 export interface DeviceFormPrefill {
@@ -305,23 +306,22 @@ export function DeviceFormModal({
 
         {!editingDevice && templates.length > 0 && (
           <Field label="Plantilla de equipo">
-            <Select
-              value={templateId}
-              onChange={(e) => applyTemplate(e.target.value)}
-            >
-              <option value="">Sin plantilla…</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
+            <SelectMenu
+              label="Plantilla de equipo"
+              className="w-full"
+              value={templateId || 'none'}
+              onChange={(id) => applyTemplate(id === 'none' ? '' : id)}
+              options={[
+                { id: 'none', label: 'Sin plantilla…' },
+                ...templates.map((t) => ({ id: t.id, label: t.name })),
+              ]}
+            />
           </Field>
         )}
 
         {/* Section 1: Identity */}
         <div className="space-y-3">
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Identificación, Topología e Inventario
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -351,37 +351,45 @@ export function DeviceFormModal({
               />
             </Field>
             <Field label="Tipo de equipo *">
-              <Select
+              <SelectMenu
+                label="Tipo de equipo"
+                className="w-full"
                 value={deviceType}
-                onChange={(e) => setDeviceType(e.target.value as DeviceType)}>
-                {(Object.keys(DEVICE_TYPE_META) as DeviceType[]).map((k) => (
-                  <option key={k} value={k}>
-                    {DEVICE_TYPE_META[k].label}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setDeviceType(id as DeviceType)}
+                options={(Object.keys(DEVICE_TYPE_META) as DeviceType[]).map((k) => ({
+                  id: k,
+                  label: DEVICE_TYPE_META[k].label,
+                }))}
+              />
             </Field>
             <Field label="Nodo Padre (Topología / Anti-tormentas)">
-              <Select
-                value={parentDeviceId}
-                onChange={(e) => setParentDeviceId(e.target.value)}>
-                <option value="">Ninguno (Nodo raíz / Core)</option>
-                {parentCandidates.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.display_name} ({p.ip_address})
-                  </option>
-                ))}
-              </Select>
+              <SelectMenu
+                label="Nodo Padre (Topología / Anti-tormentas)"
+                className="w-full"
+                value={parentDeviceId || 'none'}
+                onChange={(id) => setParentDeviceId(id === 'none' ? '' : id)}
+                options={[
+                  { id: 'none', label: 'Ninguno (Nodo raíz / Core)' },
+                  ...parentCandidates.map((p) => ({
+                    id: p.id,
+                    label: `${p.display_name} (${p.ip_address})`,
+                  })),
+                ]}
+              />
             </Field>
             <Field label="Criticidad">
-              <Select
+              <SelectMenu
+                label="Criticidad"
+                className="w-full"
                 value={criticality}
-                onChange={(e) => setCriticality(e.target.value as Criticality)}>
-                <option value="critical">Crítico (Core / Servidores)</option>
-                <option value="high">Alto (Operación clave)</option>
-                <option value="warning">Alerta (Seguimiento)</option>
-                <option value="normal">Normal (Estándar)</option>
-              </Select>
+                onChange={(id) => setCriticality(id as Criticality)}
+                options={[
+                  { id: 'critical', label: 'Crítico (Core / Servidores)' },
+                  { id: 'high', label: 'Alto (Operación clave)' },
+                  { id: 'warning', label: 'Alerta (Seguimiento)' },
+                  { id: 'normal', label: 'Normal (Estándar)' },
+                ]}
+              />
             </Field>
             <Field label="Sede / Sucursal">
               <TextInput
@@ -440,18 +448,22 @@ export function DeviceFormModal({
 
         {/* Section 2: Monitoring & SNMP */}
         <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Monitoreo, Umbrales y SNMP
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Field label="Método">
-              <Select
+              <SelectMenu
+                label="Método"
+                className="w-full"
                 value={checkMethod}
-                onChange={(e) => setCheckMethod(e.target.value as CheckMethod)}>
-                <option value="icmp_and_tcp">ICMP + TCP</option>
-                <option value="icmp">Solo Ping ICMP</option>
-                <option value="tcp">Solo Puertos TCP</option>
-              </Select>
+                onChange={(id) => setCheckMethod(id as CheckMethod)}
+                options={[
+                  { id: 'icmp_and_tcp', label: 'ICMP + TCP' },
+                  { id: 'icmp', label: 'Solo Ping ICMP' },
+                  { id: 'tcp', label: 'Solo Puertos TCP' },
+                ]}
+              />
             </Field>
             <Field label="Puertos TCP">
               <TextInput
@@ -521,23 +533,26 @@ export function DeviceFormModal({
               Habilitar telemetría SNMP v2c/v3 (interfaces, CPU, temperatura, tóner, UPS)
             </label>
             {snmpEnabled && (
-              <Select
-                value={snmpProfileId}
-                onChange={(e) => setSnmpProfileId(e.target.value)} aria-label="Perfil SNMP">
-                <option value="">Comunidad por defecto (public · UDP 161)</option>
-                {snmpProfiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.version} · :{p.port})
-                  </option>
-                ))}
-              </Select>
+              <SelectMenu
+                label="Perfil SNMP"
+                className="w-full"
+                value={snmpProfileId || 'none'}
+                onChange={(id) => setSnmpProfileId(id === 'none' ? '' : id)}
+                options={[
+                  { id: 'none', label: 'Comunidad por defecto (public · UDP 161)' },
+                  ...snmpProfiles.map((p) => ({
+                    id: p.id,
+                    label: `${p.name} (${p.version} · :${p.port})`,
+                  })),
+                ]}
+              />
             )}
           </div>
         </div>
 
         {/* Section 3: Remote Access */}
         <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Acceso Remoto (Auditado)
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -569,7 +584,7 @@ export function DeviceFormModal({
                 />
               </Field>
               {hasTeamviewerPassword && (
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={clearTeamviewerPassword}
@@ -610,7 +625,7 @@ export function DeviceFormModal({
                 />
               </Field>
               {hasAnydeskPassword && (
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={clearAnydeskPassword}
@@ -651,7 +666,7 @@ export function DeviceFormModal({
                 />
               </Field>
               {hasRustdeskPassword && (
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={clearRustdeskPassword}
@@ -665,7 +680,7 @@ export function DeviceFormModal({
               )}
             </div>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             La contraseña queda cifrada en el servidor y no se envía al navegador al abrir la sesión.
           </p>
 

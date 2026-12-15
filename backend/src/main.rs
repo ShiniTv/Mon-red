@@ -5,7 +5,9 @@ mod alerts;
 mod api;
 mod audit;
 mod auth;
+mod company;
 mod config;
+mod license;
 mod crypto;
 mod db;
 mod devices;
@@ -134,10 +136,15 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let secret_box = SecretBox::load_or_create(&config.database.path)?;
+    company::ensure_media_layout(&config.media.directory);
 
     let (events_tx, _) = broadcast::channel(1024);
     let (monitor_tx, monitor_rx) = mpsc::channel(256);
     let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+
+    let license = license::new_handle();
+    let license_path = license::resolve_license_path(config.license.path.as_deref());
+    let _ = license::load_into(&license, &pool, &license_path).await;
 
     let state = AppState {
         pool,
@@ -147,7 +154,9 @@ async fn main() -> anyhow::Result<()> {
         monitor_tx,
         login_limiter: Arc::new(Mutex::new(HashMap::new())),
         shutdown_tx: shutdown_tx.clone(),
+        license,
     };
+    let _ = license::maybe_seed_company_from_license(&state).await;
 
     // Iniciar motores en segundo plano
     monitor::spawn_monitor_engine(state.clone(), monitor_rx);

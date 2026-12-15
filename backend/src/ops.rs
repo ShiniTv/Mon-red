@@ -1,7 +1,7 @@
 //! Endpoints operativos: salud del sistema, handoff de turno, plantillas, tendencias y export forense.
 
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::devices::DailyStatRow;
 use crate::error::{AppError, AppResult};
 use crate::shifts::OnDutyOperator;
@@ -543,8 +543,12 @@ pub async fn export_incident(
             .map_err(|e| AppError::Internal(e.to_string()))?;
         zip.write_all(
             format!(
-                "Export forense MON-RED\nEmpresa: {}\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
-                state.config.server.organization_name,
+                "Export forense BUHO\nEmpresa: {}\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
+                crate::company::effective_organization_name(
+                    &state.pool,
+                    &state.config.server.organization_name,
+                )
+                .await,
                 ctx.incident.title,
                 ctx.incident.device_name,
                 ctx.incident.device_ip,
@@ -620,10 +624,14 @@ pub async fn build_scheduled_report_body(
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
-            let org = &state.config.server.organization_name;
-            let subject = format!("[MON-RED] Seguridad — {org}");
+            let org = crate::company::effective_organization_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await;
+            let subject = format!("[BUHO] Seguridad — {org}");
             let body = format!(
-                "Informe de seguridad ({days} días):\n• Hallazgos abiertos: {open_findings}\n• Hosts no inventariados (rogue): {rogues}\n• Cambios de MAC: {mac_changes}\n• Drift de puertos: {port_drift}\n\nRevisa Auditoría de Red → Hallazgos en MON-RED."
+                "Informe de seguridad ({days} días):\n• Hallazgos abiertos: {open_findings}\n• Hosts no inventariados (rogue): {rogues}\n• Cambios de MAC: {mac_changes}\n• Drift de puertos: {port_drift}\n\nRevisa Auditoría de Red → Hallazgos en BUHO."
             );
             Ok((subject, body))
         }
@@ -642,8 +650,12 @@ pub async fn build_scheduled_report_body(
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
-            let org = &state.config.server.organization_name;
-            let subject = format!("[MON-RED] Accesos remotos — {org}");
+            let org = crate::company::effective_organization_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await;
+            let subject = format!("[BUHO] Accesos remotos — {org}");
             let body = format!(
                 "Informe de accesos remotos y diagnósticos ({days} días):\n• Sesiones remotas auditadas: {remotes}\n• Diagnósticos ejecutados: {diagnoses}\n\nDetalle en Reportes → Bitácora."
             );
@@ -652,14 +664,14 @@ pub async fn build_scheduled_report_body(
         _ => {
             let summary = crate::audit::build_executive_report(
                 state,
-                "MON-RED Automático",
+                "BUHO Automático",
                 days,
                 None,
                 None,
             )
             .await?;
             let subject = format!(
-                "[MON-RED] Ejecutivo — {}",
+                "[BUHO] Ejecutivo — {}",
                 summary.organization_name
             );
             let body = format!(

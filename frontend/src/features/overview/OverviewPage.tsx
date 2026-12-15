@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   ArrowUpRight,
+  MoreHorizontal,
   Plus,
   Radar,
   RefreshCw,
@@ -17,8 +17,34 @@ import {
   formatRelativeTime,
   StatusBadge,
 } from '../../components/ui/Primitives';
-import { Button } from '../../components/ui/Button';
-import { PageHeader } from '../../components/ui/ResponsiveData';
+import { Button, IconButton } from '../../components/ui/Button';
+import { DropdownMenu } from '../../components/ui/DropdownMenu';
+import { EmptyWorkbench, PageRoot } from '../../components/ui/EmptyWorkbench';
+import type { HealthRingTone } from '../../components/ui/HealthRing';
+import { PageSituation } from '../../components/ui/PageSituation';
+import { SignalStrip } from '../../components/ui/SignalStrip';
+import {
+  OperateRow,
+  PageHeader,
+  PanelShell,
+} from '../../components/ui/ResponsiveData';
+import {
+  WorkbenchGrid,
+  WorkbenchMain,
+  WorkbenchRail,
+} from '../../components/ui/WorkbenchGrid';
+
+function healthTone(opts: {
+  offline: number;
+  degraded: number;
+  unreachable: number;
+  findings: number;
+  openIncidents: number;
+}): HealthRingTone {
+  if (opts.offline > 0 || opts.openIncidents > 0) return 'danger';
+  if (opts.degraded > 0 || opts.unreachable > 0 || opts.findings > 0) return 'warn';
+  return 'ok';
+}
 
 export function OverviewPage({
   overview,
@@ -44,299 +70,347 @@ export function OverviewPage({
   onOpenIncidents: () => void;
 }) {
   const total = overview?.total ?? 0;
-  const onlinePct =
-    total > 0 ? Math.round((((overview?.online ?? 0) + (overview?.degraded ?? 0)) / total) * 100) : 0;
+  const online = overview?.online ?? 0;
+  const degraded = overview?.degraded ?? 0;
+  const offline = overview?.offline ?? 0;
+  const unreachable = overview?.unreachable ?? 0;
+  const findings = overview?.open_findings ?? 0;
 
-  const criticalDevices = devices.filter(
-    (d) =>
-      d.criticality === 'critical' ||
-      d.device_type === 'server' ||
-      d.device_type === 'router' ||
-      d.device_type === 'firewall' ||
-      d.status === 'offline' ||
-      d.status === 'unreachable'
+  const onlinePct =
+    total > 0 ? Math.round(((online + degraded) / total) * 100) : 0;
+
+  const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
+  const [offlineHistory, setOfflineHistory] = useState<number[]>([]);
+  const [findingsHistory, setFindingsHistory] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (overview?.avg_latency_ms != null && Number.isFinite(overview.avg_latency_ms)) {
+      setLatencyHistory((prev) => [...prev.slice(-31), overview.avg_latency_ms!]);
+    }
+  }, [overview?.avg_latency_ms]);
+
+  useEffect(() => {
+    if (!overview) return;
+    setOfflineHistory((prev) => [...prev.slice(-31), offline + unreachable]);
+    setFindingsHistory((prev) => [...prev.slice(-31), findings]);
+  }, [overview, offline, unreachable, findings]);
+
+  const criticalDevices = useMemo(
+    () =>
+      devices.filter(
+        (d) =>
+          d.criticality === 'critical' ||
+          d.device_type === 'server' ||
+          d.device_type === 'router' ||
+          d.device_type === 'firewall' ||
+          d.status === 'offline' ||
+          d.status === 'unreachable'
+      ),
+    [devices]
   );
-  const openIncidents = incidents.filter((i) => i.status !== 'resolved');
+
+  const openIncidents = useMemo(
+    () => incidents.filter((i) => i.status !== 'resolved'),
+    [incidents]
+  );
+
+  const inventoryEmpty = devices.length === 0;
+  const criticalEmpty = criticalDevices.length === 0;
+  const incidentsEmpty = openIncidents.length === 0;
+
+  const tone = healthTone({
+    offline,
+    degraded,
+    unreachable,
+    findings,
+    openIncidents: openIncidents.length,
+  });
+
+  const toneLabel =
+    tone === 'danger' ? 'Atención requerida' : tone === 'warn' ? 'Degradado' : 'Estable';
+
+  const actions = canOperate && !inventoryEmpty && (
+    <div className="flex items-center gap-2 justify-end">
+      <Button type="button" variant="primary" size="md" onClick={onCheckAll}>
+        <RefreshCw className="w-3.5 h-3.5" />
+        Verificar
+      </Button>
+      <DropdownMenu
+        label="Más acciones"
+        trigger={
+          <IconButton label="Más acciones">
+            <MoreHorizontal className="w-4 h-4" />
+          </IconButton>
+        }
+        items={[
+          { id: 'register', label: 'Registrar equipo', onSelect: onOpenNewDevice },
+          { id: 'audit', label: 'Auditar / descubrir red', onSelect: onOpenScanner },
+        ]}
+      />
+    </div>
+  );
+
+  const fillWorkbench = !criticalEmpty || !incidentsEmpty || inventoryEmpty;
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden gap-4 md:gap-5 overscroll-contain [scrollbar-gutter:stable]">
-      <PageHeader
-        title="Resumen de Red"
-        subtitle="Estado operativo en tiempo real de infraestructura de red, servidores, estaciones y seguridad."
-        actions={
-          canOperate ? (
-            <div className="flex flex-col gap-2 w-full md:flex-row md:w-auto md:items-center">
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                onClick={onOpenNewDevice}
-                className="w-full md:w-auto md:order-3"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Registrar equipo
-              </Button>
-              <div className="grid grid-cols-2 gap-2 md:contents">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={onCheckAll}
-                  className="w-full md:w-auto"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Verificar
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={onOpenScanner}
-                  className="w-full md:w-auto"
-                >
-                  <Radar className="w-3.5 h-3.5" />
-                  Auditar
-                </Button>
-              </div>
-            </div>
-          ) : undefined
-        }
-      />
-
-      {/* KPI Strip */}
-      <div className="shrink-0 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <KpiCard
-          label="Disponibilidad"
-          value={total > 0 ? `${onlinePct}%` : '—'}
-          detail={`${overview?.online ?? 0} online · ${overview?.degraded ?? 0} degradados`}
-          accent="emerald"
-        />
-        <KpiCard
-          label="Offline / Inalc."
-          value={`${overview?.offline ?? 0}${(overview?.unreachable ?? 0) > 0 ? ` (+${overview?.unreachable})` : ''}`}
-          detail={overview?.offline ? 'Requiere atención' : 'Sin caídas activas'}
-          accent={overview?.offline ? 'rose' : 'neutral'}
-        />
-        <KpiCard
-          label="Latencia Media"
-          value={overview?.avg_latency_ms != null ? `${overview.avg_latency_ms} ms` : '—'}
-          detail="Promedio ICMP / TCP"
-        />
-        <KpiCard
-          label="Red / Core"
-          value={`${overview?.network_online ?? 0}/${overview?.network_total ?? 0}`}
-          detail="Routers, switches, FW, AP"
-          icon={<Router className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
-        />
-        <KpiCard
-          label="Servidores / PC"
-          value={`${overview?.servers_online ?? 0}/${overview?.servers_total ?? 0}`}
-          detail={`PCs: ${overview?.workstations_online ?? 0}/${overview?.workstations_total ?? 0}`}
-          icon={<Server className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
-        />
-        <KpiCard
-          label="Hallazgos Seg."
-          value={String(overview?.open_findings ?? 0)}
-          detail={overview?.open_findings ? 'Intrusos / cambios red' : 'Red íntegra'}
-          accent={overview?.open_findings ? 'amber' : 'neutral'}
-          icon={<ShieldAlert className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
+    <PageRoot>
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Resumen de Red"
+          subtitle="Estado operativo de red, servidores y seguridad."
+          actions={actions || undefined}
         />
       </div>
 
-      {/* Two-column main content — page scrolls on mobile; panels scroll on md+ */}
-      <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
-        {/* Critical & Server Spotlight */}
-        <div className="lg:col-span-2 surface-card rounded-[var(--radius-panel)] overflow-hidden flex flex-col md:min-h-0">
-          <div className="shrink-0 px-4 md:px-5 py-3 md:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-[var(--text-body)] font-semibold line-clamp-2">Infraestructura crítica</h2>
-              <p className="hidden md:block text-[var(--text-caption)] text-[var(--text-muted)]">
-                Routers, firewalls, servidores y equipos con fallas activas
-              </p>
-            </div>
-            <span className="text-[var(--text-caption)] font-mono-num text-[var(--text-muted)] shrink-0">
-              {criticalDevices.length} equipos
-            </span>
-          </div>
+      {canOperate && !inventoryEmpty && (
+        <div className="md:hidden shrink-0 flex items-center justify-end gap-2">{actions}</div>
+      )}
 
-          {criticalDevices.length === 0 ? (
-            <div className="md:flex-1 md:min-h-0 px-4 py-8 md:p-10 text-center space-y-3 flex flex-col items-center justify-center">
-              <div className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)]">
-                <Activity className="w-5 h-5 text-[var(--text-muted)]" />
-              </div>
-              <div className="space-y-1">
-                {devices.length === 0 ? (
-                  <>
-                    <p className="text-[var(--text-body)] font-medium">Aún no hay equipos registrados</p>
-                    <p className="text-[var(--text-label)] text-[var(--text-muted)] max-w-sm mx-auto">
-                      Registra routers, switches y servidores o ejecuta el escáner de subred.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[var(--text-body)] font-medium">Sin equipos críticos / degradados</p>
-                    <p className="text-[var(--text-label)] text-[var(--text-muted)] max-w-sm mx-auto">
-                      Hay {devices.length} equipo(s) en inventario; ninguno requiere atención inmediata en este panel.
-                    </p>
-                  </>
-                )}
-              </div>
-              {canOperate && devices.length === 0 && (
-                <div className="flex flex-col w-full max-w-xs gap-2 pt-2 md:flex-row md:max-w-none md:justify-center">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    onClick={onOpenNewDevice}
-                    className="w-full md:w-auto"
-                  >
-                    Añadir primer equipo
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="md"
-                    onClick={onOpenScanner}
-                    className="w-full md:w-auto"
-                  >
-                    Descubrir red
-                  </Button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] md:[scrollbar-gutter:stable]">
-              {criticalDevices.map((d) => (
-                <button
-                  key={d.id}
-                  onClick={() => onSelectDevice(d.id)}
-                  className="w-full px-4 sm:px-5 py-3.5 min-h-14 flex items-center justify-between gap-3 sm:gap-4 hover:bg-[var(--bg-hover)]/60 transition-colors text-left cursor-pointer"
-                >
-                  <div className="min-w-0 flex items-center gap-3">
-                    <StatusBadge status={d.status} pulse />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium truncate">{d.display_name}</span>
+      <PageSituation
+        eyebrow="Salud de flota"
+        title={inventoryEmpty ? 'Sin inventario' : toneLabel}
+        detail={
+          inventoryEmpty
+            ? 'Registra o descubre equipos para ver disponibilidad.'
+            : `${online} online · ${degraded} degr. · ${offline + unreachable} caídos · ${total} total`
+        }
+        ring={{ pct: total > 0 ? onlinePct : 0, tone: inventoryEmpty ? 'ok' : tone }}
+        ringValue={inventoryEmpty ? '—' : undefined}
+        chips={[
+          {
+            label: 'Offline',
+            value: offline + unreachable,
+            tone: offline + unreachable > 0 ? 'danger' : 'ok',
+          },
+          {
+            label: 'Hallazgos',
+            value: findings,
+            tone: findings > 0 ? 'warn' : 'neutral',
+            onClick: findings > 0 ? onOpenScanner : undefined,
+          },
+          {
+            label: 'Incidentes',
+            value: openIncidents.length,
+            tone: openIncidents.length > 0 ? 'danger' : 'ok',
+            onClick: onOpenIncidents,
+          },
+        ]}
+      />
+
+      <SignalStrip
+        items={[
+          {
+            id: 'offline',
+            kind: 'spark',
+            label: 'Offline / inalcanzables',
+            points: offlineHistory.length ? offlineHistory : [offline + unreachable],
+            tone: offline + unreachable > 0 ? 'danger' : 'ok',
+            empty: 'Sin serie aún',
+          },
+          {
+            id: 'latency',
+            kind: 'spark',
+            label: 'Latencia media',
+            unit: ' ms',
+            points: latencyHistory.length
+              ? latencyHistory
+              : overview?.avg_latency_ms != null
+                ? [overview.avg_latency_ms]
+                : [],
+            tone: 'info',
+            empty: 'Sin muestras de latencia',
+          },
+          {
+            id: 'findings',
+            kind: 'spark',
+            label: 'Hallazgos de seguridad',
+            points: findingsHistory.length ? findingsHistory : [findings],
+            tone: findings > 0 ? 'warn' : 'neutral',
+            empty: 'Sin serie aún',
+          },
+        ]}
+      />
+
+      <WorkbenchGrid layout="main-rail" fill={fillWorkbench}>
+        <WorkbenchMain className={fillWorkbench ? 'md:h-full md:min-h-0 flex flex-col' : ''}>
+          <PanelShell
+            className={fillWorkbench ? 'md:flex-1 md:min-h-0' : ''}
+            fill={!criticalEmpty || inventoryEmpty}
+            title="Infraestructura crítica"
+            subtitle="Routers, firewalls, servidores y fallas activas"
+            count={
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                  <Router className="w-3 h-3" />
+                  {overview?.network_online ?? 0}/{overview?.network_total ?? 0}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                  <Server className="w-3 h-3" />
+                  {overview?.servers_online ?? 0}/{overview?.servers_total ?? 0}
+                </span>
+                <span className="font-mono-num">{criticalDevices.length}</span>
+              </span>
+            }
+            bodyClassName={criticalEmpty ? '' : 'divide-y divide-[var(--border-hairline)]'}
+          >
+            {criticalEmpty ? (
+              inventoryEmpty ? (
+                <EmptyWorkbench
+                  icon={<Radar className="w-5 h-5 text-[var(--accent-bg)]" />}
+                  title="Empieza por descubrir la red"
+                  detail="Escanea la subred o registra un equipo crítico a mano. El resumen se llena solo con el inventario."
+                  actions={
+                    canOperate ? (
+                      <>
+                        <Button type="button" variant="primary" size="md" onClick={onOpenScanner}>
+                          <Radar className="w-3.5 h-3.5" />
+                          Descubrir red
+                        </Button>
+                        <Button type="button" variant="secondary" size="md" onClick={onOpenNewDevice}>
+                          <Plus className="w-3.5 h-3.5" />
+                          Añadir equipo
+                        </Button>
+                      </>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <EmptyWorkbench
+                  title="Sin equipos críticos"
+                  detail={`${devices.length} en inventario.`}
+                />
+              )
+            ) : (
+              criticalDevices.map((d) => {
+                const loss = d.last_packet_loss_pct;
+                const down = d.status === 'offline' || d.status === 'unreachable';
+                return (
+                  <OperateRow
+                    key={d.id}
+                    onClick={() => onSelectDevice(d.id)}
+                    leading={<StatusBadge status={d.status} pulse />}
+                    title={
+                      <span className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <span className="truncate">{d.display_name}</span>
                         <CriticalityBadge criticality={d.criticality} />
-                      </div>
-                      <div className="flex items-center gap-3 mt-0.5 text-[11px] text-[var(--text-muted)]">
-                        <span className="font-mono-num">{d.ip_address}</span>
+                      </span>
+                    }
+                    chips={
+                      down ? (
+                        <span className="status-chip status-chip-danger font-semibold uppercase">
+                          {d.status === 'unreachable' ? 'Inalcanzable' : 'Offline'}
+                        </span>
+                      ) : d.status === 'degraded' ? (
+                        <span className="status-chip status-chip-warn font-semibold uppercase">
+                          Degradado
+                        </span>
+                      ) : (
+                        <span className="status-chip status-chip-ok font-semibold uppercase">
+                          Normal
+                        </span>
+                      )
+                    }
+                    meta={
+                      <>
+                        <span>{d.ip_address}</span>
                         <DeviceTypeBadge type={d.device_type} />
-                        {d.site_name && <span>· {d.site_name}</span>}
-                        {d.department && <span>· {d.department}</span>}
+                        {d.site_name && <span className="hidden sm:inline">{d.site_name}</span>}
+                      </>
+                    }
+                    metric={
+                      <div>
+                        <div
+                          className={`text-[length:var(--type-caption)] font-mono-num font-medium ${
+                            down
+                              ? 'text-[var(--status-danger-fg)]'
+                              : loss != null && loss > 0
+                                ? 'text-[var(--status-warn-fg)]'
+                                : ''
+                          }`}
+                        >
+                          {down
+                            ? loss != null && loss >= 100
+                              ? '100% loss'
+                              : 'Sin respuesta'
+                            : d.last_latency_ms != null
+                              ? `${d.last_latency_ms.toFixed(1)} ms`
+                              : '—'}
+                          {!down && loss != null && loss > 0
+                            ? ` · ${loss.toFixed(0)}% loss`
+                            : ''}
+                        </div>
+                        <div className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                          {formatRelativeTime(d.last_checked_at)}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-xs font-mono-num font-medium">
-                      {d.last_latency_ms != null ? `${d.last_latency_ms.toFixed(1)} ms` : '—'}
-                      {d.last_packet_loss_pct != null && d.last_packet_loss_pct > 0
-                        ? ` · ${d.last_packet_loss_pct.toFixed(0)}% loss`
-                        : ''}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {formatRelativeTime(d.last_checked_at)}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+                    }
+                  />
+                );
+              })
+            )}
+          </PanelShell>
+        </WorkbenchMain>
 
-        {/* Active Incidents */}
-        <div className="surface-card rounded-2xl overflow-hidden flex flex-col md:min-h-0">
-          <div className="shrink-0 px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <AlertTriangle
-                className={`w-4 h-4 shrink-0 ${
-                  openIncidents.length > 0 ? 'text-rose-500' : 'text-[var(--text-muted)]'
-                }`}
+        <WorkbenchRail className={fillWorkbench ? 'md:h-full md:min-h-0 flex flex-col' : ''}>
+          <PanelShell
+            className={fillWorkbench ? 'md:flex-1 md:min-h-0' : ''}
+            fill={!incidentsEmpty || inventoryEmpty}
+            title={
+              <span className="inline-flex items-center gap-2">
+                <AlertTriangle
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    openIncidents.length > 0
+                      ? 'text-[var(--status-danger-fg)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                />
+                Incidentes activos
+              </span>
+            }
+            action={
+              <button
+                type="button"
+                onClick={onOpenIncidents}
+                className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 px-1.5 -mr-1 rounded-[var(--radius-control)] text-[length:var(--type-caption)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center gap-0.5 cursor-pointer touch-manipulation shrink-0"
+              >
+                Ver todos
+                <ArrowUpRight className="w-3 h-3" />
+              </button>
+            }
+            bodyClassName={incidentsEmpty ? '' : 'divide-y divide-[var(--border-hairline)]'}
+          >
+            {incidentsEmpty ? (
+              <EmptyWorkbench
+                icon={<ShieldAlert className="w-5 h-5 text-[var(--status-ok-fg)]" />}
+                title="Sistemas estables"
+                detail="No hay incidentes sin resolver."
               />
-              <h2 className="text-sm font-semibold line-clamp-2">Incidentes Activos</h2>
-            </div>
-            <button
-              onClick={onOpenIncidents}
-              className="h-11 md:h-auto px-2 md:px-0 rounded-xl md:rounded-none text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-            >
-              Ver todos
-              <ArrowUpRight className="w-3 h-3" />
-            </button>
-          </div>
-
-          {openIncidents.length === 0 ? (
-            <div className="md:flex-1 md:min-h-0 p-8 flex flex-col items-center justify-center text-center space-y-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <p className="text-xs font-medium">Todos los sistemas estables</p>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                No hay incidentes sin resolver en este momento.
-              </p>
-            </div>
-          ) : (
-            <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] md:[scrollbar-gutter:stable]">
-              {openIncidents.map((inc) => (
-                <button
+            ) : (
+              openIncidents.map((inc) => (
+                <OperateRow
                   key={inc.id}
                   onClick={() =>
                     onSelectIncident ? onSelectIncident(inc.id) : onSelectDevice(inc.device_id)
                   }
-                  className="w-full px-4 sm:px-5 py-3.5 min-h-14 text-left hover:bg-[var(--bg-hover)]/60 transition-colors space-y-1 cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium truncate">{inc.device_name}</span>
-                    <CriticalityBadge criticality={inc.severity} />
-                  </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1">
-                    {inc.title}
-                  </p>
-                  <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono-num">
-                    <span>{inc.device_ip} · {inc.incident_type}</span>
-                    <span>{formatRelativeTime(inc.started_at)}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  detail,
-  accent = 'neutral',
-  icon,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  accent?: 'neutral' | 'emerald' | 'rose' | 'amber';
-  icon?: React.ReactNode;
-}) {
-  const valClass =
-    accent === 'emerald'
-      ? 'text-[var(--status-ok-fg)]'
-      : accent === 'rose'
-      ? 'text-[var(--status-danger-fg)]'
-      : accent === 'amber'
-      ? 'text-[var(--status-warn-fg)]'
-      : 'text-[var(--text-primary)]';
-
-  return (
-    <div className="surface-card rounded-[var(--radius-panel)] p-3 md:p-3.5 space-y-2 min-w-0">
-      <div className="flex items-center justify-between gap-1 min-w-0">
-        <span className="text-[var(--text-caption)] font-medium text-[var(--text-muted)] uppercase tracking-[0.06em] truncate">
-          {label}
-        </span>
-        {icon}
-      </div>
-      <div className={`text-[1.375rem] md:text-2xl font-semibold tracking-tight font-mono-num ${valClass}`}>
-        {value}
-      </div>
-      <p className="text-[var(--text-caption)] text-[var(--text-secondary)] line-clamp-2">{detail}</p>
-    </div>
+                  title={inc.device_name}
+                  chips={<CriticalityBadge criticality={inc.severity} />}
+                  meta={
+                    <>
+                      <span className="line-clamp-1 text-[var(--text-secondary)] font-sans font-normal">
+                        {inc.title}
+                      </span>
+                      <span>
+                        {inc.device_ip} · {inc.incident_type}
+                      </span>
+                      <span>{formatRelativeTime(inc.started_at)}</span>
+                    </>
+                  }
+                />
+              ))
+            )}
+          </PanelShell>
+        </WorkbenchRail>
+      </WorkbenchGrid>
+    </PageRoot>
   );
 }

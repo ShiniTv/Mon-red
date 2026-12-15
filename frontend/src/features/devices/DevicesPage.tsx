@@ -1,17 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ExternalLink,
-  MoreHorizontal,
-  Plus,
-  RefreshCw,
-  Search,
-  Server,
-  Upload,
-} from 'lucide-react';
+import { ExternalLink, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import type { DeviceDto, DeviceStatus, DeviceType } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { Field, TextInput, TextTextarea } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   DeviceTypeBadge,
@@ -19,14 +11,21 @@ import {
   Modal,
   StatusBadge,
 } from '../../components/ui/Primitives';
+import { EmptyWorkbench, PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
+import { SignalStrip } from '../../components/ui/SignalStrip';
 import {
   ActiveFilterChips,
   DataCard,
   DataList,
+  DataTableSurface,
   FilterSheet,
   FilterTriggerButton,
+  OperateRow,
   PageHeader,
 } from '../../components/ui/ResponsiveData';
+import { SelectMenu } from '../../components/ui/SelectMenu';
+import { WorkbenchGrid } from '../../components/ui/WorkbenchGrid';
 
 const TYPE_FILTERS: Array<{ id: 'all' | DeviceType; label: string }> = [
   { id: 'all', label: 'Todos' },
@@ -83,7 +82,6 @@ export function DevicesPage({
   const [typeFilter, setTypeFilter] = useState<'all' | DeviceType>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | DeviceStatus>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [actionDeviceId, setActionDeviceId] = useState<string | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
@@ -108,12 +106,114 @@ export function DevicesPage({
     });
   }, [devices, search, typeFilter, statusFilter]);
 
+  const statusCounts = useMemo(() => {
+    let online = 0;
+    let offline = 0;
+    let degraded = 0;
+    for (const d of devices) {
+      if (d.status === 'online') online += 1;
+      else if (d.status === 'degraded') degraded += 1;
+      else if (d.status === 'offline' || d.status === 'unreachable') offline += 1;
+    }
+    return { online, offline, degraded, total: devices.length };
+  }, [devices]);
+
+  const situationTitle = useMemo(() => {
+    if (statusFilter === 'offline') {
+      return `${devices.filter((d) => d.status === 'offline' || d.status === 'unreachable').length} offline`;
+    }
+    if (statusFilter === 'online') return `${statusCounts.online} online`;
+    if (statusFilter === 'degraded') return `${statusCounts.degraded} degradados`;
+    if (statusFilter !== 'all') return `${filtered.length} equipos`;
+    if (statusCounts.offline > 0) return `${statusCounts.offline} offline`;
+    return 'Todos los equipos';
+  }, [statusFilter, statusCounts, devices, filtered.length]);
+
   const activeFilterCount =
     (typeFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0);
 
-  const actionDevice = actionDeviceId
-    ? devices.find((d) => d.id === actionDeviceId) ?? null
-    : null;
+  function renderDeviceActions(d: DeviceDto) {
+    if (!canOperate) return null;
+    const primaryRemote = primaryRemoteFor(d);
+    return (
+      <>
+        <Button type="button" variant="secondary" size="sm" onClick={() => onQuickPing(d.id)}>
+          <RefreshCw className="w-3.5 h-3.5" />
+          Verificar
+        </Button>
+        {primaryRemote && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => onQuickRemote(d, primaryRemote.tool)}
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            {primaryRemote.label}
+          </Button>
+        )}
+      </>
+    );
+  }
+
+  function renderDeviceRow(d: DeviceDto) {
+    const loss = d.last_packet_loss_pct;
+    return (
+      <OperateRow
+        key={d.id}
+        onClick={() => onSelectDevice(d.id)}
+        leading={<StatusBadge status={d.status} pulse />}
+        title={
+          <span className="flex items-center gap-1.5 min-w-0 flex-wrap">
+            <span className="truncate">{d.display_name}</span>
+            {d.criticality !== 'normal' && <CriticalityBadge criticality={d.criticality} />}
+          </span>
+        }
+        chips={
+          <>
+            <DeviceTypeBadge type={d.device_type} />
+            {d.snmp_enabled && (
+              <span className="text-[length:var(--type-caption)] px-1.5 py-px rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] font-mono-num">
+                SNMP
+              </span>
+            )}
+            {d.has_agent_token && (
+              <span className="text-[length:var(--type-caption)] px-1.5 py-px rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] font-mono-num">
+                AGENT
+              </span>
+            )}
+          </>
+        }
+        meta={
+          <>
+            <span className="font-mono-num">{d.ip_address}</span>
+            {d.hostname ? <span>{d.hostname}</span> : null}
+            {(d.site_name || d.department) && (
+              <span className="hidden sm:inline">{d.site_name || d.department}</span>
+            )}
+            {d.asset_tag ? <span className="hidden lg:inline">{d.asset_tag}</span> : null}
+          </>
+        }
+        metric={
+          <div>
+            <div
+              className={`text-[length:var(--type-caption)] font-mono-num font-medium ${
+                loss != null && loss > 0 ? 'text-[var(--status-warn-fg)]' : ''
+              }`}
+            >
+              {d.last_latency_ms != null ? `${d.last_latency_ms.toFixed(1)} ms` : '—'}
+              {loss != null && loss > 0 ? ` · ${loss.toFixed(0)}% pérdida` : ''}
+            </div>
+            <div className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              {formatRelativeTime(d.last_checked_at)}
+              {d.uptime_24h_pct != null ? ` · ${d.uptime_24h_pct.toFixed(1)}% 24h` : ''}
+            </div>
+          </div>
+        }
+        actions={renderDeviceActions(d)}
+      />
+    );
+  }
 
   async function handleImportCsv(e: React.FormEvent) {
     e.preventDefault();
@@ -149,46 +249,111 @@ export function DevicesPage({
     reader.readAsText(f);
   }
 
-  const emptyState = (
-    <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
-      <Server className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
-      <p className="text-sm font-medium">No hay equipos que coincidan</p>
-      <p className="text-xs text-[var(--text-muted)]">
-        Ajusta los filtros, importa un archivo CSV o registra nuevos equipos.
-      </p>
+  const emptyFiltered = (
+    <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+      No hay equipos que coincidan. Ajusta los filtros, importa un CSV o registra nuevos equipos.
     </div>
   );
 
+  const inventoryEmpty = devices.length === 0;
+  const fillWorkbench = !inventoryEmpty;
+
   return (
-    <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeader
-        title="Inventario de Equipos"
-        subtitle="Supervisión continua, telemetría SNMP/Agente, ficha técnica y acceso remoto auditado."
-        actions={
-          canOperate ? (
-            <div className="flex items-center gap-2 justify-end flex-wrap">
-              <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(true)}>
-                <Upload className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Importar CSV</span>
-                <span className="md:hidden">CSV</span>
-              </Button>
-              <Button type="button" variant="primary" size="md" onClick={onNewDevice}>
-                <Plus className="w-3.5 h-3.5" />
-                Registrar
-              </Button>
-            </div>
-          ) : undefined
+    <PageRoot>
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Inventario de Equipos"
+          subtitle="Supervisión continua, telemetría SNMP/Agente, ficha técnica y acceso remoto auditado."
+          actions={
+            canOperate ? (
+              <div className="flex items-center gap-2 justify-end flex-wrap">
+                <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(true)}>
+                  <Upload className="w-3.5 h-3.5" />
+                  Importar CSV
+                </Button>
+                <Button type="button" variant="primary" size="md" onClick={onNewDevice}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Nuevo
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
+      </div>
+
+      <PageSituation
+        variant="strip"
+        eyebrow="Inventario"
+        title={situationTitle}
+        detail={
+          inventoryEmpty
+            ? 'Registra equipos o importa un CSV para comenzar la supervisión.'
+            : `${statusCounts.online} online · ${statusCounts.degraded} degr. · ${statusCounts.offline} offline · ${statusCounts.total} total`
         }
+        chips={[
+          {
+            label: 'Online',
+            value: statusCounts.online,
+            tone: statusCounts.online > 0 ? 'ok' : 'neutral',
+            onClick: () => setStatusFilter(statusFilter === 'online' ? 'all' : 'online'),
+          },
+          {
+            label: 'Offline',
+            value: statusCounts.offline,
+            tone: statusCounts.offline > 0 ? 'danger' : 'ok',
+            onClick: () => setStatusFilter(statusFilter === 'offline' ? 'all' : 'offline'),
+          },
+          {
+            label: 'Degradados',
+            value: statusCounts.degraded,
+            tone: statusCounts.degraded > 0 ? 'warn' : 'neutral',
+            onClick: () => setStatusFilter(statusFilter === 'degraded' ? 'all' : 'degraded'),
+          },
+        ]}
       />
 
-      {/* Mobile: search + filter icon on one row */}
-      <div className="shrink-0 flex md:hidden items-center gap-2">
+      {!inventoryEmpty && (
+        <SignalStrip
+          items={[
+            {
+              id: 'inv-total',
+              kind: 'kpi',
+              label: 'Equipos',
+              value: String(statusCounts.total),
+              accent: 'neutral',
+            },
+            {
+              id: 'inv-online',
+              kind: 'kpi',
+              label: 'Online',
+              value: String(statusCounts.online),
+              accent: 'ok',
+            },
+            {
+              id: 'inv-offline',
+              kind: 'kpi',
+              label: 'Offline / inalcanzables',
+              value: String(statusCounts.offline),
+              accent: statusCounts.offline > 0 ? 'danger' : 'ok',
+            },
+          ]}
+        />
+      )}
+
+      <WorkbenchGrid layout="full" fill={fillWorkbench}>
+        <div
+          className={`min-w-0 flex flex-col gap-2 md:gap-2.5 ${
+            fillWorkbench ? 'md:flex-1 md:min-h-0' : ''
+          }`}
+        >
+      {/* Phone: search + filter + create on one band */}
+      <div className="shrink-0 flex md:hidden items-center gap-1.5">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar nombre, IP, sede..."
+            placeholder="Buscar…"
             className="!pl-8 w-full"
             aria-label="Buscar nombre, IP, sede..."
           />
@@ -198,6 +363,18 @@ export function DevicesPage({
           activeCount={activeFilterCount}
           iconOnly
         />
+        {canOperate && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={onNewDevice}
+            className="shrink-0 !px-0 w-11"
+            aria-label="Registrar equipo"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </Button>
+        )}
       </div>
 
       <ActiveFilterChips
@@ -228,7 +405,7 @@ export function DevicesPage({
       />
 
       {/* Desktop filters toolbar */}
-      <div className="shrink-0 hidden md:flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 sm:gap-3">
+      <div className="shrink-0 hidden md:flex flex-col gap-2">
         <div className="flex items-center gap-1 flex-nowrap overflow-x-auto pb-0.5 scroll-rail">
           {TYPE_FILTERS.map((f) => {
             const count =
@@ -240,264 +417,99 @@ export function DevicesPage({
             }
             const active = typeFilter === f.id;
             return (
-              <button
+              <Button
                 key={f.id}
+                type="button"
+                size="sm"
+                variant="ghost"
                 onClick={() => setTypeFilter(f.id)}
-                className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 ${
+                className={`shrink-0 ${
                   active
-                    ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    ? '!bg-[var(--bg-surface)] !text-[var(--text-primary)] shadow-[var(--shadow-subtle)] ring-1 ring-[var(--border-strong)]'
+                    : ''
                 }`}
               >
                 {f.label}
                 <span
-                  className={`ml-1.5 font-mono-num text-[11px] ${
-                    active ? 'opacity-75' : 'text-[var(--text-muted)]'
+                  className={`font-mono-num text-[length:var(--type-caption)] ${
+                    active ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {count}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="flex items-center gap-2">
+          <div className="relative w-full max-w-sm">
+            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filtrar nombre, IP, sede, área..."
-              className="!pl-8" aria-label="Filtrar nombre, IP, sede, área..."
+              className="!pl-8"
+              aria-label="Filtrar nombre, IP, sede, área..."
             />
           </div>
-          <Select
+          <SelectMenu
+            label="Estado"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | DeviceStatus)}
-            className="!w-auto" aria-label="Estado"
-          >
-            <option value="all">Todos los estados</option>
-            <option value="online">Online</option>
-            <option value="degraded">Degradado</option>
-            <option value="offline">Offline</option>
-            <option value="unreachable">Inalcanzable</option>
-            <option value="maintenance">Mantenimiento</option>
-          </Select>
+            onChange={(id) => setStatusFilter(id as 'all' | DeviceStatus)}
+            options={[
+              { id: 'all', label: 'Todos los estados' },
+              { id: 'online', label: 'Online' },
+              { id: 'degraded', label: 'Degradado' },
+              { id: 'offline', label: 'Offline' },
+              { id: 'unreachable', label: 'Inalcanzable' },
+              { id: 'maintenance', label: 'Mantenimiento' },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Mobile card list */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        {filtered.length === 0 ? (
-          emptyState
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0 md:overflow-hidden">
+        {inventoryEmpty ? (
+          <EmptyWorkbench
+            icon={<Plus className="w-4 h-4 text-[var(--text-muted)]" />}
+            title="Sin equipos en inventario"
+            detail="Añade el primer equipo manualmente o importa un lote desde CSV."
+            actions={
+              canOperate ? (
+                <>
+                  <Button type="button" variant="primary" size="md" onClick={onNewDevice}>
+                    <Plus className="w-3.5 h-3.5" />
+                    Añadir equipo
+                  </Button>
+                  <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(true)}>
+                    <Upload className="w-3.5 h-3.5" />
+                    Importar CSV
+                  </Button>
+                </>
+              ) : undefined
+            }
+          />
+        ) : filtered.length === 0 ? (
+          emptyFiltered
         ) : (
-          <DataList>
-            {filtered.map((d) => {
-              const primaryRemote = primaryRemoteFor(d);
-              return (
-                <DataCard key={d.id} onClick={() => onSelectDevice(d.id)}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <StatusBadge status={d.status} pulse />
-                        {d.criticality !== 'normal' && (
-                          <CriticalityBadge criticality={d.criticality} />
-                        )}
-                      </div>
-                      <div className="mt-1.5 font-medium text-[13px] truncate">
-                        {d.display_name}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)] font-mono-num truncate">
-                        {d.ip_address}
-                        {d.hostname ? ` · ${d.hostname}` : ''}
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                        <DeviceTypeBadge type={d.device_type} />
-                        <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-                          {d.last_latency_ms != null
-                            ? `${d.last_latency_ms.toFixed(1)} ms`
-                            : '—'}
-                        </span>
-                        <span className="text-[10px] text-[var(--text-muted)]">
-                          {formatRelativeTime(d.last_checked_at)}
-                        </span>
-                      </div>
-                    </div>
-                    {canOperate && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        className="w-11 shrink-0 px-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActionDeviceId(d.id);
-                        }}
-                        aria-label="Acciones"
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                      </Button>
-                    )}
-                  </div>
-                  {canOperate && primaryRemote && (
-                    <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        className="flex-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onQuickRemote(d, primaryRemote.tool);
-                        }}
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        {primaryRemote.label}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        className="w-11 shrink-0 px-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onQuickPing(d.id);
-                        }}
-                        title="Verificar ahora"
-                        aria-label="Verificar ahora"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  )}
+          <div className="md:h-full md:min-h-0 md:overflow-y-auto overscroll-contain md:[scrollbar-gutter:stable]">
+            <DataList className="md:hidden">
+              {filtered.map((d) => (
+                <DataCard key={d.id} className="!p-0 overflow-hidden">
+                  {renderDeviceRow(d)}
                 </DataCard>
-              );
-            })}
-          </DataList>
-        )}
-      </div>
+              ))}
+            </DataList>
 
-      {/* Desktop table */}
-      <div className="hidden md:flex surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-0 flex-col">
-        {filtered.length === 0 ? (
-          emptyState
-        ) : (
-          <div className="flex-1 min-h-0 overflow-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
-                <tr className="border-b border-[var(--border-hairline)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="py-3 px-4">Estado</th>
-                  <th className="py-3 px-4">Equipo</th>
-                  <th className="py-3 px-4">IP / Tipo</th>
-                  <th className="py-3 px-4 hidden md:table-cell">Sede / Área</th>
-                  <th className="py-3 px-4">Latencia / Pérdida</th>
-                  <th className="py-3 px-4 hidden lg:table-cell">Uptime 24h</th>
-                  <th className="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
-                {filtered.map((d) => {
-                  const primaryRemote = primaryRemoteFor(d);
-                  return (
-                    <tr
-                      key={d.id}
-                      onClick={() => onSelectDevice(d.id)}
-                      className="hover:bg-[var(--bg-hover)]/60 transition-colors cursor-pointer"
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <StatusBadge status={d.status} pulse />
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-[13px]">{d.display_name}</span>
-                          {d.criticality !== 'normal' && (
-                            <CriticalityBadge criticality={d.criticality} />
-                          )}
-                          {d.snmp_enabled && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-mono-num">
-                              SNMP
-                            </span>
-                          )}
-                          {d.has_agent_token && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 font-mono-num">
-                              AGENT
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
-                          {d.asset_tag ? `${d.asset_tag} · ` : ''}
-                          {d.hostname}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-mono-num text-[12px]">{d.ip_address}</div>
-                        <div className="mt-0.5">
-                          <DeviceTypeBadge type={d.device_type} />
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 hidden md:table-cell">
-                        <div>{d.site_name || d.department || '—'}</div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
-                          {d.assigned_user || d.location || ''}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono-num">
-                        <div>
-                          {d.last_latency_ms != null ? `${d.last_latency_ms.toFixed(1)} ms` : '—'}
-                          {d.last_packet_loss_pct != null && d.last_packet_loss_pct > 0 && (
-                            <span className="ml-1.5 text-amber-500">
-                              ({d.last_packet_loss_pct.toFixed(0)}%)
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-[var(--text-muted)]">
-                          {formatRelativeTime(d.last_checked_at)}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 hidden lg:table-cell whitespace-nowrap font-mono-num">
-                        {d.uptime_24h_pct != null ? `${d.uptime_24h_pct.toFixed(1)}%` : '—'}
-                      </td>
-                      <td
-                        className="py-3 px-4 text-right whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center gap-1.5">
-                          {canOperate && primaryRemote && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => onQuickRemote(d, primaryRemote.tool)}
-                              title={`Conectar vía ${primaryRemote.label}`}
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              {primaryRemote.label}
-                            </Button>
-                          )}
-                          {canOperate && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="w-8 px-0"
-                              onClick={() => onQuickPing(d.id)}
-                              title="Verificar ahora"
-                              aria-label="Verificar ahora"
-                            >
-                              <RefreshCw className="w-3 h-3" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <DataTableSurface className="hidden md:block">
+              {filtered.map((d) => renderDeviceRow(d))}
+            </DataTableSurface>
           </div>
         )}
       </div>
+        </div>
+      </WorkbenchGrid>
 
       <FilterSheet
         open={filtersOpen}
@@ -508,7 +520,7 @@ export function DevicesPage({
             <Button
               type="button"
               variant="secondary"
-              size="md"
+              size="sm"
               className="flex-1"
               onClick={() => {
                 setTypeFilter('all');
@@ -520,7 +532,7 @@ export function DevicesPage({
             <Button
               type="button"
               variant="primary"
-              size="md"
+              size="sm"
               className="flex-1"
               onClick={() => setFiltersOpen(false)}
             >
@@ -530,7 +542,7 @@ export function DevicesPage({
         }
       >
         <div>
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+          <div className="text-[length:var(--type-caption)] font-medium uppercase tracking-wide text-[var(--text-muted)] mb-1.5">
             Tipo
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -547,9 +559,14 @@ export function DevicesPage({
                 <Button
                   key={f.id}
                   type="button"
-                  size="md"
-                  variant={active ? 'primary' : 'secondary'}
+                  size="sm"
+                  variant="ghost"
                   onClick={() => setTypeFilter(f.id)}
+                  className={
+                    active
+                      ? '!bg-[var(--bg-surface)] !text-[var(--text-primary)] shadow-[var(--shadow-subtle)] ring-1 ring-[var(--border-strong)]'
+                      : ''
+                  }
                 >
                   {f.label} ({count})
                 </Button>
@@ -558,71 +575,21 @@ export function DevicesPage({
           </div>
         </div>
         <Field label="Estado">
-          <Select
+          <SelectMenu
+            label="Estado"
+            className="w-full"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | DeviceStatus)}
-          >
-            <option value="all">Todos los estados</option>
-            <option value="online">Online</option>
-            <option value="degraded">Degradado</option>
-            <option value="offline">Offline</option>
-            <option value="unreachable">Inalcanzable</option>
-            <option value="maintenance">Mantenimiento</option>
-          </Select>
+            onChange={(id) => setStatusFilter(id as 'all' | DeviceStatus)}
+            options={[
+              { id: 'all', label: 'Todos los estados' },
+              { id: 'online', label: 'Online' },
+              { id: 'degraded', label: 'Degradado' },
+              { id: 'offline', label: 'Offline' },
+              { id: 'unreachable', label: 'Inalcanzable' },
+              { id: 'maintenance', label: 'Mantenimiento' },
+            ]}
+          />
         </Field>
-      </FilterSheet>
-
-      {/* Mobile overflow actions */}
-      <FilterSheet
-        open={!!actionDevice}
-        onClose={() => setActionDeviceId(null)}
-        title={actionDevice?.display_name ?? 'Acciones'}
-      >
-        {actionDevice && (
-          <div className="space-y-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full"
-              onClick={() => {
-                onSelectDevice(actionDevice.id);
-                setActionDeviceId(null);
-              }}
-            >
-              Ver ficha
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full"
-              onClick={() => {
-                onQuickPing(actionDevice.id);
-                setActionDeviceId(null);
-              }}
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Verificar ahora
-            </Button>
-            {primaryRemoteFor(actionDevice) && (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                className="w-full"
-                onClick={() => {
-                  const r = primaryRemoteFor(actionDevice)!;
-                  onQuickRemote(actionDevice, r.tool);
-                  setActionDeviceId(null);
-                }}
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                {primaryRemoteFor(actionDevice)!.label}
-              </Button>
-            )}
-          </div>
-        )}
       </FilterSheet>
 
       <Modal
@@ -635,7 +602,7 @@ export function DevicesPage({
           <p className="text-xs text-[var(--text-secondary)]">
             Sube un archivo <code className="font-mono-num">.csv</code> o pega filas directamente.
             Columnas soportadas:{' '}
-            <code className="font-mono-num text-[11px]">
+            <code className="font-mono-num text-xs">
               display_name, hostname, ip_address, device_type, criticality, department, site_name,
               location, mac_address, notes
             </code>
@@ -665,15 +632,15 @@ export function DevicesPage({
             </div>
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setImportOpen(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setImportOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md" disabled={importing || !csvText.trim()}>
+            <Button type="submit" variant="primary" size="sm" disabled={importing || !csvText.trim()}>
               {importing ? 'Importando...' : 'Importar equipos'}
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageRoot>
   );
 }

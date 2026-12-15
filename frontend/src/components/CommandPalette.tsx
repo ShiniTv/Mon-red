@@ -19,57 +19,21 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { DeviceDto } from '../types';
+import {
+  defaultSectionForEnv,
+  sectionsForEnv,
+  type AppEnv,
+  type NavSection,
+} from '../nav';
 import { StatusBadge } from './ui/Primitives';
 
-export type NavSection =
-  | 'overview'
-  | 'noc'
-  | 'devices'
-  | 'topology'
-  | 'scanner'
-  | 'incidents'
-  | 'notifications'
-  | 'handoff'
-  | 'syslog'
-  | 'ticketsDashboard'
-  | 'services'
-  | 'knowledge'
-  | 'audit'
-  | 'settings';
-
-export type AppEnv = 'network' | 'tickets';
-
-export const NETWORK_SECTIONS: NavSection[] = [
-  'overview',
-  'noc',
-  'devices',
-  'topology',
-  'scanner',
-  'incidents',
-  'notifications',
-  'handoff',
-  'syslog',
-  'knowledge',
-  'audit',
-  'settings',
-];
-
-export const TICKETS_SECTIONS: NavSection[] = [
-  'ticketsDashboard',
-  'services',
-  'notifications',
-  'knowledge',
-  'audit',
-  'settings',
-];
-
-export function sectionsForEnv(env: AppEnv): NavSection[] {
-  return env === 'tickets' ? TICKETS_SECTIONS : NETWORK_SECTIONS;
-}
-
-export function defaultSectionForEnv(env: AppEnv): NavSection {
-  return env === 'tickets' ? 'ticketsDashboard' : 'overview';
-}
+export type { AppEnv, NavSection } from '../nav';
+export {
+  NETWORK_SECTIONS,
+  TICKETS_SECTIONS,
+  defaultSectionForEnv,
+  sectionsForEnv,
+} from '../nav';
 
 export function CommandPalette({
   open,
@@ -94,12 +58,11 @@ export function CommandPalette({
   canOperate: boolean;
   canViewSection?: (section: NavSection) => boolean;
 }) {
+  // Escape only — Ctrl/Cmd+K lives in App so this module can stay lazy.
   useEffect(() => {
+    if (!open) return;
     const down = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        onOpenChange(!open);
-      } else if (e.key === 'Escape' && open) {
+      if (e.key === 'Escape') {
         onOpenChange(false);
       }
     };
@@ -120,8 +83,8 @@ export function CommandPalette({
         className="fixed inset-0 bg-black/40 backdrop-blur-[3px]"
         onClick={() => onOpenChange(false)}
       />
-      <div className="relative z-10 w-full max-w-[580px] my-2 rounded-2xl surface-elevated overflow-hidden max-h-[min(85dvh,640px)] flex flex-col">
-        <Command label="Paleta de comandos MON-RED" className="flex flex-col min-h-0 max-h-[min(85dvh,640px)]">
+      <div className="relative z-10 w-full max-w-[580px] my-2 rounded-[var(--radius-sheet)] surface-elevated overflow-hidden max-h-[min(85dvh,640px)] flex flex-col">
+        <Command label="Paleta de comandos" className="flex flex-col min-h-0 max-h-[min(85dvh,640px)]">
           <div className="shrink-0 flex items-center gap-2.5 px-4 border-b border-[var(--border-hairline)]">
             <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <Command.Input
@@ -133,7 +96,7 @@ export function CommandPalette({
               }
               className="w-full h-12 bg-transparent text-base sm:text-sm outline-none placeholder:text-[var(--text-muted)]"
             />
-            <kbd className="text-[10px] px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[var(--text-muted)] font-mono-num">
+            <kbd className="text-xs px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[var(--text-muted)] font-mono-num">
               ESC
             </kbd>
           </div>
@@ -156,7 +119,7 @@ export function CommandPalette({
                     <Activity className="w-4 h-4 text-[var(--text-muted)]" />
                     Inicio / Resumen de red
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Vista general</span>
+                  <span className="text-xs text-[var(--text-muted)]">Vista general</span>
                 </Command.Item>
               )}
               {allowed.has('noc') && (
@@ -170,7 +133,7 @@ export function CommandPalette({
                     <Tv className="w-4 h-4 text-[var(--text-muted)]" />
                     NOC / Wallboard
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Pantalla TV</span>
+                  <span className="text-xs text-[var(--text-muted)]">Pantalla TV</span>
                 </Command.Item>
               )}
               {allowed.has('ticketsDashboard') && (
@@ -184,7 +147,7 @@ export function CommandPalette({
                     <LayoutDashboard className="w-4 h-4 text-[var(--text-muted)]" />
                     Dashboard de tickets
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Mesa / TV</span>
+                  <span className="text-xs text-[var(--text-muted)]">Mesa / TV</span>
                 </Command.Item>
               )}
               {allowed.has('devices') && (
@@ -198,7 +161,7 @@ export function CommandPalette({
                     <Monitor className="w-4 h-4 text-[var(--text-muted)]" />
                     Inventario de equipos
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)] font-mono-num">
+                  <span className="text-xs text-[var(--text-muted)] font-mono-num">
                     {devices.length} equipos
                   </span>
                 </Command.Item>
@@ -214,7 +177,7 @@ export function CommandPalette({
                     <GitBranch className="w-4 h-4 text-[var(--text-muted)]" />
                     Mapa de Topología de Red
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Dependencias</span>
+                  <span className="text-xs text-[var(--text-muted)]">Dependencias</span>
                 </Command.Item>
               )}
               {allowed.has('scanner') && (
@@ -228,7 +191,7 @@ export function CommandPalette({
                     <Radar className="w-4 h-4 text-[var(--text-muted)]" />
                     Escáner y Auditoría de Red
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Intrusos / CIDR</span>
+                  <span className="text-xs text-[var(--text-muted)]">Intrusos / CIDR</span>
                 </Command.Item>
               )}
               {allowed.has('incidents') && (
@@ -294,7 +257,7 @@ export function CommandPalette({
                     <ClipboardList className="w-4 h-4 text-[var(--text-muted)]" />
                     Mesa de servicio
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Cola de tickets</span>
+                  <span className="text-xs text-[var(--text-muted)]">Cola de tickets</span>
                 </Command.Item>
               )}
               {allowed.has('knowledge') && (
@@ -380,7 +343,7 @@ export function CommandPalette({
                             onOpenChange(false);
                           }}
                           title="Conectar vía TeamViewer"
-                          className="px-1.5 py-0.5 rounded text-[10px] font-medium border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] flex items-center gap-1"
+                          className="px-1.5 py-0.5 rounded text-xs font-medium border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] flex items-center gap-1"
                         >
                           <Terminal className="w-3 h-3" />
                           TV

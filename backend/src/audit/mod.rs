@@ -1,4 +1,4 @@
-use crate::auth::{AuthUser, Role};
+use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use axum::{
@@ -507,8 +507,26 @@ pub struct ReportQuery {
 }
 
 #[derive(Debug, Serialize)]
+pub struct ReportCompanyInfo {
+    pub name: String,
+    pub product_name: String,
+    pub legal_name: String,
+    pub tax_id: String,
+    pub address: String,
+    pub city: String,
+    pub phone: String,
+    pub email: String,
+    pub website: String,
+    pub report_footer: String,
+    pub has_logo: bool,
+    pub has_system_logo: bool,
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct AuditSummaryReport {
     pub organization_name: String,
+    pub company: ReportCompanyInfo,
     pub generated_at: String,
     pub generated_by: String,
     pub period_days: i64,
@@ -758,8 +776,34 @@ pub async fn build_executive_report(
     .fetch_all(&state.pool)
     .await?;
 
+    let company_profile = crate::company::load_profile(&state).await.unwrap_or_default();
+    let organization_name = if company_profile.name.trim().is_empty() {
+        crate::company::effective_organization_name(
+            &state.pool,
+            &state.config.server.organization_name,
+        )
+        .await
+    } else {
+        company_profile.name.clone()
+    };
+
     Ok(AuditSummaryReport {
-        organization_name: state.config.server.organization_name.clone(),
+        organization_name,
+        company: ReportCompanyInfo {
+            name: company_profile.name.clone(),
+            product_name: crate::company::resolve_product_name(&company_profile.product_name),
+            legal_name: company_profile.legal_name,
+            tax_id: company_profile.tax_id,
+            address: company_profile.address,
+            city: company_profile.city,
+            phone: company_profile.phone,
+            email: company_profile.email,
+            website: company_profile.website,
+            report_footer: company_profile.report_footer,
+            has_logo: company_profile.has_logo,
+            has_system_logo: company_profile.has_system_logo,
+            updated_at: company_profile.updated_at,
+        },
         generated_at: Utc::now().to_rfc3339(),
         generated_by: generated_by.to_string(),
         period_days,
@@ -814,18 +858,34 @@ pub async fn export_executive_xlsx(
     let _ = cover.set_name("Portada");
     let _ = cover.write_string_with_format(0, 0, "Empresa", &header_fmt);
     let _ = cover.write_string(0, 1, &report.organization_name);
-    let _ = cover.write_string_with_format(1, 0, "Sistema", &header_fmt);
-    let _ = cover.write_string(1, 1, "MON-RED");
-    let _ = cover.write_string_with_format(2, 0, "Reporte", &header_fmt);
+    if !report.company.legal_name.is_empty() {
+        let _ = cover.write_string_with_format(1, 0, "Razón social", &header_fmt);
+        let _ = cover.write_string(1, 1, &report.company.legal_name);
+    }
+    if !report.company.tax_id.is_empty() {
+        let _ = cover.write_string_with_format(2, 0, "RIF / NIT", &header_fmt);
+        let _ = cover.write_string(2, 1, &report.company.tax_id);
+    }
+    let _ = cover.write_string_with_format(3, 0, "Sistema", &header_fmt);
     let _ = cover.write_string(
-        2,
+        3,
+        1,
+        &format!("{} (motor MON-RED)", report.company.product_name),
+    );
+    let _ = cover.write_string_with_format(4, 0, "Reporte", &header_fmt);
+    let _ = cover.write_string(
+        4,
         1,
         &format!("Ejecutivo de auditoría y SLA ({} días)", report.period_days),
     );
-    let _ = cover.write_string_with_format(3, 0, "Generado", &header_fmt);
-    let _ = cover.write_string(3, 1, &report.generated_at);
-    let _ = cover.write_string_with_format(4, 0, "Emitido por", &header_fmt);
-    let _ = cover.write_string(4, 1, &report.generated_by);
+    let _ = cover.write_string_with_format(5, 0, "Generado", &header_fmt);
+    let _ = cover.write_string(5, 1, &report.generated_at);
+    let _ = cover.write_string_with_format(6, 0, "Emitido por", &header_fmt);
+    let _ = cover.write_string(6, 1, &report.generated_by);
+    if !report.company.report_footer.is_empty() {
+        let _ = cover.write_string_with_format(7, 0, "Pie", &header_fmt);
+        let _ = cover.write_string(7, 1, &report.company.report_footer);
+    }
 
     // Hoja: Inventario y SLA
     let ws1 = wb.add_worksheet();

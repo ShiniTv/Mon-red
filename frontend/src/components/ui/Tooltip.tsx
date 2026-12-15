@@ -55,7 +55,7 @@ export function Tooltip({
         <span
           id={id}
           role="tooltip"
-          className={`pointer-events-none absolute z-50 ${pos} whitespace-nowrap px-2 py-1 rounded-[var(--radius-control)] text-[var(--text-caption)] font-medium bg-[var(--accent-bg)] text-[var(--accent-fg)] shadow-[var(--shadow-subtle)]`}
+          className={`pointer-events-none absolute z-50 ${pos} whitespace-nowrap px-2 py-1 rounded-[var(--radius-control)] text-[length:var(--type-caption)] font-medium bg-[var(--accent-bg)] text-[var(--accent-fg)] shadow-[var(--shadow-subtle)]`}
         >
           {label}
         </span>

@@ -49,10 +49,36 @@ export interface IssueSummaryRow {
   critical_active: number;
 }
 
+export type LicenseStatus =
+  | 'valid'
+  | 'grace'
+  | 'expired'
+  | 'missing'
+  | 'invalid'
+  | 'clock_skew';
+
+export interface LicensePublicView {
+  status: LicenseStatus;
+  licensed_to?: string | null;
+  customer_id?: string | null;
+  edition?: string | null;
+  expires_at?: string | null;
+  grace_ends_at?: string | null;
+  max_users?: number | null;
+  users_active?: number | null;
+  features: string[];
+  license_id_suffix?: string | null;
+  message: string;
+}
+
 export interface AuthStatusResponse {
   needs_setup: boolean;
   organization_name: string;
+  /** Nombre visible del sistema en esta instalación (p. ej. B.U.H.O). Motor: MON-RED. */
+  product_name: string;
+  has_system_logo?: boolean;
   user: AuthUser | null;
+  license?: LicensePublicView;
 }
 
 export type DeviceType =
@@ -560,6 +586,11 @@ export interface LocalControlStatus {
   widget_url: string;
   noc_url: string;
   control_url: string;
+  license_status?: string;
+  licensed_to?: string | null;
+  product_name?: string;
+  engine_name?: string;
+  has_system_logo?: boolean;
 }
 
 export interface AutostartStatus {
@@ -808,8 +839,26 @@ export interface AuditChainVerification {
   verified_at: string;
 }
 
+export interface CompanyProfile {
+  name: string;
+  /** Nombre del sistema en esta instalación (vacío = MON-RED). Ej.: B.U.H.O */
+  product_name: string;
+  legal_name: string;
+  tax_id: string;
+  address: string;
+  city: string;
+  phone: string;
+  email: string;
+  website: string;
+  report_footer: string;
+  has_logo: boolean;
+  has_system_logo: boolean;
+  updated_at?: string | null;
+}
+
 export interface AuditSummaryReport {
   organization_name: string;
+  company?: CompanyProfile;
   generated_at: string;
   generated_by: string;
   period_days: number;
@@ -913,6 +962,8 @@ export interface UserRow {
 export interface SystemInfo {
   version: string;
   organization_name: string;
+  product_name: string;
+  engine_name?: string;
   db_path: string;
   db_size_bytes: number;
   monitoring: {

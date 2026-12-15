@@ -17,6 +17,7 @@ base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 csv = "1"
 des = "0.8"
+ed25519-dalek = { version = "2", features = ["rand_core", "std"] }
 futures-util = "0.3"
 hex = "0.4"
 hmac = "0.12.1"
@@ -49,6 +50,10 @@ webp = "0.3"
 x509-parser = "0.16"
 webpki-roots = "0.26"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[[bin]]
+name = "issue-license"
+path = "src/bin/issue-license.rs"
 
 [profile.release]
 opt-level = 3

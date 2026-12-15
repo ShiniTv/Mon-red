@@ -1,4 +1,4 @@
-import type { AppEnv, NavSection } from '../CommandPalette';
+import type { AppEnv, NavSection } from '../../nav';
 
 /** Apple HIG default touch target (pt ≈ px on CSS). */
 export const TOUCH_MIN = 44;

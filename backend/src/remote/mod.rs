@@ -1,5 +1,5 @@
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::devices::get_device_by_id;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;

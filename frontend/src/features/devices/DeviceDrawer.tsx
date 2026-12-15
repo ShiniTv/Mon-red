@@ -383,7 +383,7 @@ export function DeviceDrawer({
                   }
                 >
                   {dev.status === 'maintenance' ? (
-                    <PlayCircle className="w-3.5 h-3.5 text-emerald-500" />
+                    <PlayCircle className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
                   ) : (
                     <PauseCircle className="w-3.5 h-3.5" />
                   )}
@@ -535,12 +535,12 @@ export function DeviceDrawer({
                         <span
                           className={`w-2 h-2 rounded-full ${
                             s.status === 'online'
-                              ? 'bg-emerald-500'
+                              ? 'bg-[var(--status-ok-fg)]'
                               : s.status === 'offline'
-                              ? 'bg-rose-500'
+                              ? 'bg-[var(--status-danger-fg)]'
                               : s.status === 'degraded'
-                              ? 'bg-amber-500'
-                              : 'bg-zinc-400'
+                              ? 'bg-[var(--status-warn-fg)]'
+                              : 'bg-[var(--text-muted)]'
                           }`}
                         />
                         <span className="font-medium truncate">{s.name}</span>
@@ -554,7 +554,9 @@ export function DeviceDrawer({
                         {s.ssl_days_remaining != null && (
                           <span
                             className={`ml-1.5 ${
-                              s.ssl_days_remaining <= 15 ? 'text-rose-500 font-semibold' : 'text-emerald-500'
+                              s.ssl_days_remaining <= 15
+                                ? 'text-[var(--status-danger-fg)] font-semibold'
+                                : 'text-[var(--status-ok-fg)]'
                             }`}
                           >
                             · SSL {s.ssl_days_remaining}d
@@ -565,7 +567,7 @@ export function DeviceDrawer({
                     {canOperate && (
                       <button
                         onClick={() => handleDeleteService(s.id)}
-                        className="p-1 rounded text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                        className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--status-danger-fg)] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -677,7 +679,9 @@ export function DeviceDrawer({
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${
-                              iface.oper_status === 'up' ? 'bg-emerald-500' : 'bg-rose-500'
+                              iface.oper_status === 'up'
+                                ? 'bg-[var(--status-ok-fg)]'
+                                : 'bg-[var(--status-danger-fg)]'
                             }`}
                           />
                           <span className="font-mono-num truncate">{iface.name}</span>
@@ -685,7 +689,7 @@ export function DeviceDrawer({
                         <div className="font-mono-num text-xs text-[var(--text-secondary)] shrink-0">
                           ↓ {formatBps(iface.in_bps)} · ↑ {formatBps(iface.out_bps)}
                           {iface.in_errors + iface.out_errors > 0 && (
-                            <span className="ml-1.5 text-rose-500">
+                            <span className="ml-1.5 text-[var(--status-danger-fg)]">
                               err:{iface.in_errors + iface.out_errors}
                             </span>
                           )}
@@ -774,7 +778,11 @@ export function DeviceDrawer({
                   onClick={copyCli}
                   className="text-xs inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
                 >
-                  {copiedCli ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                  {copiedCli ? (
+                    <Check className="w-3 h-3 text-[var(--status-ok-fg)]" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
                   {copiedCli ? 'Copiado' : 'Copiar'}
                 </button>
               </div>
@@ -986,7 +994,7 @@ export function DeviceDrawer({
                             Adjuntar foto
                           </label>
                           {svcUploadId === s.id && (
-                            <span className="text-xs text-emerald-600 dark:text-emerald-400">
+                            <span className="text-xs text-[var(--status-ok-fg)]">
                               Listo para evidencias
                             </span>
                           )}

@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GitBranch, List, Map as MapIcon, Maximize2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { List, Map as MapIcon, Maximize2, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button } from '../../components/ui/Button';
-import { Select } from '../../components/ui/Field';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import type { DeviceStatus, TopologyNode, TopologyResponse } from '../../types';
 import { DEVICE_TYPE_META, STATUS_META } from '../../components/ui/Primitives';
+import { PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
 import {
-  DataCard,
-  DataList,
+  OperateRow,
   PageHeader,
+  PanelShell,
 } from '../../components/ui/ResponsiveData';
+import { WorkbenchGrid } from '../../components/ui/WorkbenchGrid';
 
 interface PositionedNode extends TopologyNode {
   x: number;
@@ -26,12 +29,12 @@ interface LayoutLabel {
 }
 
 const STATUS_STROKE: Record<DeviceStatus, string> = {
-  online: '#10b981',
-  degraded: '#f59e0b',
-  offline: '#ef4444',
-  unreachable: '#f97316',
-  maintenance: '#6366f1',
-  unknown: '#71717a',
+  online: 'var(--status-ok-fg)',
+  degraded: 'var(--status-warn-fg)',
+  offline: 'var(--status-danger-fg)',
+  unreachable: 'var(--status-warn-fg)',
+  maintenance: 'var(--accent-primary)',
+  unknown: 'var(--text-muted)',
 };
 
 const STATUS_ORDER: DeviceStatus[] = [
@@ -443,7 +446,10 @@ export function TopologyPage({
       >
         <ZoomOut className="w-3.5 h-3.5" />
       </Button>
-      <span className="h-8 px-2.5 rounded-lg btn-secondary text-[11px] font-mono-num inline-flex items-center">
+      <span
+        className="h-11 min-h-11 md:h-7 md:min-h-7 px-2.5 rounded-[var(--radius-control)] md:rounded-md text-[length:var(--type-label)] md:text-[length:var(--type-caption)] font-mono-num inline-flex items-center border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+        aria-live="polite"
+      >
         {Math.round(zoom * 100)}%
       </span>
       <Button
@@ -472,47 +478,70 @@ export function TopologyPage({
     </>
   );
 
+  const selectionLabel = siteFilter === 'all' ? 'Todas las sedes' : siteFilter;
+  const linkCount = layout.mode === 'tree' ? layout.edges.length : 0;
+  const fillWorkbench = layout.nodes.length > 0;
+
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden gap-2 md:gap-3">
-      <PageHeader
-        title="Mapa de Topología de Red"
-        subtitle={
+    <PageRoot className="md:overflow-hidden">
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Mapa de Topología de Red"
+          subtitle={
+            layout.mode === 'tree'
+              ? 'Árbol de dependencias padre-hijo. Ideal para correlación anti-tormentas.'
+              : 'Vista estructurada por sede y departamento. Asigna Nodo Padre en equipos para ver el árbol.'
+          }
+          actions={
+            <>
+              {sites.length > 0 && (
+                <SelectMenu
+                  label="Sede"
+                  value={siteFilter}
+                  onChange={setSiteFilter}
+                  className="max-w-[11rem]"
+                  options={[
+                    { id: 'all', label: 'Todas las sedes' },
+                    ...sites.map((s) => ({ id: s, label: s })),
+                  ]}
+                />
+              )}
+              <div className="flex items-center gap-1.5">{zoomControls}</div>
+              <Button type="button" variant="secondary" size="sm" onClick={load}>
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Actualizar
+              </Button>
+            </>
+          }
+        />
+      </div>
+
+      <PageSituation
+        variant="strip"
+        eyebrow="Topología"
+        title={`${layout.nodes.length} nodos`}
+        detail={
           layout.mode === 'tree'
-            ? 'Árbol de dependencias padre-hijo. Ideal para correlación anti-tormentas.'
-            : 'Vista estructurada por sede y departamento. Asigna Nodo Padre en equipos para ver el árbol.'
+            ? `${linkCount} enlaces padre-hijo · ${selectionLabel}`
+            : `Vista por sede · ${selectionLabel}`
         }
-        actions={
-          <>
-            {sites.length > 0 && (
-              <Select
-                value={siteFilter}
-                onChange={(e) => setSiteFilter(e.target.value)}
-                aria-label="Sede"
-                className="!w-auto max-w-[10rem] sm:max-w-none"
-              >
-                <option value="all">Todas las sedes</option>
-                {sites.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <div className="hidden md:flex items-center gap-2">{zoomControls}</div>
-            <Button type="button" variant="secondary" size="md" onClick={load}>
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Actualizar</span>
-            </Button>
-          </>
-        }
+        chips={[
+          { label: 'Nodos', value: layout.nodes.length, tone: 'neutral' },
+          {
+            label: 'Enlaces',
+            value: layout.mode === 'tree' ? linkCount : '—',
+            tone: 'neutral',
+          },
+          { label: 'Sede', value: siteFilter === 'all' ? 'Todas' : siteFilter, tone: 'neutral' },
+        ]}
       />
 
-      {/* Mobile map/list toggle */}
-      <div className="md:hidden shrink-0 flex items-center gap-1">
+      {/* Mobile: map/list + refresh */}
+      <div className="md:hidden shrink-0 flex items-center gap-1.5">
         <Button
           type="button"
           variant={mobileView === 'map' ? 'primary' : 'secondary'}
-          size="md"
+          size="sm"
           className="flex-1"
           onClick={() => setMobileView('map')}
         >
@@ -522,100 +551,128 @@ export function TopologyPage({
         <Button
           type="button"
           variant={mobileView === 'list' ? 'primary' : 'secondary'}
-          size="md"
+          size="sm"
           className="flex-1"
           onClick={() => setMobileView('list')}
         >
           <List className="w-3.5 h-3.5" />
           Por sede
         </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="!px-0 w-11 shrink-0"
+          onClick={load}
+          aria-label="Actualizar"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+        </Button>
       </div>
 
-      <div className="shrink-0 hidden sm:flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[var(--text-secondary)]">
-        {STATUS_ORDER.map((status) => (
-          <span key={status} className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: STATUS_STROKE[status] }}
-            />
-            {STATUS_META[status].label}
-          </span>
-        ))}
-        <span className="text-[var(--text-muted)]" title="Borde grueso / pulso = offline o inalcanzable">
-          Borde marcado = offline / inalcanzable · Causa raíz = borde ámbar
-        </span>
-        <span className="text-[var(--text-muted)] ml-auto font-mono-num">
-          {layout.nodes.length} nodos
-          {layout.mode === 'tree'
-            ? ` · ${layout.edges.length} enlaces`
-            : ' · vista por sede'}
-        </span>
-      </div>
-
-      {layout.mode === 'grouped' && layout.nodes.length > 0 && (
-        <div className="shrink-0 hidden md:block rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
-          Sin enlaces padre-hijo. Mostrando agrupación por sede/departamento. Asigna el campo{' '}
-          <span className="font-medium text-[var(--text-primary)]">Nodo Padre</span> en Equipos
-          para construir el árbol de dependencias.
+      <WorkbenchGrid layout="full" fill={fillWorkbench}>
+        <div
+          className={`min-w-0 flex flex-col gap-2 md:gap-2.5 ${
+            fillWorkbench ? 'flex-1 min-h-0 md:flex-1 md:min-h-0' : ''
+          }`}
+        >
+      <div className="shrink-0 flex flex-wrap items-center gap-2 px-0.5 py-1 border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] text-[var(--text-secondary)]">
+        {sites.length > 0 && (
+          <SelectMenu
+            label="Sede"
+            value={siteFilter}
+            onChange={setSiteFilter}
+            className="md:hidden max-w-[9rem]"
+            options={[
+              { id: 'all', label: 'Todas' },
+              ...sites.map((s) => ({ id: s, label: s })),
+            ]}
+          />
+        )}
+        <div className="hidden md:flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0">
+          {STATUS_ORDER.map((status) => (
+            <span key={status} className="inline-flex items-center gap-1">
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: STATUS_STROKE[status] }}
+              />
+              {STATUS_META[status].label}
+            </span>
+          ))}
         </div>
-      )}
+        <div className="hidden md:flex items-center gap-1.5 ml-auto">{zoomControls}</div>
+        {layout.mode === 'grouped' && layout.nodes.length > 0 && (
+          <span className="w-full md:w-auto text-[var(--text-muted)]">
+            Sin árbol padre-hijo — asigna <span className="font-medium">Nodo Padre</span> en Equipos.
+          </span>
+        )}
+      </div>
 
       {/* Mobile list-by-site */}
       {mobileView === 'list' && (
-        <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad">
           {layout.nodes.length === 0 ? (
-            <div className="py-16 text-center space-y-2">
-              <GitBranch className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
-              <p className="text-sm font-medium">Sin equipos para graficar</p>
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Sin equipos para graficar.
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {nodesBySite.map(([site, nodes]) => (
-                <div key={site} className="space-y-2">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-0.5">
-                    {site}
-                    <span className="font-mono-num font-normal ml-1.5">{nodes.length}</span>
-                  </h3>
-                  <DataList>
-                    {nodes
-                      .slice()
-                      .sort(sortNodes)
-                      .map((n) => (
-                        <DataCard key={n.id} onClick={() => openNode(n)}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="text-[13px] font-medium truncate">{n.display_name}</div>
-                              <div className="text-[11px] font-mono-num text-[var(--text-muted)] truncate">
-                                {n.ip_address}
-                                {n.department ? ` · ${n.department}` : ''}
-                              </div>
-                              <div className="mt-1 flex items-center gap-2 flex-wrap">
-                                <span
-                                  className="inline-flex items-center gap-1 text-[10px] text-[var(--text-secondary)]"
-                                >
-                                  <span
-                                    className="w-1.5 h-1.5 rounded-full"
-                                    style={{
-                                      backgroundColor: STATUS_STROKE[n.status] ?? '#71717a',
-                                    }}
-                                  />
-                                  {STATUS_META[n.status]?.label ?? n.status}
+                <PanelShell
+                  key={site}
+                  title={site}
+                  count={nodes.length}
+                  bodyClassName="divide-y divide-[var(--border-hairline)]"
+                >
+                  {nodes
+                    .slice()
+                    .sort(sortNodes)
+                    .map((n) => {
+                      const chipClass =
+                        n.status === 'online'
+                          ? 'status-chip-ok'
+                          : n.status === 'degraded' || n.status === 'unreachable'
+                            ? 'status-chip-warn'
+                            : n.status === 'offline'
+                              ? 'status-chip-danger'
+                              : 'status-chip-neutral';
+                      return (
+                        <OperateRow
+                          key={n.id}
+                          onClick={() => openNode(n)}
+                          title={n.display_name}
+                          chips={
+                            <>
+                              <span className={`status-chip ${chipClass}`}>
+                                {STATUS_META[n.status]?.label ?? n.status}
+                              </span>
+                              {n.open_incidents > 0 && (
+                                <span className="status-chip status-chip-danger font-mono-num">
+                                  {n.open_incidents} inc.
                                 </span>
-                                {n.open_incidents > 0 && (
-                                  <span className="text-[10px] text-rose-500">
-                                    {n.open_incidents} inc.
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-[10px] font-mono-num uppercase text-[var(--text-muted)] shrink-0">
-                              {(DEVICE_TYPE_META[n.device_type] ?? DEVICE_TYPE_META.other).short}
-                            </span>
-                          </div>
-                        </DataCard>
-                      ))}
-                  </DataList>
-                </div>
+                              )}
+                            </>
+                          }
+                          meta={
+                            <>
+                              <span className="font-mono-num">{n.ip_address}</span>
+                              {n.department && <span>{n.department}</span>}
+                              <span className="uppercase">
+                                {(DEVICE_TYPE_META[n.device_type] ?? DEVICE_TYPE_META.other).short}
+                              </span>
+                            </>
+                          }
+                          metric={
+                            n.last_latency_ms != null ? (
+                              <span className="font-mono-num text-[length:var(--type-caption)]">
+                                {n.last_latency_ms.toFixed(0)} ms
+                              </span>
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })}
+                </PanelShell>
               ))}
             </div>
           )}
@@ -628,18 +685,15 @@ export function TopologyPage({
         onPointerMove={onCanvasPointerMove}
         onPointerUp={onCanvasPointerUp}
         onPointerCancel={onCanvasPointerUp}
-        className={`surface-card overflow-auto p-3 md:p-4 flex-1 min-h-0 [scrollbar-gutter:stable] touch-pan-x touch-pan-y ${
+        className={`rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] overflow-auto p-2 md:p-3 flex-1 min-h-[50vh] md:min-h-0 [scrollbar-gutter:stable] touch-pan-x touch-pan-y ${
           mobileView === 'list' ? 'hidden md:block' : ''
         }`}
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {layout.nodes.length === 0 ? (
-          <div className="py-20 text-center space-y-2">
-            <GitBranch className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
-            <p className="text-sm font-medium">Sin equipos para graficar</p>
-            <p className="text-xs text-[var(--text-muted)]">
-              Registra routers, switches y servidores. Opcionalmente asigna &quot;Nodo Padre&quot; para el árbol.
-            </p>
+          <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+            Sin equipos para graficar. Registra routers, switches y servidores; opcionalmente asigna
+            &quot;Nodo Padre&quot; para el árbol.
           </div>
         ) : (
           <svg
@@ -672,7 +726,7 @@ export function TopologyPage({
               const src = layout.map.get(e.source);
               const dst = layout.map.get(e.target);
               if (!src || !dst) return null;
-              const stroke = STATUS_STROKE[e.status] ?? '#71717a';
+              const stroke = STATUS_STROKE[e.status] ?? 'var(--text-muted)';
               const midY = (src.y + dst.y) / 2;
               const d = `M ${src.x} ${src.y + CARD_H / 2} C ${src.x} ${midY}, ${dst.x} ${midY}, ${dst.x} ${dst.y - CARD_H / 2}`;
               return (
@@ -690,7 +744,7 @@ export function TopologyPage({
 
             {layout.nodes.map((n) => {
               const stroke =
-                n.is_root_cause ? '#f59e0b' : STATUS_STROKE[n.status] ?? '#71717a';
+                n.is_root_cause ? 'var(--status-warn-fg)' : STATUS_STROKE[n.status] ?? 'var(--text-muted)';
               const meta = DEVICE_TYPE_META[n.device_type] ?? DEVICE_TYPE_META.other;
               const stressed =
                 n.status === 'offline' || n.status === 'unreachable' || n.is_root_cause;
@@ -738,7 +792,7 @@ export function TopologyPage({
                   <circle cx={w - 16} cy={19} r={5.5} fill="none" stroke={stroke} strokeWidth={1.5} />
                   <circle cx={w - 16} cy={19} r={3} fill={stroke} />
                   {n.open_incidents > 0 && (
-                    <circle cx={w - 6} cy={10} r={4} fill="#ef4444" />
+                    <circle cx={w - 6} cy={10} r={4} fill="var(--status-danger-fg)" />
                   )}
                   <text x={NAME_X} y={23} fontSize={12} fontWeight={600} fill="var(--text-primary)">
                     <title>{n.display_name}</title>
@@ -778,6 +832,8 @@ export function TopologyPage({
           {zoomControls}
         </div>
       )}
-    </div>
+        </div>
+      </WorkbenchGrid>
+    </PageRoot>
   );
 }

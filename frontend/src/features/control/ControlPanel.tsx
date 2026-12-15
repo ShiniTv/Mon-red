@@ -108,10 +108,10 @@ export function ControlPanel() {
       <div className="w-full max-w-[360px] surface-elevated rounded-2xl p-5 space-y-4">
         <div className="flex flex-col items-center gap-3 pt-1">
           <div className="relative w-14 h-14 rounded-2xl bg-zinc-950 border border-[var(--border-strong)] flex items-center justify-center shadow-[var(--shadow-subtle)]">
-            <Activity className="w-7 h-7 text-emerald-400" strokeWidth={2.25} />
+            <Activity className="w-7 h-7 text-[var(--status-ok-fg)]" strokeWidth={2.25} />
             <span
               className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--bg-surface)] ${
-                status ? 'bg-emerald-400' : 'bg-zinc-500'
+                status ? 'bg-[var(--status-ok-fg)]' : 'bg-[var(--text-muted)]'
               }`}
               title={status ? 'Servidor activo' : 'Cargando'}
             />
@@ -130,7 +130,11 @@ export function ControlPanel() {
 
         <div className="flex flex-wrap items-center justify-center gap-2 text-[10px]">
           <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-            <span className={`w-1.5 h-1.5 rounded-full ${status ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                status ? 'bg-[var(--status-ok-fg)]' : 'bg-[var(--text-muted)]'
+              }`}
+            />
             {status ? 'Servidor activo' : 'Sin estado'}
           </span>
           <span
@@ -153,7 +157,7 @@ export function ControlPanel() {
         </div>
 
         {error && (
-          <p className="text-[11px] text-rose-400 text-center px-2">{error}</p>
+          <p className="text-[11px] text-[var(--status-danger-fg)] text-center px-2">{error}</p>
         )}
 
         <div className="space-y-2">
@@ -192,7 +196,7 @@ export function ControlPanel() {
           <ControlButton
             icon={
               status?.autostart ? (
-                <Check className="w-4 h-4 text-emerald-400" />
+                <Check className="w-4 h-4 text-[var(--status-ok-fg)]" />
               ) : (
                 <Sparkles className="w-4 h-4" />
               )
@@ -207,7 +211,7 @@ export function ControlPanel() {
               busy === 'shutdown' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Power className="w-4 h-4 text-rose-400" />
+                <Power className="w-4 h-4 text-[var(--status-danger-fg)]" />
               )
             }
             label="Detener y salir de MON-RED"
@@ -221,7 +225,7 @@ export function ControlPanel() {
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2.5 space-y-1.5 max-h-36 overflow-auto">
             <p
               className={`text-[11px] font-medium ${
-                preflight.ok ? 'text-emerald-400' : 'text-rose-400'
+                preflight.ok ? 'text-[var(--status-ok-fg)]' : 'text-[var(--status-danger-fg)]'
               }`}
             >
               Último preflight · {preflight.ok ? 'OK' : 'FAIL'} · v
@@ -273,9 +277,9 @@ function ControlButton({
       disabled={disabled}
       className={`w-full h-11 px-3.5 rounded-xl text-left text-[13px] font-medium inline-flex items-center gap-3 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed border ${
         danger
-          ? 'bg-[var(--bg-subtle)] border-rose-500/25 text-[var(--text-primary)] hover:bg-rose-500/10'
+          ? 'bg-[var(--bg-subtle)] border-[var(--status-danger-border)] text-[var(--text-primary)] hover:bg-[var(--status-danger-bg)]'
           : active
-            ? 'bg-emerald-500/10 border-emerald-500/30 text-[var(--text-primary)]'
+            ? 'bg-[var(--status-ok-bg)] border-[var(--status-ok-border)] text-[var(--text-primary)]'
             : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
       }`}
     >

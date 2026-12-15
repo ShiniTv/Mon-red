@@ -1,7 +1,10 @@
 import React, { useId } from 'react';
 
 const controlClass =
-  'input-field w-full px-3 py-2 disabled:opacity-50 disabled:cursor-not-allowed';
+  'input-field w-full px-3 disabled:opacity-50 disabled:cursor-not-allowed';
+
+/** Single-line controls — 44px phone / 28px desktop (matches Button md). */
+const controlHeightClass = 'h-11 min-h-11 md:h-7 md:min-h-7';
 
 export function FieldLabel({
   htmlFor,
@@ -15,7 +18,7 @@ export function FieldLabel({
   return (
     <label
       htmlFor={htmlFor}
-      className="block text-[var(--text-label)] font-medium text-[var(--text-secondary)] mb-1.5"
+      className="block text-[length:var(--type-label)] font-medium text-[var(--text-secondary)] mb-1.5"
     >
       {children}
       {optional ? (
@@ -28,7 +31,7 @@ export function FieldLabel({
 export function FieldHint({ children, error }: { children: React.ReactNode; error?: boolean }) {
   return (
     <p
-      className={`mt-1.5 text-[var(--text-caption)] ${
+      className={`mt-1.5 text-[length:var(--type-caption)] ${
         error ? 'text-[var(--status-danger-fg)]' : 'text-[var(--text-muted)]'
       }`}
     >
@@ -78,7 +81,7 @@ export function TextInput({
   className = '',
   ...rest
 }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`${controlClass} ${className}`} {...rest} />;
+  return <input className={`${controlClass} ${controlHeightClass} ${className}`} {...rest} />;
 }
 
 export function TextTextarea({
@@ -86,17 +89,23 @@ export function TextTextarea({
   rows = 3,
   ...rest
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea rows={rows} className={`${controlClass} resize-y min-h-[5.5rem] ${className}`} {...rest} />;
+  return (
+    <textarea
+      rows={rows}
+      className={`${controlClass} py-2 resize-y min-h-[5.5rem] ${className}`}
+      {...rest}
+    />
+  );
 }
 
-/** Styled native select — default Select for Linear Operate (OS picker on phone). */
+/** @deprecated Prefer `SelectMenu`. Native OS select — keep only if an emergency requires it. */
 export function Select({
   className = '',
   children,
   ...rest
 }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={`${controlClass} appearance-none pr-9 ${className}`} {...rest}>
+    <select className={`${controlClass} ${controlHeightClass} appearance-none pr-9 ${className}`} {...rest}>
       {children}
     </select>
   );

@@ -19,6 +19,15 @@ pub struct AppConfig {
     pub ldap: LdapConfig,
     #[serde(default)]
     pub media: MediaConfig,
+    #[serde(default)]
+    pub license: LicenseConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct LicenseConfig {
+    /// Ruta al archivo `.lic` (override con `MON_RED_LICENSE`).
+    #[serde(default)]
+    pub path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
@@ -146,7 +155,7 @@ fn default_port() -> u16 {
     8440
 }
 fn default_org_name() -> String {
-    "MON-RED Enterprise".to_string()
+    "Organización".to_string()
 }
 fn default_db_path() -> String {
     "data/mon-red.db".to_string()
@@ -300,6 +309,7 @@ impl Default for AppConfig {
             backup: BackupConfig::default(),
             ldap: LdapConfig::default(),
             media: MediaConfig::default(),
+            license: LicenseConfig::default(),
         }
     }
 }

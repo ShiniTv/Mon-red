@@ -143,4 +143,4 @@ powershell -ExecutionPolicy Bypass -File .\integrations\whatsapp-webjs\iniciar.p
 
 ## Panel de control (bandeja)
 
-Icono → `/?mode=control`: panel, migraciones, widget, NOC, autostart, salir.
+Icono (click izquierdo) → panel web `/`. Menú → «Abrir panel de control» (`/?mode=control`): migraciones, import `.lic`, widget, NOC, autostart, salir. Ver también `docs/LICENCIAS.md`.

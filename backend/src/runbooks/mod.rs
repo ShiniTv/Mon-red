@@ -1,6 +1,6 @@
 use crate::alerts::IncidentDto;
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::devices::{CheckSample, DeviceMetricRow, DeviceServiceRow};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;

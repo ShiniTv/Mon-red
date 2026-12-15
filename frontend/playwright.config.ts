@@ -27,6 +27,22 @@ export default defineConfig({
     },
     { name: 'tablet', use: { browserName: 'chromium', viewport: { width: 768, height: 1024 } } },
     { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'desktop-dark',
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 1280, height: 800 },
+        colorScheme: 'dark',
+      },
+    },
+    {
+      name: 'mobile-reduced-motion',
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 360, height: 800 },
+        reducedMotion: 'reduce',
+      },
+    },
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined

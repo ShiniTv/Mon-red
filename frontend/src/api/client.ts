@@ -9,6 +9,7 @@ import type {
   AuditSummaryReport,
   AuthStatusResponse,
   AuthUser,
+  CompanyProfile,
   DeviceDetailResponse,
   DeviceDto,
   DeviceServiceRow,
@@ -750,6 +751,43 @@ export const api = {
   deleteUser: (id: string) =>
     request<{ ok: boolean }>(`/api/users/${id}`, { method: 'DELETE' }),
   systemInfo: () => request<SystemInfo>('/api/system/info'),
+  getCompanyProfile: () => request<CompanyProfile>('/api/company'),
+  updateCompanyProfile: (payload: {
+    name: string;
+    product_name?: string;
+    legal_name?: string;
+    tax_id?: string;
+    address?: string;
+    city?: string;
+    phone?: string;
+    email?: string;
+    website?: string;
+    report_footer?: string;
+  }) =>
+    request<CompanyProfile>('/api/company', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  uploadCompanyLogo: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestForm<CompanyProfile>('/api/company/logo', form);
+  },
+  deleteCompanyLogo: () =>
+    request<CompanyProfile>('/api/company/logo', { method: 'DELETE' }),
+  companyLogoUrl: (updatedAt?: string | null) =>
+    `/api/company/logo${updatedAt ? `?v=${encodeURIComponent(updatedAt)}` : ''}`,
+  uploadSystemLogo: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestForm<CompanyProfile>('/api/company/system-logo', form);
+  },
+  deleteSystemLogo: () =>
+    request<CompanyProfile>('/api/company/system-logo', { method: 'DELETE' }),
+  systemLogoUrl: (updatedAt?: string | null) =>
+    `/api/company/system-logo${updatedAt ? `?v=${encodeURIComponent(updatedAt)}` : ''}`,
+  /** Mark por defecto del motor cuando la instancia no subió logo de sistema. */
+  engineLogoUrl: () => '/brand/mon-red-engine.png',
   getSla: () => request<SlaTargets>('/api/sla'),
   updateSla: (payload: SlaTargets) =>
     request<SlaTargets>('/api/sla', {

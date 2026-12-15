@@ -12,6 +12,8 @@ pub enum AppError {
     Unauthorized,
     #[error("Permisos insuficientes")]
     Forbidden,
+    #[error("{0}")]
+    License(String),
     #[error("Recurso no encontrado: {0}")]
     NotFound(String),
     #[error("Solicitud inválida: {0}")]
@@ -37,6 +39,7 @@ impl IntoResponse for AppError {
         let (status, message) = match &self {
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::Forbidden => (StatusCode::FORBIDDEN, self.to_string()),
+            AppError::License(m) => (StatusCode::FORBIDDEN, m.clone()),
             AppError::NotFound(m) => (StatusCode::NOT_FOUND, m.clone()),
             AppError::BadRequest(m) => (StatusCode::BAD_REQUEST, m.clone()),
             AppError::Conflict(m) => (StatusCode::CONFLICT, m.clone()),

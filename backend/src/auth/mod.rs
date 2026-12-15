@@ -2,7 +2,7 @@ mod ldap;
 
 use crate::audit::{record_audit, record_audit_with_diff};
 use crate::error::{AppError, AppResult};
-use crate::state::{AppState, LoginRateEntry};
+use crate::state::AppState;
 use totp_rs::{Algorithm, Builder, Secret};
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::net::SocketAddr;
-use std::time::{Duration as StdDuration, Instant};
+use std::time::Instant;
 use uuid::Uuid;
 
 pub const SESSION_COOKIE: &str = "mon_red_session";
@@ -80,35 +80,6 @@ impl<S: Send + Sync> FromRequestParts<S> for UserAgentHeader {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    Reporter,
-    Auditor,
-    Technician,
-    Admin,
-}
-
-impl Role {
-    pub fn from_str(s: &str) -> Self {
-        match s {
-            "admin" => Role::Admin,
-            "technician" => Role::Technician,
-            "reporter" => Role::Reporter,
-            _ => Role::Auditor,
-        }
-    }
-
-    pub fn rank(&self) -> u8 {
-        match self {
-            Role::Reporter => 0,
-            Role::Auditor => 1,
-            Role::Technician => 2,
-            Role::Admin => 3,
-        }
-    }
-
-}
-
 #[derive(Debug, Clone, Serialize)]
 pub struct AuthUser {
     pub id: String,
@@ -122,10 +93,6 @@ pub struct AuthUser {
 }
 
 impl AuthUser {
-    pub fn role_enum(&self) -> Role {
-        Role::from_str(&self.role)
-    }
-
     pub fn has_permission(&self, permission: &str) -> bool {
         self.permissions.iter().any(|item| item == permission)
     }
@@ -140,31 +107,6 @@ impl AuthUser {
 
     pub fn require_any_permission(&self, permissions: &[&str]) -> AppResult<()> {
         if permissions.iter().any(|permission| self.has_permission(permission)) {
-            Ok(())
-        } else {
-            Err(AppError::Forbidden)
-        }
-    }
-
-    pub fn require_min_role(&self, min_role: Role) -> AppResult<()> {
-        let allowed = match min_role {
-            Role::Reporter => true,
-            Role::Auditor => self.has_permission("app.staff"),
-            Role::Technician => {
-                self.has_permission("devices.operate")
-                    || self.has_permission("tickets.operate")
-                    || self.has_permission("incidents.operate")
-                    || self.has_permission("scanner.operate")
-                    || self.has_permission("devices.remote")
-            }
-            Role::Admin => {
-                self.has_permission("settings.manage")
-                    || self.has_permission("users.manage")
-                    || self.has_permission("roles.manage")
-                    || self.has_permission("incidents.manage")
-            }
-        };
-        if allowed {
             Ok(())
         } else {
             Err(AppError::Forbidden)
@@ -315,7 +257,11 @@ async fn create_session_cookie(
 pub struct AuthStatusResponse {
     pub needs_setup: bool,
     pub organization_name: String,
+    /// Nombre visible del sistema en esta instalación (p. ej. B.U.H.O). Motor: MON-RED.
+    pub product_name: String,
+    pub has_system_logo: bool,
     pub user: Option<AuthUser>,
+    pub license: crate::license::LicensePublicView,
 }
 
 pub async fn auth_status(
@@ -368,10 +314,25 @@ pub async fn auth_status(
         None
     };
 
+    let organization_name = crate::company::effective_organization_name(
+        &state.pool,
+        &state.config.server.organization_name,
+    )
+    .await;
+    let product_name = crate::company::effective_product_name(&state.pool).await;
+    let has_system_logo = crate::company::load_profile(&state)
+        .await
+        .map(|p| p.has_system_logo)
+        .unwrap_or(false);
+    let license = crate::license::public_view(&state).await;
+
     Ok(Json(AuthStatusResponse {
         needs_setup: count == 0,
-        organization_name: state.config.server.organization_name.clone(),
+        organization_name,
+        product_name,
+        has_system_logo,
         user,
+        license,
     }))
 }
 
@@ -830,6 +791,7 @@ pub async fn create_user(
     Json(payload): Json<CreateUserRequest>,
 ) -> AppResult<Json<UserRow>> {
     actor.require_permission("users.manage")?;
+    crate::license::ensure_seat_available(&state).await?;
 
     if !crate::roles::role_exists(&state.pool, payload.role.as_str()).await {
         return Err(AppError::BadRequest("Rol inválido".to_string()));
@@ -942,6 +904,10 @@ pub async fn update_user(
         .is_active
         .map(|b| if b { 1 } else { 0 })
         .unwrap_or(existing.is_active);
+
+    if existing.is_active == 0 && new_active == 1 {
+        crate::license::ensure_seat_available(&state).await?;
+    }
 
     if actor.id == id && new_active == 0 {
         return Err(AppError::BadRequest(
@@ -1219,20 +1185,11 @@ async fn register_login_failure(state: &AppState, rate_key: &str) -> AppResult<(
     .execute(&state.pool)
     .await?;
 
-    let mut guard = state.login_limiter.lock().await;
-    guard.insert(
-        rate_key.to_string(),
-        LoginRateEntry {
-            failures: failures as u32,
-            window_start: Instant::now(),
-            locked_until: locked.and_then(|s| {
-                DateTime::parse_from_rfc3339(&s).ok().map(|t| {
-                    let secs = (t.with_timezone(&Utc) - Utc::now()).num_seconds().max(0) as u64;
-                    Instant::now() + StdDuration::from_secs(secs)
-                })
-            }),
-        },
-    );
+    state
+        .login_limiter
+        .lock()
+        .await
+        .insert(rate_key.to_string(), Instant::now());
     Ok(())
 }
 
@@ -1308,6 +1265,11 @@ pub async fn begin_totp_setup(
 ) -> AppResult<Json<TotpSetupResponse>> {
     let secret = Secret::generate();
     let encoded = secret.to_base32();
+    let issuer = crate::company::effective_organization_name(
+        &state.pool,
+        &state.config.server.organization_name,
+    )
+    .await;
     let totp = Builder::new()
         .with_algorithm(Algorithm::SHA1)
         .with_digits(6)
@@ -1315,7 +1277,7 @@ pub async fn begin_totp_setup(
         .with_step_duration(30)
         .with_secret(secret)
         .with_account_name(actor.username.clone())
-        .with_issuer(Some(state.config.server.organization_name.clone()))
+        .with_issuer(Some(issuer))
         .build()
         .map_err(|e| AppError::Internal(e.to_string()))?;
     let url = totp

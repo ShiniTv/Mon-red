@@ -8,7 +8,18 @@ import {
   formatRelativeTime,
 } from '../../components/ui/Primitives';
 import { Button } from '../../components/ui/Button';
-import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
+import { PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
+import {
+  OperateRow,
+  PageHeader,
+  PanelShell,
+} from '../../components/ui/ResponsiveData';
+import {
+  WorkbenchGrid,
+  WorkbenchMain,
+  WorkbenchRail,
+} from '../../components/ui/WorkbenchGrid';
 import { SlaBadge } from '../incidents/SlaBadge';
 
 function buildFallbackSummary(
@@ -93,151 +104,191 @@ export function HandoffPage({
     summary ??
     buildFallbackSummary(openIncidents, [], sla);
 
+  const guardiaTitle =
+    s.on_duty.length > 0
+      ? s.on_duty.map((o) => o.full_name).join(' · ')
+      : 'Sin turno activo';
+
+  const fillWorkbench = sortedOpen.length > 0 || s.on_duty.length > 0;
+
   return (
-    <div className="h-full min-h-0 flex flex-col gap-4 overflow-y-auto md:overflow-hidden overscroll-contain">
-      <PageHeader
-        title="Pase de turno"
-        subtitle="Resumen operativo para relevo: incidentes abiertos, riesgo SLA y operadores de guardia."
-        actions={
-          <p className="text-[11px] font-mono-num text-[var(--text-muted)]">
-            {loading ? 'Actualizando…' : `Generado ${formatRelativeTime(s.generated_at)}`}
-          </p>
+    <PageRoot>
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Pase de turno"
+          subtitle="Resumen operativo para relevo: incidentes abiertos, riesgo SLA y operadores de guardia."
+          actions={
+            <p className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+              {loading ? 'Actualizando…' : `Generado ${formatRelativeTime(s.generated_at)}`}
+            </p>
+          }
+        />
+      </div>
+      <p className="md:hidden shrink-0 text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+        {loading ? 'Actualizando…' : `Generado ${formatRelativeTime(s.generated_at)}`}
+      </p>
+
+      <PageSituation
+        variant="strip"
+        eyebrow="Guardia actual"
+        title={guardiaTitle}
+        detail={
+          s.on_duty.length > 0
+            ? s.on_duty.map((o) => `${o.shift_label}${o.site_scope ? ` · ${o.site_scope}` : ''}`).join(' · ')
+            : 'Registra el turno en ajustes de guardia para el relevo.'
         }
+        chips={[
+          {
+            label: 'Abiertos',
+            value: s.open_incidents,
+            tone: s.open_incidents > 0 ? 'danger' : 'ok',
+          },
+          {
+            label: 'Crít. / altos',
+            value: `${s.critical_open}/${s.high_open}`,
+            tone: s.critical_open > 0 ? 'danger' : s.high_open > 0 ? 'warn' : 'neutral',
+          },
+          {
+            label: 'Riesgo SLA',
+            value: s.sla_at_risk,
+            tone: s.sla_at_risk > 0 ? 'warn' : 'ok',
+          },
+        ]}
       />
 
-      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard
-          label="Abiertos"
-          value={String(s.open_incidents)}
-          icon={<AlertTriangle className="w-4 h-4 text-rose-500" />}
-        />
-        <StatCard
-          label="Críticos / altos"
-          value={`${s.critical_open} / ${s.high_open}`}
-          icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
-        />
-        <StatCard
-          label="Sin dueño"
-          value={String(s.unassigned_open)}
-          icon={<Users className="w-4 h-4 text-[var(--text-muted)]" />}
-        />
-        <StatCard
-          label="Riesgo SLA (30 min)"
-          value={String(s.sla_at_risk)}
-          icon={<Clock className="w-4 h-4 text-orange-500" />}
-        />
-      </div>
+      <WorkbenchGrid layout="main-rail" fill={fillWorkbench}>
+        <WorkbenchMain
+          className={fillWorkbench ? 'md:flex md:flex-col md:min-h-0 md:h-full' : ''}
+        >
+          <PanelShell
+            className={fillWorkbench ? 'md:flex-1 md:min-h-0' : ''}
+            fill={sortedOpen.length > 0}
+            title="Incidentes por atender"
+            count={sortedOpen.length}
+            bodyClassName={sortedOpen.length > 0 ? 'divide-y divide-[var(--border-hairline)]' : ''}
+          >
+            {sortedOpen.length === 0 ? (
+              <div className="px-3 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                Sin incidentes abiertos — red estable.
+              </div>
+            ) : (
+              sortedOpen.map((inc) => (
+                <HandoffIncidentRow
+                  key={inc.id}
+                  inc={inc}
+                  sla={sla}
+                  onSelectIncident={onSelectIncident}
+                  onSelectDevice={onSelectDevice}
+                />
+              ))
+            )}
+          </PanelShell>
+        </WorkbenchMain>
 
-      <div className="shrink-0 surface-card p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-emerald-500" />
-          <h2 className="text-sm font-semibold">De guardia</h2>
-        </div>
-        {s.on_duty.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">No hay turno activo registrado ahora.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {s.on_duty.map((op) => (
-              <li
-                key={`${op.shift_id}-${op.user_id}`}
-                className="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]"
-              >
-                <span className="font-medium">{op.full_name}</span>
-                <span className="text-[var(--text-muted)]"> · {op.shift_label}</span>
-                {op.site_scope ? (
-                  <span className="text-[10px] text-[var(--text-muted)]"> ({op.site_scope})</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-        {s.notes ? (
-          <p className="text-xs text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-3">
-            {s.notes}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="md:flex-1 md:min-h-0 flex flex-col gap-2 md:overflow-hidden">
-        <div className="shrink-0 px-1">
-          <h2 className="text-sm font-semibold">Incidentes por atender</h2>
-        </div>
-        {sortedOpen.length === 0 ? (
-          <div className="md:flex-1 surface-card p-10 text-center text-xs text-[var(--text-muted)]">
-            Sin incidentes abiertos — red estable.
-          </div>
-        ) : (
-          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
-            <DataList>
-              {sortedOpen.map((inc) => (
-                <DataCard key={inc.id}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <CriticalityBadge criticality={inc.severity} />
-                        <span className="text-xs font-medium truncate">{inc.title}</span>
-                      </div>
-                      <p className="text-[11px] text-[var(--text-secondary)]">
-                        {inc.device_name} · <span className="font-mono-num">{inc.device_ip}</span>
-                      </p>
-                      <p className="text-[10px] text-[var(--text-muted)] font-mono-num">
-                        {formatDateTime(inc.started_at)} ·{' '}
-                        {inc.assigned_to_name ? `Dueño: ${inc.assigned_to_name}` : 'Sin dueño'}
-                      </p>
-                      <SlaBadge
-                        startedAt={inc.started_at}
-                        resolvedAt={inc.resolved_at}
-                        status={inc.status}
-                        targetMinutes={sla[inc.severity] ?? sla.normal}
-                      />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="md"
-                        onClick={() => onSelectIncident(inc.id)}
-                      >
-                        Abrir incidente
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        onClick={() => onSelectDevice(inc.device_id)}
-                      >
-                        Ficha equipo
-                      </Button>
-                    </div>
-                  </div>
-                </DataCard>
-              ))}
-            </DataList>
-          </div>
-        )}
-      </div>
-    </div>
+        <WorkbenchRail className={fillWorkbench ? 'md:flex md:flex-col md:min-h-0' : ''}>
+          <PanelShell
+            title={
+              <span className="inline-flex items-center gap-1.5">
+                <UserCheck className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
+                De guardia
+              </span>
+            }
+            count={s.on_duty.length}
+            bodyClassName="px-3 py-2 space-y-1.5"
+          >
+            {s.on_duty.length === 0 ? (
+              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                No hay turno activo registrado ahora.
+              </p>
+            ) : (
+              <ul className="flex flex-wrap gap-1.5">
+                {s.on_duty.map((op) => (
+                  <li
+                    key={`${op.shift_id}-${op.user_id}`}
+                    className="text-[length:var(--type-caption)] px-2 py-1 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]"
+                  >
+                    <span className="font-medium">{op.full_name}</span>
+                    <span className="text-[var(--text-muted)]"> · {op.shift_label}</span>
+                    {op.site_scope ? (
+                      <span className="text-[var(--text-muted)]"> ({op.site_scope})</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {s.notes ? (
+              <p className="text-[length:var(--type-label)] text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-1.5">
+                {s.notes}
+              </p>
+            ) : null}
+            <div className="border-t border-[var(--border-hairline)] pt-2 space-y-1.5 text-[length:var(--type-caption)] text-[var(--text-secondary)]">
+              <p className="inline-flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                Sin dueño: <span className="font-mono-num font-semibold">{s.unassigned_open}</span>
+              </p>
+              <p className="inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                SLA en 30 min: <span className="font-mono-num font-semibold">{s.sla_at_risk}</span>
+              </p>
+              <p className="inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-warn-fg)]" />
+                Abiertos: <span className="font-mono-num font-semibold">{s.open_incidents}</span>
+              </p>
+            </div>
+          </PanelShell>
+        </WorkbenchRail>
+      </WorkbenchGrid>
+    </PageRoot>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  icon,
+function HandoffIncidentRow({
+  inc,
+  sla,
+  onSelectIncident,
+  onSelectDevice,
 }: {
-  label: string;
-  value: string;
-  icon: React.ReactNode;
+  inc: IncidentDto;
+  sla: SlaTargets;
+  onSelectIncident: (id: string) => void;
+  onSelectDevice: (id: string) => void;
 }) {
   return (
-    <div className="surface-card p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">
-          {label}
-        </span>
-        {icon}
-      </div>
-      <div className="text-2xl font-semibold font-mono-num">{value}</div>
-    </div>
+    <OperateRow
+      onClick={() => onSelectIncident(inc.id)}
+      title={<span className="line-clamp-2">{inc.title}</span>}
+      chips={
+        <>
+          <CriticalityBadge criticality={inc.severity} />
+          <SlaBadge
+            startedAt={inc.started_at}
+            resolvedAt={inc.resolved_at}
+            status={inc.status}
+            targetMinutes={sla[inc.severity] ?? sla.normal}
+          />
+        </>
+      }
+      meta={
+        <>
+          <span>
+            {inc.device_name} · <span className="font-mono-num">{inc.device_ip}</span>
+          </span>
+          <span>
+            {formatDateTime(inc.started_at)} ·{' '}
+            {inc.assigned_to_name ? `Dueño: ${inc.assigned_to_name}` : 'Sin dueño'}
+          </span>
+        </>
+      }
+      actions={
+        <>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onSelectIncident(inc.id)}>
+            Abrir incidente
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onSelectDevice(inc.device_id)}>
+            Ficha equipo
+          </Button>
+        </>
+      }
+    />
   );
 }

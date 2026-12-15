@@ -62,7 +62,7 @@ export function KnowledgeHints({
                 className="w-full px-3.5 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <div className="font-medium">{a.title}</div>
-                <div className="text-[10px] text-[var(--text-muted)] mt-0.5 flex flex-wrap gap-x-2">
+                <div className="text-xs text-[var(--text-muted)] mt-0.5 flex flex-wrap gap-x-2">
                   {a.vendor && <span>{a.vendor}</span>}
                   {a.device_type && <span className="font-mono-num">{a.device_type}</span>}
                   {tags.slice(0, 3).map((t) => (
@@ -71,7 +71,7 @@ export function KnowledgeHints({
                 </div>
               </button>
               {open && (
-                <pre className="px-3.5 pb-3 text-[11px] font-mono-num whitespace-pre-wrap break-words text-[var(--text-secondary)] max-h-56 overflow-auto">
+                <pre className="px-3.5 pb-3 text-xs font-mono-num whitespace-pre-wrap break-words text-[var(--text-secondary)] max-h-56 overflow-auto">
                   {a.body}
                 </pre>
               )}

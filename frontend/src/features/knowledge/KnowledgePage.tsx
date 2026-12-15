@@ -1,11 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { KnowledgeArticle } from '../../types';
 import { Button, IconButton } from '../../components/ui/Button';
 import { TextInput, TextTextarea } from '../../components/ui/Field';
-import { formatDateTime, Modal } from '../../components/ui/Primitives';
-import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
+import { formatDateTime, Modal, SlideDrawer } from '../../components/ui/Primitives';
+import { EmptyWorkbench, PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
+import {
+  DataCard,
+  DataList,
+  DataTableSurface,
+  OperateRow,
+  PageHeader,
+  PanelShell,
+} from '../../components/ui/ResponsiveData';
+import {
+  WorkbenchGrid,
+  WorkbenchMain,
+  WorkbenchRail,
+} from '../../components/ui/WorkbenchGrid';
 
 function parseTags(raw: string): string[] {
   try {
@@ -14,6 +28,53 @@ function parseTags(raw: string): string[] {
   } catch {
     return [];
   }
+}
+
+function articleMetaParts(a: KnowledgeArticle) {
+  return (
+    <>
+      {a.vendor && <span>{a.vendor}</span>}
+      {a.device_type && <span className="font-mono-num">{a.device_type}</span>}
+      <span>{formatDateTime(a.updated_at)}</span>
+    </>
+  );
+}
+
+function ArticleTags({ tags }: { tags: string[] }) {
+  if (tags.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {tags.map((t) => (
+        <span
+          key={t}
+          className="text-[length:var(--type-caption)] px-1.5 py-px rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+        >
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function articleActions(onEdit: () => void, onDelete: () => void) {
+  return (
+    <>
+      <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
+        <Pencil className="w-3.5 h-3.5" />
+        Editar
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onDelete}
+        className="text-[var(--status-danger-fg)]"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+        Eliminar
+      </Button>
+    </>
+  );
 }
 
 export function KnowledgePage({
@@ -34,6 +95,25 @@ export function KnowledgePage({
   const [vendor, setVendor] = useState('');
   const [tags, setTags] = useState('');
   const [saving, setSaving] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isMdDown, setIsMdDown] = useState(false);
+
+  const selected = articles.find((a) => a.id === selectedId) ?? null;
+  const fillWorkbench = articles.length > 0;
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMdDown(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!isMdDown && articles.length > 0 && !selectedId) {
+      setSelectedId(articles[0].id);
+    }
+  }, [articles, selectedId, isMdDown]);
 
   async function load() {
     setLoading(true);
@@ -114,30 +194,121 @@ export function KnowledgePage({
     }
   }
 
+  const refreshIcon = (
+    <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+  );
+
+  function selectArticle(id: string) {
+    setSelectedId((prev) => (prev === id ? prev : id));
+  }
+
+  function ArticleDetail({ a }: { a: KnowledgeArticle }) {
+    const tagList = parseTags(a.tags_json);
+    return (
+      <div className="space-y-3 px-3 py-3 md:px-4 md:py-4">
+        <div>
+          <h3 className="text-[length:var(--type-title)] font-semibold tracking-tight">{a.title}</h3>
+          <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
+            {articleMetaParts(a)}
+          </p>
+        </div>
+        <ArticleTags tags={tagList} />
+        <div className="text-[length:var(--type-body)] text-[var(--text-secondary)] whitespace-pre-wrap font-mono-num">
+          {a.body}
+        </div>
+        {canOperate && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {articleActions(() => openEdit(a), () => handleDelete(a.id))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeader
-        title="Base de conocimiento"
-        subtitle="Procedimientos y notas por marca, tipo de equipo o modelo para el NOC."
-        actions={
-          <>
-            <Button type="button" variant="secondary" size="md" onClick={load}>
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Actualizar</span>
-            </Button>
-            {canOperate && (
-              <Button type="button" variant="primary" size="md" onClick={openCreate}>
-                <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Nuevo artículo</span>
-                <span className="sm:hidden">Nuevo</span>
+    <PageRoot>
+      {/* Desktop: short title + full action labels (phone chrome already shows «Conocimiento») */}
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Conocimiento"
+          subtitle="Procedimientos y notas por marca, tipo o modelo."
+          actions={
+            <div className="flex items-center gap-2 justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={load}
+                aria-label="Actualizar artículos"
+              >
+                {refreshIcon}
+                Actualizar
               </Button>
-            )}
-          </>
+              {canOperate && (
+                <Button type="button" variant="primary" size="sm" onClick={openCreate}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Nuevo artículo
+                </Button>
+              )}
+            </div>
+          }
+        />
+      </div>
+
+      {/* Phone: one compact toolbar — search + actions share 44px height */}
+      <div className="md:hidden shrink-0 flex items-center gap-1.5">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+          <TextInput
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && load()}
+            placeholder="Buscar…"
+            aria-label="Buscar por título, vendor o contenido"
+            className="!pl-8"
+          />
+        </div>
+        <IconButton label="Actualizar artículos" onClick={load} disabled={loading}>
+          {refreshIcon}
+        </IconButton>
+        {canOperate && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={openCreate}
+            className="shrink-0 !px-0 w-11"
+            aria-label="Nuevo artículo"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </Button>
+        )}
+      </div>
+
+      {/* Desktop search — same 32px control height as buttons */}
+      <PageSituation
+        variant="strip"
+        eyebrow="Base de conocimiento"
+        title={search.trim() ? `Búsqueda: «${search.trim()}»` : `${articles.length} artículos`}
+        detail={
+          loading
+            ? 'Actualizando lista…'
+            : search.trim()
+              ? 'Pulsa Enter en el buscador para aplicar el filtro en servidor.'
+              : 'Procedimientos por marca, tipo o modelo.'
         }
+        chips={[
+          { label: 'Resultados', value: articles.length, tone: 'neutral' },
+          {
+            label: 'Vendor',
+            value: search.trim() ? 'filtro' : 'todos',
+            tone: 'neutral',
+          },
+        ]}
       />
 
-      <div className="shrink-0 relative flex-1 max-w-full md:max-w-md">
-        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+      <div className="hidden md:block shrink-0 relative w-full max-w-sm">
+        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
         <TextInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -148,71 +319,104 @@ export function KnowledgePage({
         />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        {articles.length === 0 ? (
-          <div className="surface-card p-10 text-center text-xs text-[var(--text-muted)]">
-            <BookOpen className="w-6 h-6 mx-auto mb-2 opacity-50" />
-            No hay artículos. {canOperate ? 'Crea el primero para documentar procedimientos del NOC.' : ''}
-          </div>
-        ) : (
-          <DataList>
-            {articles.map((a) => {
-              const tagList = parseTags(a.tags_json);
-              return (
-                <DataCard key={a.id}>
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 className="text-sm font-semibold truncate">{a.title}</h2>
-                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
-                          {a.vendor && <span>{a.vendor}</span>}
-                          {a.device_type && <span className="font-mono-num">{a.device_type}</span>}
-                          <span>Actualizado {formatDateTime(a.updated_at)}</span>
-                        </div>
-                      </div>
-                      {canOperate && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <IconButton
-                            label="Editar artículo"
-                            onClick={() => openEdit(a)}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </IconButton>
-                          <Button
-                            type="button"
-                            variant="danger"
-                            size="md"
-                            className="min-w-11 w-11 px-0 md:min-w-8 md:w-8"
-                            onClick={() => handleDelete(a.id)}
-                            aria-label="Eliminar artículo"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap line-clamp-4">
-                      {a.body}
-                    </p>
-                    {tagList.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {tagList.map((t) => (
-                          <span
-                            key={t}
-                            className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]"
-                          >
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </DataCard>
-              );
-            })}
-          </DataList>
-        )}
-      </div>
+      <WorkbenchGrid layout="main-rail" fill={fillWorkbench}>
+        <WorkbenchMain className={fillWorkbench ? 'md:flex md:flex-col md:min-h-0 md:h-full' : ''}>
+          {articles.length === 0 ? (
+            <EmptyWorkbench
+              title="No hay artículos"
+              detail={
+                canOperate
+                  ? 'Crea el primero para documentar procedimientos del NOC.'
+                  : undefined
+              }
+              actions={
+                canOperate ? (
+                  <Button type="button" variant="primary" size="sm" onClick={openCreate}>
+                    <Plus className="w-3.5 h-3.5" />
+                    Nuevo artículo
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <PanelShell
+              className={fillWorkbench ? 'md:flex-1 md:min-h-0' : ''}
+              fill={fillWorkbench}
+              title="Artículos"
+              count={articles.length}
+              bodyClassName="p-0"
+            >
+              <DataList className="md:hidden divide-y divide-[var(--border-hairline)]">
+                {articles.map((a) => {
+                  const tagList = parseTags(a.tags_json);
+                  return (
+                    <DataCard
+                      key={a.id}
+                      onClick={() => selectArticle(a.id)}
+                      active={selectedId === a.id}
+                      className="!rounded-none !shadow-none border-0"
+                    >
+                      <OperateRow
+                        title={<span className="line-clamp-2">{a.title}</span>}
+                        chips={<ArticleTags tags={tagList} />}
+                        meta={articleMetaParts(a)}
+                      />
+                    </DataCard>
+                  );
+                })}
+              </DataList>
+              <DataTableSurface className="hidden md:block max-h-full overflow-y-auto">
+                {articles.map((a) => {
+                  const tagList = parseTags(a.tags_json);
+                  return (
+                    <OperateRow
+                      key={a.id}
+                      onClick={() => selectArticle(a.id)}
+                      title={
+                        <span
+                          className={`line-clamp-2 ${selectedId === a.id ? 'text-[var(--accent-primary)]' : ''}`}
+                        >
+                          {a.title}
+                        </span>
+                      }
+                      chips={<ArticleTags tags={tagList} />}
+                      meta={articleMetaParts(a)}
+                    />
+                  );
+                })}
+              </DataTableSurface>
+            </PanelShell>
+          )}
+        </WorkbenchMain>
+
+        <WorkbenchRail className="hidden md:flex md:flex-col md:min-h-0">
+          {selected ? (
+            <PanelShell
+              className="md:flex-1 md:min-h-0"
+              fill
+              title="Detalle"
+              bodyClassName="p-0 overflow-y-auto"
+            >
+              <ArticleDetail a={selected} />
+            </PanelShell>
+          ) : (
+            <PanelShell title="Detalle" bodyClassName="px-3 py-4">
+              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                Selecciona un artículo para leer el procedimiento completo.
+              </p>
+            </PanelShell>
+          )}
+        </WorkbenchRail>
+      </WorkbenchGrid>
+
+      <SlideDrawer
+        open={Boolean(selected) && isMdDown}
+        onClose={() => setSelectedId(null)}
+        title={selected?.title ?? ''}
+        subtitle={selected ? formatDateTime(selected.updated_at) : undefined}
+      >
+        {selected ? <ArticleDetail a={selected} /> : null}
+      </SlideDrawer>
 
       <Modal
         open={modal}
@@ -228,7 +432,7 @@ export function KnowledgePage({
             placeholder="Título"
             aria-label="Título"
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             <TextInput
               value={vendor}
               onChange={(e) => setVendor(e.target.value)}
@@ -258,15 +462,15 @@ export function KnowledgePage({
             className="font-mono-num !min-h-[160px]"
           />
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="secondary" size="md" onClick={() => setModal(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setModal(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md" disabled={saving}>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar'}
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageRoot>
   );
 }

@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ImagePlus,
-  LifeBuoy,
   LogOut,
   Plus,
 } from 'lucide-react';
@@ -17,8 +16,10 @@ import type {
   ServiceStatus,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { Field, TextInput, TextTextarea } from '../../components/ui/Field';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import { PageSituation } from '../../components/ui/PageSituation';
 import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import { SERVICE_DEPARTMENTS } from './departments';
 
@@ -172,54 +173,52 @@ export function PortalPage({
   const active = rows.filter((r) => r.status === 'open' || r.status === 'in_progress');
 
   return (
-    <div className="h-full min-h-0 flex flex-col portal-shell bg-[var(--bg-canvas)]">
-      <header className="shrink-0 px-6 sm:px-10 pt-8 pb-6">
-        <div className="max-w-3xl mx-auto flex items-start justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 text-[var(--text-muted)] text-[11px] uppercase tracking-[0.16em] mb-3">
-              <LifeBuoy className="w-3.5 h-3.5" />
-              {orgName}
-            </div>
-            <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-[var(--text-primary)] leading-[1.1]">
-              Centro de ayuda
-            </h1>
-            <p className="mt-2 text-[15px] text-[var(--text-secondary)] max-w-md leading-relaxed">
-              Hola {userName.split(' ')[0]}. Reporta una falla y el equipo técnico la atenderá desde
-              aquí.
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleDark}
-              className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
-              title="Tema"
-              aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            >
-              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+    <div className="h-full min-h-0 flex flex-col portal-shell bg-[var(--bg-canvas)] p-4 md:p-6">
+      <div className="max-w-3xl mx-auto w-full flex flex-col gap-3 md:gap-3.5 flex-1 min-h-0">
+        <div className="flex items-start justify-end gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleDark}
+            className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
+            title="Tema"
+            aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          >
+            <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="h-11 w-11 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center"
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
-      </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-10 pb-10">
-        <div className="max-w-3xl mx-auto space-y-8">
+        <PageSituation
+          variant="strip"
+          eyebrow={`Portal · ${orgName}`}
+          title="Centro de ayuda"
+          detail={`Hola ${userName.split(' ')[0]}. Reporta una falla y el equipo técnico la atenderá desde aquí.`}
+          chips={[
+            {
+              label: 'Activos',
+              value: active.length,
+              tone: active.length > 0 ? 'warn' : 'ok',
+            },
+          ]}
+        />
+
+      <main className="flex-1 min-h-0 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="space-y-6 md:space-y-8">
           <button
             type="button"
             onClick={openForm}
-            className="w-full group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-7 text-left shadow-[var(--shadow-subtle)] hover:border-[var(--border-strong)] transition-all cursor-pointer"
+            className="w-full group rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-7 text-left shadow-[var(--shadow-subtle)] hover:border-[var(--border-strong)] transition-all cursor-pointer"
           >
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--bg-subtle)] flex items-center justify-center group-hover:scale-[1.03] transition-transform">
+              <div className="w-12 h-12 rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] flex items-center justify-center group-hover:scale-[1.03] transition-transform">
                 <Plus className="w-5 h-5 text-[var(--text-primary)]" />
               </div>
               <div>
@@ -233,7 +232,7 @@ export function PortalPage({
 
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <h2 className="text-base font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Mis reportes
               </h2>
               <span className="text-xs text-[var(--text-muted)]">
@@ -245,7 +244,7 @@ export function PortalPage({
               <div className="text-sm text-[var(--text-muted)] py-8 text-center">Cargando…</div>
             )}
             {!loading && rows.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
+              <div className="rounded-[var(--radius-panel)] border border-dashed border-[var(--border-strong)] px-4 py-6 text-center">
                 <CheckCircle2 className="w-8 h-8 mx-auto text-[var(--text-muted)] mb-3 opacity-60" />
                 <p className="text-sm text-[var(--text-secondary)]">
                   Aún no has reportado nada. Cuando algo falle, pulsa «Reportar una falla».
@@ -259,12 +258,12 @@ export function PortalPage({
                   key={row.id}
                   type="button"
                   onClick={() => openDetail(row.id)}
-                  className="w-full text-left rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5 hover:bg-[var(--bg-hover)]/40 transition-colors cursor-pointer"
+                  className="w-full text-left rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3.5 hover:bg-[var(--bg-hover)]/40 transition-colors cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium tracking-tight truncate">{row.title}</div>
-                      <div className="text-[12px] text-[var(--text-muted)] mt-1 flex flex-wrap gap-x-2">
+                      <div className="text-sm text-[var(--text-muted)] mt-1 flex flex-wrap gap-x-2">
                         <span>{CATEGORY_LABELS[row.category] || row.category}</span>
                         <span>·</span>
                         <span>{PRIORITY_LABELS[row.priority] || row.priority}</span>
@@ -277,12 +276,14 @@ export function PortalPage({
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-md ${
+                      className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-[var(--radius-control)] status-chip ${
                         row.status === 'closed'
-                          ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                          ? 'status-chip-ok'
                           : row.status === 'in_progress'
-                            ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                            ? 'status-chip-warn'
+                            : row.status === 'scheduled'
+                              ? 'status-chip-info'
+                              : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {STATUS_LABELS[row.status]}
@@ -295,7 +296,12 @@ export function PortalPage({
         </div>
       </main>
 
-      <Modal open={formOpen} onClose={() => setFormOpen(false)} title="Reportar falla">
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title="Reportar falla"
+        maxWidth="max-w-lg"
+      >
         <form onSubmit={handleCreate} className="space-y-4">
           <Field label="¿Qué está fallando?">
             <TextInput
@@ -316,38 +322,40 @@ export function PortalPage({
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Categoría">
-              <Select
+              <SelectMenu
+                label="Categoría"
+                className="w-full"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as ServiceCategory)}
-              >
-                {(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_LABELS[c]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setCategory(id as ServiceCategory)}
+                options={(Object.keys(CATEGORY_LABELS) as ServiceCategory[]).map((c) => ({
+                  id: c,
+                  label: CATEGORY_LABELS[c],
+                }))}
+              />
             </Field>
             <Field label="Urgencia">
-              <Select
+              <SelectMenu
+                label="Urgencia"
+                className="w-full"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as ServicePriority)}
-              >
-                {(Object.keys(PRIORITY_LABELS) as ServicePriority[]).map((p) => (
-                  <option key={p} value={p}>
-                    {PRIORITY_LABELS[p]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setPriority(id as ServicePriority)}
+                options={(Object.keys(PRIORITY_LABELS) as ServicePriority[]).map((p) => ({
+                  id: p,
+                  label: PRIORITY_LABELS[p],
+                }))}
+              />
             </Field>
             <Field label="Área">
-              <Select value={department} onChange={(e) => setDepartment(e.target.value)}>
-                <option value="">Seleccionar…</option>
-                {SERVICE_DEPARTMENTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </Select>
+              <SelectMenu
+                label="Área"
+                className="w-full"
+                value={department || 'none'}
+                onChange={(id) => setDepartment(id === 'none' ? '' : id)}
+                options={[
+                  { id: 'none', label: 'Seleccionar…' },
+                  ...SERVICE_DEPARTMENTS.map((d) => ({ id: d, label: d })),
+                ]}
+              />
             </Field>
             <Field label="Ubicación">
               <TextInput
@@ -409,13 +417,13 @@ export function PortalPage({
             ) : undefined
           }
         >
-          <div className="text-[var(--text-caption)] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
+          <div className="text-[length:var(--type-caption)] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
             {STATUS_LABELS[detail.status]} · {CATEGORY_LABELS[detail.category]}
           </div>
-          <p className="text-[var(--text-body)] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed mb-4">
+          <p className="text-[length:var(--type-body)] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed mb-4">
             {detail.description || 'Sin detalle adicional.'}
           </p>
-          <div className="text-[var(--text-caption)] text-[var(--text-muted)] mb-4 font-mono-num">
+          <div className="text-[length:var(--type-caption)] text-[var(--text-muted)] mb-4 font-mono-num">
             Actualizado {formatDateTime(detail.updated_at)}
             {detail.assigned_to_name ? ` · Atiende: ${detail.assigned_to_name}` : ''}
           </div>
@@ -445,11 +453,11 @@ export function PortalPage({
                 key={c.id}
                 className="rounded-[var(--radius-panel)] bg-[var(--bg-subtle)] px-3 py-2.5 border border-[var(--border-hairline)]"
               >
-                <div className="flex justify-between gap-2 text-[var(--text-caption)] text-[var(--text-muted)] mb-1">
+                <div className="flex justify-between gap-2 text-[length:var(--type-caption)] text-[var(--text-muted)] mb-1">
                   <span className="font-medium text-[var(--text-secondary)]">{c.author_name}</span>
                   <span className="font-mono-num">{formatDateTime(c.created_at)}</span>
                 </div>
-                <p className="text-[var(--text-body)] whitespace-pre-wrap">{c.body}</p>
+                <p className="text-[length:var(--type-body)] whitespace-pre-wrap">{c.body}</p>
               </div>
             ))}
           </div>
@@ -464,11 +472,12 @@ export function PortalPage({
           <img
             src={api.mediaUrl(lightbox.id)}
             alt=""
-            className="max-w-full max-h-full rounded-xl"
+            className="max-w-full max-h-full rounded-[var(--radius-panel)]"
             onClick={(e) => e.stopPropagation()}
           />
         </div>
       )}
+      </div>
     </div>
   );
 }

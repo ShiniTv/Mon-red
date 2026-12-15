@@ -1,21 +1,12 @@
 import React from 'react';
-
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
-type Size = 'sm' | 'md';
-
-const VARIANT: Record<Variant, string> = {
-  primary: 'btn-primary text-[var(--accent-fg)]',
-  secondary: 'btn-secondary',
-  ghost:
-    'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] border border-transparent',
-  danger:
-    'bg-[var(--status-danger-fg)] text-[var(--accent-fg)] dark:text-[var(--bg-canvas)] hover:opacity-90 border border-transparent',
-};
-
-const SIZE: Record<Size, string> = {
-  sm: 'h-8 min-h-8 px-2.5 rounded-lg text-xs',
-  md: 'min-h-11 px-3.5 rounded-[var(--radius-panel)] text-[13px] md:min-h-8 md:px-2.5 md:rounded-lg md:text-xs',
-};
+import {
+  BUTTON_BASE,
+  BUTTON_SIZE,
+  BUTTON_VARIANT,
+  buttonClassName,
+  type ButtonSize,
+  type ButtonVariant,
+} from './buttonStyles';
 
 export function Button({
   variant = 'secondary',
@@ -23,17 +14,38 @@ export function Button({
   className = '',
   children,
   type = 'button',
+  href,
+  download,
+  target,
+  rel,
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: Variant;
-  size?: Size;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** When set, renders an `<a>` with the same Operate chrome (downloads / API links). */
+  href?: string;
+  download?: boolean | string;
+  target?: string;
+  rel?: string;
 }) {
+  const cls = buttonClassName(variant, size, className);
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        download={download}
+        target={target}
+        rel={rel}
+        className={`${cls} no-underline`}
+      >
+        {children}
+      </a>
+    );
+  }
+
   return (
-    <button
-      type={type}
-      className={`inline-flex items-center justify-center gap-1.5 font-medium transition-colors cursor-pointer touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed ${SIZE[size]} ${VARIANT[variant]} ${className}`}
-      {...rest}
-    >
+    <button type={type} className={cls} {...rest}>
       {children}
     </button>
   );
@@ -48,21 +60,24 @@ export function IconButton({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string;
-  size?: Size;
+  size?: ButtonSize;
 }) {
   const box =
     size === 'sm'
-      ? 'h-8 w-8 min-h-8 min-w-8 rounded-lg'
-      : 'min-h-11 min-w-11 rounded-[var(--radius-panel)] md:min-h-8 md:min-w-8 md:rounded-lg';
+      ? 'h-7 w-7 min-h-7 min-w-7 rounded-md'
+      : 'h-11 w-11 min-h-11 min-w-11 rounded-[var(--radius-control)] md:h-7 md:w-7 md:min-h-7 md:min-w-7 md:rounded-md';
   return (
     <button
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex items-center justify-center touch-manipulation cursor-pointer disabled:opacity-50 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] ${box} ${className}`}
+      className={`${BUTTON_BASE} text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] ${box} ${className}`}
       {...rest}
     >
       {children}
     </button>
   );
 }
+
+export { BUTTON_BASE, BUTTON_SIZE, BUTTON_VARIANT, buttonClassName };
+export type { ButtonSize, ButtonVariant };

@@ -257,7 +257,8 @@ button:active:not(:disabled),
 
 /* Phone dock clearance — match real island (~52–58px) + pad; zero at md+ */
 :root {
-  --chrome-clearance: calc(3.25rem + 0.5rem + env(safe-area-inset-bottom, 0px));
+  /* dock pad + ~49pt tab row + safe area */
+  --chrome-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -373,6 +374,15 @@ button:active:not(:disabled),
  * Icon column stays put: left inset = (56px rail − 32px icon) / 2 = 12px.
  * Collapsing only fades/clips labels — never justify-center (that felt like a mode flip).
  */
+.sidebar-header,
+.chrome-icon-bar {
+  /* Hairline via inset shadow. A 1px border-bottom on a 48px border-box
+     leaves 47px of content, so a 32px mark centers at y=7.5 and the bitmap blurs. */
+  height: 3rem;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border-hairline);
+}
+
 .sidebar-header {
   display: flex;
   align-items: center;
@@ -429,7 +439,7 @@ button:active:not(:disabled),
 /* Expanded-only blocks that soft-hide while width contracts */
 .sidebar-expanded-only {
   opacity: 1;
-  max-height: 9rem; /* audio row + user row; 4rem clipped the name */
+  max-height: 9rem; /* audio row + user row */
   overflow: hidden;
   transition:
     opacity var(--sb-label-dur) ease 70ms,
@@ -475,57 +485,199 @@ button:active:not(:disabled),
   pointer-events: auto;
 }
 
-/* Phone chrome — Linear density (no fixed display that fights md:hidden) */
-.phone-topbar {
-  background: var(--chrome-bg);
-  -webkit-backdrop-filter: var(--chrome-blur);
-  backdrop-filter: var(--chrome-blur);
-  border-bottom: 1px solid var(--border-hairline);
+/*
+ * Phone chrome only (< md / 768px). Desktop uses sidebar — never these bars.
+ * Markup also uses `md:hidden`; CSS hard-hides at md+ as a second guard.
+ */
+@media (min-width: 768px) {
+  .phone-topbar,
+  .phone-dock {
+    display: none !important;
+  }
 }
 
-/* Floating phone dock — one clean opaque island over content (no blur/gradient veil) */
-.phone-dock {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 30;
-  padding: 0.375rem 0.75rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
-  background: transparent;
-  pointer-events: none;
-}
+@media (max-width: 767.98px) {
+  /*
+   * Phone navigation bar — Apple HIG Navigation Bars / Liquid Glass
+   * Floats above content; translucent material; bar-button trailing control.
+   */
+  .phone-topbar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    /* Compact: ~44px row + 4px pad (was ~70px with double padding) */
+    padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    padding-inline: 0.75rem;
+    padding-bottom: 0.25rem;
+    background: transparent;
+    border: none;
+  }
 
-.phone-dock::before {
-  content: none;
-}
+  .phone-topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem; /* 44px HIG row */
+    padding: 0 0.25rem 0 0.375rem;
+    background: var(--chrome-dock-bg);
+    -webkit-backdrop-filter: var(--chrome-blur);
+    backdrop-filter: var(--chrome-blur);
+    border: 0.5px solid var(--border-hairline);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-subtle);
+  }
 
-.phone-tabbar {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  width: 100%;
-  background: var(--chrome-dock-bg);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-panel);
-  min-height: 2.75rem;
-  overflow: hidden;
-  pointer-events: auto;
-}
+  .phone-topbar-leading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0 0.125rem;
+    margin: 0;
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    text-align: left;
+  }
 
-.phone-tab {
-  color: var(--text-muted);
-  transition: color 120ms ease, background-color 120ms ease;
-}
+  .phone-topbar-leading:active {
+    opacity: 0.72;
+  }
 
-.phone-tab[data-active='true'] {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
+  .phone-topbar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--type-title); /* 16px — dense Operate */
+    font-weight: 600;
+    letter-spacing: var(--tracking-tight);
+    line-height: 1.2;
+  }
 
-.phone-tab-label {
-  font-size: var(--type-caption);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  line-height: 1.1;
+  .phone-topbar-action {
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+
+  .phone-topbar-action:active {
+    background: var(--bg-hover);
+  }
+
+  /*
+   * Phone tab bar — Apple HIG Tab Bars
+   * https://developer.apple.com/design/human-interface-guidelines/tab-bars
+   */
+  .phone-dock {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .phone-dock::before {
+    content: none;
+  }
+
+  .phone-tabbar {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    width: 100%;
+    min-height: 3.0625rem; /* ~49pt content row */
+    padding: 0.25rem 0.375rem;
+    background: var(--chrome-dock-bg);
+    -webkit-backdrop-filter: var(--chrome-blur);
+    backdrop-filter: var(--chrome-blur);
+    border: 0.5px solid var(--border-hairline);
+    border-radius: 9999px;
+    box-shadow: var(--shadow-elevated);
+    pointer-events: auto;
+  }
+
+  .phone-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 2.75rem; /* ≥44pt touch */
+    margin: 0;
+    padding: 0.25rem 0.125rem;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 160ms ease;
+  }
+
+  .phone-tab:active {
+    opacity: 0.72;
+  }
+
+  .phone-tab[data-active='true'] {
+    color: var(--accent-bg);
+    background: transparent;
+  }
+
+  .phone-tab-icon {
+    width: 1.375rem; /* ~22pt */
+    height: 1.375rem;
+    flex-shrink: 0;
+    stroke-width: 1.75;
+  }
+
+  .phone-tab[data-active='true'] .phone-tab-icon {
+    stroke-width: 2.25;
+  }
+
+  .phone-tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.625rem; /* 10pt compact label */
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+
+  .phone-tab[data-active='true'] .phone-tab-label {
+    font-weight: 600;
+  }
 }
 
 .phone-icon-btn {
@@ -1106,9 +1258,9 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
 .report-intro h1,
 .report-done h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--type-display);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
@@ -1500,16 +1652,12 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
 .report-alert {
   margin: 0;
   padding: 6px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, #f43f5e 10%, transparent);
-  border: 1px solid color-mix(in srgb, #f43f5e 20%, transparent);
-  color: #e11d48;
-  font-size: 12px;
+  border-radius: var(--radius-control);
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger-fg);
+  font-size: var(--type-caption);
   line-height: 1.35;
-}
-
-.dark .report-alert {
-  color: #fb7185;
 }
 
 .report-done {
@@ -1525,10 +1673,10 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  background: color-mix(in srgb, #10b981 12%, transparent);
-  border: 1px solid color-mix(in srgb, #10b981 22%, transparent);
-  color: var(--report-success);
+  border-radius: var(--radius-panel);
+  background: var(--status-ok-bg);
+  border: 1px solid var(--status-ok-border);
+  color: var(--status-ok-fg);
 }
 
 .report-done-copy {
@@ -1554,10 +1702,11 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
 }
 
 .report-summary {
-  border: 1px solid var(--border-hairline);
-  border-radius: 12px;
-  overflow: hidden;
   background: var(--bg-subtle);
+}
+
+.report-summary.apple-table-frame {
+  padding: 0;
 }
 
 .report-summary-row {
@@ -1586,7 +1735,7 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
 
 .report-disabled-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--type-title);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -1767,15 +1916,15 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
 }
 
 .report-urgency-normal .report-urgency-dot {
-  background: #10b981;
+  background: var(--status-ok-fg);
 }
 
 .report-urgency-alta .report-urgency-dot {
-  background: #f59e0b;
+  background: var(--status-warn-fg);
 }
 
 .report-urgency-critica .report-urgency-dot {
-  background: #f43f5e;
+  background: var(--status-danger-fg);
 }
 
 .report-urgency-hint {

@@ -424,7 +424,7 @@ export function PublicReportPage() {
                   </button>
                 </div>
 
-                <div className="report-group report-summary">
+                <div className="report-group report-summary apple-table-frame">
                   <div className="report-summary-row">
                     <span>Solicitante</span>
                     <span>{done.name}</span>
@@ -727,8 +727,11 @@ export function PublicReportPage() {
       </div>
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl surface-card border border-[var(--border-hairline)] shadow-lg text-[13px]">
-          <Check className="w-3.5 h-3.5 text-emerald-500" />
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-[var(--radius-panel)] surface-card border border-[var(--status-ok-border)] shadow-lg text-[length:var(--type-body)] status-chip status-chip-ok"
+        >
+          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden />
           <span>{toast}</span>
         </div>
       )}

@@ -1,11 +1,13 @@
 use crate::agent;
 use crate::alerts;
 use crate::audit;
-use crate::auth::{self, AuthUser, ClientIp, Role};
+use crate::auth::{self, AuthUser, ClientIp};
+use crate::company;
 use crate::db::create_encrypted_hot_backup;
 use crate::devices;
 use crate::diagnose;
 use crate::error::{AppError, AppResult};
+use crate::license;
 use crate::ops;
 use crate::remote;
 use crate::runbooks;
@@ -14,8 +16,9 @@ use crate::snmp;
 use crate::state::AppState;
 use crate::syslog;
 use axum::{
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Path, State},
     http::{header, HeaderValue, Method, StatusCode, Uri},
+    middleware,
     response::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
@@ -255,6 +258,23 @@ pub fn build_router(state: AppState) -> Router {
             get(list_scheduled_reports).post(create_scheduled_report),
         )
         .route("/scheduled-reports/{id}", delete(delete_scheduled_report))
+        // Company profile (informes / branding)
+        .route(
+            "/company",
+            get(company::get_company_profile).put(company::update_company_profile),
+        )
+        .route(
+            "/company/logo",
+            get(company::get_company_logo)
+                .post(company::upload_company_logo)
+                .delete(company::delete_company_logo),
+        )
+        .route(
+            "/company/system-logo",
+            get(company::get_system_logo)
+                .post(company::upload_system_logo)
+                .delete(company::delete_system_logo),
+        )
         // System & Backup
         .route("/system/info", get(system_info))
         .route("/system/health", get(ops::system_health))
@@ -278,6 +298,14 @@ pub fn build_router(state: AppState) -> Router {
             post(crate::local_control::factory_reset),
         )
         .route(
+            "/license",
+            get(license::get_license).post(license::import_license),
+        )
+        .route(
+            "/local/license",
+            get(license::get_license_local).post(license::import_license_local),
+        )
+        .route(
             "/public/report-config",
             get(crate::public_report::public_report_config),
         )
@@ -289,7 +317,15 @@ pub fn build_router(state: AppState) -> Router {
             "/system/public-report",
             get(crate::public_report::get_public_report_admin)
                 .put(crate::public_report::set_public_report_admin),
-        );
+        )
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            license::feature_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            license::license_middleware,
+        ));
 
     // El panel embebido es mismo origen y no necesita CORS.
     // Con la lista vacía solo se acepta localhost (el proxy de Vite en desarrollo).
@@ -332,10 +368,22 @@ pub fn build_router(state: AppState) -> Router {
             .allow_credentials(true)
     };
 
+    // Alineado con [media].max_upload_bytes (10 MiB) + margen multipart.
+    // Sin esto Axum corta en ~2 MiB y el navegador a menudo muestra "Failed to fetch".
+    let body_limit = DefaultBodyLimit::max(
+        state
+            .config
+            .media
+            .max_upload_bytes
+            .saturating_add(1024 * 1024)
+            .max(12 * 1024 * 1024) as usize,
+    );
+
     Router::new()
         .route("/health", get(health))
         .nest("/api", api)
         .fallback(serve_embedded_spa)
+        .layer(body_limit)
         .layer(CompressionLayer::new())
         .layer(cors)
         .layer(TraceLayer::new_for_http())
@@ -484,9 +532,17 @@ async fn system_info(
     let db_size_bytes = std::fs::metadata(&state.config.database.path)
         .map(|m| m.len())
         .unwrap_or(0);
+    let organization_name = company::effective_organization_name(
+        &state.pool,
+        &state.config.server.organization_name,
+    )
+    .await;
+    let product_name = company::effective_product_name(&state.pool).await;
     Ok(Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
-        "organization_name": state.config.server.organization_name,
+        "organization_name": organization_name,
+        "product_name": product_name,
+        "engine_name": "MON-RED",
         "db_path": state.config.database.path,
         "db_size_bytes": db_size_bytes,
         "monitoring": state.config.monitoring,
@@ -690,13 +746,15 @@ pub fn spawn_scheduled_reports_worker(state: AppState) {
                     .flatten();
 
                     if let Some(ch) = ch {
+                        let org_name = company::effective_organization_name(
+                            &state.pool,
+                            &state.config.server.organization_name,
+                        )
+                        .await;
                         let subject = if r.name.trim().is_empty() {
                             subject
                         } else {
-                            format!(
-                                "[MON-RED] {} — {}",
-                                r.name, state.config.server.organization_name
-                            )
+                            format!("[BUHO] {} — {}", r.name, org_name)
                         };
                         if alerts::send_to_channel(&state, &ch, &subject, &body, None)
                             .await

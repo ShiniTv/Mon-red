@@ -256,8 +256,9 @@ mod win_tray {
                     }
                     return 0;
                 } else if ev == WM_LBUTTONUP {
+                    // Click izquierdo → panel principal (login / app)
                     if let Some(ctx) = TRAY_CTX.get() {
-                        open_control(ctx.port);
+                        open_panel(ctx.port);
                     }
                     return 0;
                 } else if ev == WM_LBUTTONDBLCLK {

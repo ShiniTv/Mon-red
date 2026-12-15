@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowRight, ShieldCheck, Activity } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { api } from '../../api/client';
+import { BuhoMark } from '../../components/ui/BuhoMark';
 import { Button } from '../../components/ui/Button';
 import { Field, TextInput } from '../../components/ui/Field';
 import type { AuthUser } from '../../types';
@@ -8,10 +9,14 @@ import type { AuthUser } from '../../types';
 export function AuthScreen({
   needsSetup,
   organizationName,
+  productName = 'MON-RED',
+  systemMarkSrc,
   onAuthenticated,
 }: {
   needsSetup: boolean;
   organizationName: string;
+  productName?: string;
+  systemMarkSrc?: string;
   onAuthenticated: (user: AuthUser) => void;
 }) {
   const [username, setUsername] = useState(needsSetup ? 'admin' : '');
@@ -61,11 +66,18 @@ export function AuthScreen({
     <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[400px] space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] mb-1">
-            <Activity className="w-5 h-5" />
+          <div className="inline-flex items-center justify-center mb-1">
+            <BuhoMark
+              size={56}
+              animated={false}
+              title={productName}
+              src={systemMarkSrc}
+            />
           </div>
-          <h1 className="text-[var(--text-display)] font-semibold tracking-tight leading-tight">MON-RED</h1>
-          <p className="text-[var(--text-label)] text-[var(--text-secondary)]">
+          <h1 className="text-[length:var(--type-display)] font-semibold tracking-tight leading-tight">
+            {productName}
+          </h1>
+          <p className="text-[length:var(--type-label)] text-[var(--text-secondary)]">
             {organizationName} · Plataforma de Auditoría y Monitoreo de Red
           </p>
         </div>
@@ -73,8 +85,8 @@ export function AuthScreen({
         <form onSubmit={handleSubmit} className="surface-card p-5 md:p-6 space-y-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              {needsSetup && <ShieldCheck className="w-4 h-4 text-emerald-500" />}
-              <h2 className="text-sm font-semibold">
+              {needsSetup && <ShieldCheck className="w-4 h-4 text-[var(--status-ok-fg)]" />}
+              <h2 className="text-[length:var(--type-body)] font-semibold">
                 {needsSetup
                   ? 'Configuración inicial del sistema'
                   : needsMfa
@@ -82,7 +94,7 @@ export function AuthScreen({
                     : 'Iniciar sesión'}
               </h2>
             </div>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
               {needsSetup
                 ? 'Crea la cuenta de administrador principal para inicializar la auditoría interna.'
                 : needsMfa
@@ -180,7 +192,7 @@ export function AuthScreen({
               {loading
                 ? 'Procesando...'
                 : needsSetup
-                ? 'Inicializar MON-RED'
+                ? `Inicializar ${productName}`
                 : needsMfa
                 ? 'Verificar y entrar'
                 : 'Entrar al panel'}
@@ -189,7 +201,7 @@ export function AuthScreen({
           </Button>
         </form>
 
-        <p className="text-center text-xs text-[var(--text-secondary)]">
+        <p className="text-center text-[length:var(--type-caption)] text-[var(--text-secondary)]">
           Despliegue local seguro · Todas las acciones quedan registradas en bitácora de auditoría.
         </p>
       </div>

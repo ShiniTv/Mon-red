@@ -3,8 +3,10 @@ import { Plus, Shield, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { PermissionDef, RoleDto } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput } from '../../components/ui/Field';
+import { Field, TextInput } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Primitives';
+import { OperateRow, PanelShell } from '../../components/ui/ResponsiveData';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 
 export function RolesPermissionsPanel({
   onToast,
@@ -101,15 +103,15 @@ export function RolesPermissionsPanel({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Shield className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-[var(--text-display)] md:text-[1.25rem] font-semibold tracking-tight">
+          <Shield className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+          <div className="min-w-0 leading-none">
+            <h2 className="text-[length:var(--type-body)] font-semibold tracking-tight">
               Roles y permisos
             </h2>
-            <p className="hidden sm:block text-xs text-[var(--text-muted)] mt-1">
+            <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
               Define qué puede ver y hacer cada rol. Los cambios se aplican en el servidor.
             </p>
           </div>
@@ -117,7 +119,8 @@ export function RolesPermissionsPanel({
         <Button
           type="button"
           variant="primary"
-          size="md"
+          size="sm"
+          className="shrink-0"
           onClick={() => {
             setCreating(true);
             setName('');
@@ -130,52 +133,54 @@ export function RolesPermissionsPanel({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-3">
-        <label className="lg:hidden block">
-          <span className="sr-only">Rol</span>
-          <Select
-            value={selectedKey ?? ''}
-            onChange={(e) => {
-              const role = roles.find((r) => r.key === e.target.value);
-              if (role) selectRole(role);
-            }}
-            aria-label="Rol"
-          >
-            {roles.map((role) => (
-              <option key={role.key} value={role.key}>
-                {role.name}
-                {role.is_system ? ' · sistema' : ''}
-                {` (${role.user_count})`}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <div className="hidden lg:block surface-card rounded-2xl p-2 space-y-1">
-          <div className="flex flex-col gap-1 min-w-0">
-            {roles.map((role) => (
-              <button
-                key={role.key}
-                type="button"
-                onClick={() => selectRole(role)}
-                className={`w-full text-left h-auto py-2 px-3 rounded-lg text-xs font-medium cursor-pointer ${
-                  selectedKey === role.key
-                    ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
-                }`}
-              >
-                <span className="block truncate">{role.name}</span>
-                <span className="block text-xs text-[var(--text-muted)] font-normal">
-                  {role.user_count} usuario{role.user_count === 1 ? '' : 's'}
-                  {role.is_system ? ' · sistema' : ''}
-                </span>
-              </button>
-            ))}
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-2.5">
+        <div className="lg:hidden">
+          {selectedKey != null && roles.length > 0 && (
+            <SelectMenu
+              label="Rol"
+              value={selectedKey}
+              onChange={(key) => {
+                const role = roles.find((r) => r.key === key);
+                if (role) selectRole(role);
+              }}
+              className="w-full max-w-none [&_button]:w-full"
+              options={roles.map((role) => ({
+                id: role.key,
+                label: `${role.name}${role.is_system ? ' · sistema' : ''}`,
+                badge: role.user_count,
+              }))}
+            />
+          )}
         </div>
+        <PanelShell
+          className="hidden lg:flex"
+          title="Roles"
+          count={roles.length}
+          bodyClassName="divide-y divide-[var(--border-hairline)]"
+        >
+          {roles.map((role) => (
+            <OperateRow
+              key={role.key}
+              onClick={() => selectRole(role)}
+              active={selectedKey === role.key}
+              title={role.name}
+              chips={
+                role.is_system ? (
+                  <span className="status-chip status-chip-neutral">Sistema</span>
+                ) : undefined
+              }
+              meta={
+                <span>
+                  {role.user_count} usuario{role.user_count === 1 ? '' : 's'}
+                </span>
+              }
+            />
+          ))}
+        </PanelShell>
 
         {selected && (
-          <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Field label="Nombre">
                 <TextInput value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
@@ -184,17 +189,17 @@ export function RolesPermissionsPanel({
               </Field>
             </div>
 
-            <div className="space-y-3 max-h-[52vh] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[52vh] overflow-y-auto pr-1">
               {groups.map(([group, items]) => (
                 <div key={group}>
-                  <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] font-medium mb-1.5">
+                  <div className="text-[length:var(--type-caption)] uppercase tracking-wide text-[var(--text-muted)] font-medium mb-1">
                     {group}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
                     {items.map((item) => (
                       <label
                         key={item.key}
-                        className="flex items-center gap-2 text-xs min-h-11 md:min-h-0 px-2 py-2 md:py-1.5 rounded-xl md:rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer"
+                        className="flex items-center gap-2 text-[length:var(--type-label)] min-h-11 md:min-h-0 px-2 py-1.5 rounded-[var(--radius-control)] hover:bg-[var(--bg-hover)] cursor-pointer"
                       >
                         <input
                           type="checkbox"
@@ -214,8 +219,9 @@ export function RolesPermissionsPanel({
               {!selected.is_system && (
                 <Button
                   type="button"
-                  variant="danger"
-                  size="md"
+                  variant="ghost"
+                  size="sm"
+                  className="text-[var(--status-danger-fg)] hover:text-[var(--status-danger-fg)]"
                   onClick={remove}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -225,7 +231,7 @@ export function RolesPermissionsPanel({
               <Button
                 type="button"
                 variant="primary"
-                size="md"
+                size="sm"
                 disabled={saving}
                 onClick={save}
               >
@@ -294,7 +300,7 @@ export function RolesPermissionsPanel({
             <Button
               type="button"
               variant="secondary"
-              size="md"
+              size="sm"
               onClick={() => setCreating(false)}
             >
               Cancelar
@@ -302,7 +308,7 @@ export function RolesPermissionsPanel({
             <Button
               type="submit"
               variant="primary"
-              size="md"
+              size="sm"
               disabled={saving}
             >
               {saving ? 'Creando…' : 'Crear rol'}

@@ -1,5 +1,5 @@
-# MON-RED product constraints (design)
+# Product constraints (frontend)
 
-Staff and field operators monitor networks and tickets, often on a phone in the dark. Prefer scanability, restraint, and one primary action per view over marketing flourish.
+Canonical product truth lives at the repo root: [`../PRODUCT.md`](../PRODUCT.md).
 
-Linear Operate (`DESIGN.md`) is the only visual system. Impeccable / Taste Skill audits must not invent a second palette or typography.
+**Engine:** MON-RED. **System name** (e.g. B.U.H.O) and customer org come from Settings → Empresa / license. Staff UI follows `DESIGN.md` (Linear Operate). Impeccable / Taste Skill audits must not invent a second palette or typography.

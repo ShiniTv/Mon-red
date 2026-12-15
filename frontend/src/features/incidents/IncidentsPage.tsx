@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
   Pause,
   Pencil,
   Play,
@@ -25,24 +24,31 @@ import type {
   OnDutyOperator,
   OperatorRow,
 } from '../../types';
-import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Field, TextInput, TextTextarea } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   formatDateTime,
   formatRelativeTime,
   Modal,
 } from '../../components/ui/Primitives';
+import { EmptyWorkbench, PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
+import { SignalStrip } from '../../components/ui/SignalStrip';
 import {
   ActiveFilterChips,
   DataCard,
   DataList,
+  DataRow,
+  DataTableSurface,
   FilterSheet,
   FilterTriggerButton,
+  OperateRow,
   PageHeader,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import { WorkbenchGrid } from '../../components/ui/WorkbenchGrid';
 import { RunbooksPanel } from './RunbooksPanel';
 import { minutesFor, SlaBadge, useSlaTargets } from './SlaBadge';
 
@@ -64,6 +70,30 @@ function parseChannelConfig(raw: string): Record<string, unknown> {
     return {};
   }
 }
+
+const ALERT_EVENT_TYPE_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: 'service_ticket', label: 'Tickets de servicio' },
+  { id: 'maintenance_start', label: 'Inicio de mantenimiento' },
+  { id: 'maintenance_end', label: 'Fin de mantenimiento' },
+  { id: 'device_down', label: 'Equipo caído' },
+  { id: 'device_degraded', label: 'Equipo degradado' },
+  { id: 'recovery', label: 'Recuperación' },
+  { id: 'interface_down', label: 'Interfaz caída' },
+  { id: 'service_down', label: 'Servicio caído' },
+  { id: 'snmp_alert', label: 'UPS / SNMP crítico' },
+  { id: 'metric_threshold', label: 'Umbral de métrica' },
+  { id: 'agent_stale', label: 'Agente sin reportar' },
+  { id: 'ssl_expiring', label: 'SSL por vencer' },
+  { id: 'rogue_host', label: 'Host desconocido' },
+  { id: 'mac_change', label: 'Cambio de MAC' },
+  { id: 'port_drift', label: 'Drift de puertos' },
+  { id: 'syslog_alert', label: 'Alerta syslog' },
+];
+
+const RULE_EVENT_TYPE_OPTIONS = [
+  { id: 'none', label: 'Todos los eventos' },
+  ...ALERT_EVENT_TYPE_OPTIONS,
+];
 
 export function IncidentsPage({
   incidents,
@@ -265,6 +295,26 @@ export function IncidentsPage({
     return true;
   });
 
+  const incidentStats = useMemo(() => {
+    const open = incidents.filter((i) => i.status !== 'resolved');
+    const openCount = open.length;
+    let slaBreached = 0;
+    let unassigned = 0;
+    let critical = 0;
+    const now = Date.now();
+    for (const inc of open) {
+      if (!inc.assigned_to) unassigned += 1;
+      if (inc.severity === 'critical') critical += 1;
+      const targetMinutes = minutesFor(inc.severity, slaTargets);
+      const start = Date.parse(inc.started_at);
+      if (Number.isFinite(start) && targetMinutes > 0) {
+        const elapsedSec = (now - start) / 1000;
+        if (elapsedSec > targetMinutes * 60) slaBreached += 1;
+      }
+    }
+    return { openCount, slaBreached, unassigned, critical };
+  }, [incidents, slaTargets]);
+
   async function handleAction(inc: IncidentDto, action: 'acknowledge' | 'resolve' | 'claim' | 'unassign') {
     const note =
       action === 'resolve'
@@ -374,6 +424,10 @@ export function IncidentsPage({
 
   async function handleCreateRule(e: React.FormEvent) {
     e.preventDefault();
+    if (!rChannelId) {
+      onToast('Selecciona un canal', 'error');
+      return;
+    }
     try {
       await api.createAlertRule({
         name: rName.trim(),
@@ -404,6 +458,10 @@ export function IncidentsPage({
 
   async function handleCreateMw(e: React.FormEvent) {
     e.preventDefault();
+    if (mwScope === 'device' && !mwDeviceId) {
+      onToast('Selecciona un equipo', 'error');
+      return;
+    }
     try {
       await api.createMaintenanceWindow({
         name: mwName.trim(),
@@ -470,33 +528,37 @@ export function IncidentsPage({
   ];
 
   const emptyIncidents = (
-    <div className="p-12 text-center space-y-2 flex-1 flex flex-col items-center justify-center">
-      <CheckCircle2 className="w-6 h-6 mx-auto text-emerald-500" />
-      <p className="text-sm font-medium">Sin incidentes en esta vista</p>
+    <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+      Sin incidentes en esta vista.
     </div>
   );
 
-  function renderIncidentActions(inc: IncidentDto, mobile: boolean) {
+  const emptyCaption = (msg: string) => (
+    <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+      {msg}
+    </div>
+  );
+
+  function renderIncidentActions(inc: IncidentDto) {
     if (!canOperate || inc.status === 'resolved') return null;
-    const size = mobile ? 'md' : 'sm';
     return (
-      <div className={`flex flex-wrap items-center gap-2 ${mobile ? '' : 'justify-end'}`}>
+      <div className="flex flex-wrap items-center gap-1.5 justify-end">
         {!inc.assigned_to && (
-          <Button variant="primary" size={size} onClick={() => handleAction(inc, 'claim')}>
+          <Button variant="primary" size="sm" onClick={() => handleAction(inc, 'claim')}>
             Me lo llevo
           </Button>
         )}
         {(inc.assigned_to === currentUserId || isAdmin) && inc.assigned_to && (
-          <Button variant="secondary" size={size} onClick={() => handleAction(inc, 'unassign')}>
+          <Button variant="secondary" size="sm" onClick={() => handleAction(inc, 'unassign')}>
             Soltar
           </Button>
         )}
         {inc.status === 'open' && (
-          <Button variant="secondary" size={size} onClick={() => handleAction(inc, 'acknowledge')}>
+          <Button variant="secondary" size="sm" onClick={() => handleAction(inc, 'acknowledge')}>
             Acusar recibo
           </Button>
         )}
-        <Button variant="primary" size={size} onClick={() => handleAction(inc, 'resolve')}>
+        <Button variant="primary" size="sm" onClick={() => handleAction(inc, 'resolve')}>
           <Check className="w-3.5 h-3.5" />
           Resolver
         </Button>
@@ -504,90 +566,22 @@ export function IncidentsPage({
     );
   }
 
-  function renderIncidentBody(inc: IncidentDto, compact: boolean) {
-    return (
-      <div className="space-y-1 min-w-0">
-        <div className="flex items-start gap-2 min-w-0">
-          <AlertTriangle
-            className={`w-4 h-4 shrink-0 mt-0.5 ${
-              inc.status === 'resolved'
-                ? 'text-emerald-500'
-                : inc.status === 'acknowledged'
-                  ? 'text-amber-500'
-                  : 'text-rose-500'
-            }`}
-          />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <button
-              onClick={() => onSelectIncident(inc.id)}
-              className="text-sm font-medium hover:underline cursor-pointer text-left line-clamp-2 break-words w-full"
-              title={inc.title}
-            >
-              {inc.title}
-            </button>
-            <div className="flex items-center gap-2 flex-wrap">
-              <CriticalityBadge criticality={inc.severity} />
-              <SlaBadge
-                startedAt={inc.started_at}
-                resolvedAt={inc.resolved_at}
-                status={inc.status}
-                targetMinutes={minutesFor(inc.severity, slaTargets)}
-              />
-              <span className="text-xs font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                {inc.incident_type}
-              </span>
-              {inc.escalation_level > 1 && (
-                <span className="status-chip status-chip-danger font-semibold">
-                  ESCALADO L{inc.escalation_level}
-                </span>
-              )}
-              {inc.suppressed_children_count > 0 && (
-                <span className="text-xs px-2 py-0.5 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400">
-                  Causa raíz · {inc.suppressed_children_count} hijos suprimidos
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-        <div
-          className={`text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-num ${
-            compact ? 'pl-0' : 'pl-6'
-          }`}
-        >
-          <span>IP: {inc.device_ip}</span>
-          <span>
-            Dueño:{' '}
-            {inc.assigned_to_name
-              ? inc.assigned_to === currentUserId
-                ? 'tú'
-                : inc.assigned_to_name
-              : 'sin asignar'}
-          </span>
-          <span>
-            Inicio: {formatDateTime(inc.started_at)} ({formatRelativeTime(inc.started_at)})
-          </span>
-          {inc.resolved_at && <span>Resuelto: {formatDateTime(inc.resolved_at)}</span>}
-        </div>
-        {inc.resolution_note && (
-          <p className={`text-xs text-[var(--text-secondary)] line-clamp-2 ${compact ? '' : 'pl-6'}`}>
-            {inc.resolution_note}
-          </p>
-        )}
-      </div>
-    );
-  }
+
+  const incidentsFillWorkbench = subTab === 'incidents' && incidents.length > 0;
 
   return (
-    <div className="h-full min-h-0 flex flex-col gap-3">
-      <PageHeader
-        title="Incidentes, Alertas y Mantenimiento"
-        titleMobile="Incidentes"
-        subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
-      />
+    <PageRoot>
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Incidentes, Alertas y Mantenimiento"
+          titleMobile="Incidentes"
+          subtitle="Correlación padre-hijo anti-tormentas, escalamiento automático, canales externos cifrados y ventanas de mantenimiento."
+        />
+      </div>
 
       {/* Sub-tabs: SelectMenu on phone, segmented on md+ */}
-      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2">
-        <div className="md:hidden flex items-center gap-2">
+      <div className="shrink-0">
+        <div className="md:hidden flex items-center gap-1.5">
           <SelectMenu
             label="Sección"
             value={subTab}
@@ -611,8 +605,74 @@ export function IncidentsPage({
 
       {/* TAB 1: INCIDENTS */}
       {subTab === 'incidents' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex flex-col gap-2">
+        <>
+          <PageSituation
+            variant="strip"
+            eyebrow="Cola operativa"
+            title={incidentStats.openCount > 0 ? `${incidentStats.openCount} abiertos` : 'Cola estable'}
+            detail={
+              incidentStats.openCount > 0
+                ? `${incidentStats.slaBreached} SLA vencido · ${incidentStats.unassigned} sin asignar · ${incidentStats.critical} críticos`
+                : 'Sin incidentes abiertos en este momento.'
+            }
+            chips={[
+              {
+                label: 'SLA vencido',
+                value: incidentStats.slaBreached,
+                tone: incidentStats.slaBreached > 0 ? 'danger' : 'ok',
+              },
+              {
+                label: 'Sin asignar',
+                value: incidentStats.unassigned,
+                tone: incidentStats.unassigned > 0 ? 'warn' : 'neutral',
+                onClick:
+                  incidentStats.unassigned > 0
+                    ? () => setOwnerFilter(ownerFilter === 'unassigned' ? 'all' : 'unassigned')
+                    : undefined,
+              },
+              {
+                label: 'Críticos',
+                value: incidentStats.critical,
+                tone: incidentStats.critical > 0 ? 'danger' : 'ok',
+              },
+            ]}
+          />
+
+          {incidents.length > 0 && (
+            <SignalStrip
+              items={[
+                {
+                  id: 'inc-open',
+                  kind: 'kpi',
+                  label: 'Abiertos',
+                  value: String(incidentStats.openCount),
+                  accent: incidentStats.openCount > 0 ? 'warn' : 'ok',
+                },
+                {
+                  id: 'inc-sla',
+                  kind: 'kpi',
+                  label: 'SLA vencido',
+                  value: String(incidentStats.slaBreached),
+                  accent: incidentStats.slaBreached > 0 ? 'danger' : 'ok',
+                },
+                {
+                  id: 'inc-unassigned',
+                  kind: 'kpi',
+                  label: 'Sin asignar',
+                  value: String(incidentStats.unassigned),
+                  accent: incidentStats.unassigned > 0 ? 'warn' : 'neutral',
+                },
+              ]}
+            />
+          )}
+
+          <WorkbenchGrid layout="full" fill={incidentsFillWorkbench}>
+            <div
+              className={`min-w-0 flex flex-col gap-2 md:gap-2.5 overflow-hidden ${
+                incidentsFillWorkbench ? 'md:flex-1 md:min-h-0' : ''
+              }`}
+            >
+          <div className="shrink-0 flex flex-col gap-1.5">
             <ActiveFilterChips
               chips={[
                 ...(filter !== 'active'
@@ -640,7 +700,7 @@ export function IncidentsPage({
                 setOwnerFilter('all');
               }}
             />
-            <div className="hidden md:flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="hidden md:flex flex-wrap items-center gap-2">
               <SegmentedTabs
                 tabs={[
                   { id: 'active', label: 'Activos' },
@@ -662,40 +722,142 @@ export function IncidentsPage({
             </div>
           </div>
 
-          {/* Mobile cards */}
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0 md:overflow-hidden">
             {filtered.length === 0 ? (
-              emptyIncidents
+              incidentStats.openCount === 0 && filter === 'active' && ownerFilter === 'all' ? (
+                <EmptyWorkbench
+                  icon={<Check className="w-4 h-4 text-[var(--status-ok-fg)]" />}
+                  title="Cola estable"
+                  detail="No hay incidentes abiertos. Los nuevos eventos aparecerán aquí automáticamente."
+                />
+              ) : (
+                emptyIncidents
+              )
             ) : (
-              <DataList>
-                {filtered.map((inc) => (
-                  <DataCard key={inc.id}>
-                    <div className="space-y-3">
-                      {renderIncidentBody(inc, true)}
-                      {renderIncidentActions(inc, true)}
-                    </div>
-                  </DataCard>
-                ))}
-              </DataList>
-            )}
-          </div>
+              <div className="md:h-full md:min-h-0 md:overflow-y-auto overscroll-contain md:[scrollbar-gutter:stable]">
+                <DataList className="md:hidden">
+                  {filtered.map((inc) => {
+                    const owner = inc.assigned_to_name
+                      ? inc.assigned_to === currentUserId
+                        ? 'tú'
+                        : inc.assigned_to_name
+                      : 'sin asignar';
+                    return (
+                      <DataCard key={inc.id} className="!p-0 overflow-hidden">
+                        <OperateRow
+                          onClick={() => onSelectIncident(inc.id)}
+                          leading={
+                            <AlertTriangle
+                              className={`w-3.5 h-3.5 ${
+                                inc.status === 'resolved'
+                                  ? 'text-[var(--status-ok-fg)]'
+                                  : inc.status === 'acknowledged'
+                                    ? 'text-[var(--status-warn-fg)]'
+                                    : 'text-[var(--status-danger-fg)]'
+                              }`}
+                            />
+                          }
+                          title={<span className="line-clamp-2">{inc.title}</span>}
+                          chips={
+                            <>
+                              <CriticalityBadge criticality={inc.severity} />
+                              <SlaBadge
+                                startedAt={inc.started_at}
+                                resolvedAt={inc.resolved_at}
+                                status={inc.status}
+                                targetMinutes={minutesFor(inc.severity, slaTargets)}
+                              />
+                              {inc.escalation_level > 1 && (
+                                <span className="status-chip status-chip-danger font-semibold">
+                                  ESCALADO L{inc.escalation_level}
+                                </span>
+                              )}
+                            </>
+                          }
+                          meta={
+                            <span>
+                              {inc.device_ip} · {owner} · {formatRelativeTime(inc.started_at)}
+                              {inc.incident_type ? ` · ${inc.incident_type}` : ''}
+                            </span>
+                          }
+                          actions={renderIncidentActions(inc)}
+                        />
+                      </DataCard>
+                    );
+                  })}
+                </DataList>
 
-          {/* Desktop list */}
-          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
-            {filtered.length === 0 ? (
-              emptyIncidents
-            ) : (
-              <div className="divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
-                {filtered.map((inc) => (
-                  <div key={inc.id} className="px-5 py-4 space-y-3 hover:bg-[var(--bg-hover)]/40">
-                    {renderIncidentBody(inc, false)}
-                    {renderIncidentActions(inc, false)}
-                  </div>
-                ))}
+                <DataTableSurface className="hidden md:block">
+                  {filtered.map((inc) => {
+                    const owner = inc.assigned_to_name
+                      ? inc.assigned_to === currentUserId
+                        ? 'tú'
+                        : inc.assigned_to_name
+                      : 'sin asignar';
+                    return (
+                      <OperateRow
+                        key={inc.id}
+                        onClick={() => onSelectIncident(inc.id)}
+                        leading={
+                          <AlertTriangle
+                            className={`w-3.5 h-3.5 ${
+                              inc.status === 'resolved'
+                                ? 'text-[var(--status-ok-fg)]'
+                                : inc.status === 'acknowledged'
+                                  ? 'text-[var(--status-warn-fg)]'
+                                  : 'text-[var(--status-danger-fg)]'
+                            }`}
+                          />
+                        }
+                        title={<span className="line-clamp-2">{inc.title}</span>}
+                        chips={
+                          <>
+                            <CriticalityBadge criticality={inc.severity} />
+                            <SlaBadge
+                              startedAt={inc.started_at}
+                              resolvedAt={inc.resolved_at}
+                              status={inc.status}
+                              targetMinutes={minutesFor(inc.severity, slaTargets)}
+                            />
+                            <span className="text-[length:var(--type-caption)] font-mono-num uppercase px-1.5 py-px rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                              {inc.incident_type}
+                            </span>
+                            {inc.escalation_level > 1 && (
+                              <span className="status-chip status-chip-danger font-semibold">
+                                ESCALADO L{inc.escalation_level}
+                              </span>
+                            )}
+                            {inc.suppressed_children_count > 0 && (
+                              <span className="text-[length:var(--type-caption)] px-1.5 py-px rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                                Causa raíz · {inc.suppressed_children_count} hijos
+                              </span>
+                            )}
+                          </>
+                        }
+                        meta={
+                          <>
+                            <span>IP: {inc.device_ip}</span>
+                            <span>Dueño: {owner}</span>
+                            <span>
+                              Inicio: {formatDateTime(inc.started_at)} (
+                              {formatRelativeTime(inc.started_at)})
+                            </span>
+                            {inc.resolved_at && (
+                              <span>Resuelto: {formatDateTime(inc.resolved_at)}</span>
+                            )}
+                          </>
+                        }
+                        actions={renderIncidentActions(inc)}
+                      />
+                    );
+                  })}
+                </DataTableSurface>
               </div>
             )}
           </div>
-        </div>
+            </div>
+          </WorkbenchGrid>
+        </>
       )}
 
       {subTab === 'runbooks' && canOperate && (
@@ -704,83 +866,140 @@ export function IncidentsPage({
 
       {/* TAB 2: CHANNELS */}
       {subTab === 'channels' && canOperate && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between">
-            <p className="text-xs text-[var(--text-muted)]">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between gap-2">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] line-clamp-2">
               Credenciales cifradas AES-256-GCM. WhatsApp vía whatsapp-web.js (puente local), Telegram, webhooks y SMTP HTML.
             </p>
             {isAdmin && (
-              <Button variant="primary" size="md" onClick={openCreateChannel}>
+              <Button variant="primary" size="sm" onClick={openCreateChannel} className="shrink-0">
                 <Plus className="w-3.5 h-3.5" />
-                Añadir canal
+                <span className="hidden sm:inline">Añadir canal</span>
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 min-h-0 overflow-auto content-start">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0">
             {channels.length === 0 ? (
-              <div className="md:col-span-3 surface-card p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin canales externos configurados.
-              </div>
+              emptyCaption('Sin canales externos configurados.')
             ) : (
-              channels.map((ch) => {
-                const cfg = parseChannelConfig(ch.config_json);
-                const dest =
-                  ch.channel_type === 'whatsapp'
-                    ? String(cfg.phone ?? cfg.to ?? '')
-                    : ch.channel_type === 'telegram'
-                      ? String(cfg.chat_id ?? '')
-                      : '';
-                const destKind =
-                  ch.channel_type === 'whatsapp' && cfg.dest_kind === 'group' ? 'grupo' : null;
-                return (
-                  <div key={ch.id} className="surface-card p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-medium">{ch.name}</div>
-                        <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)] mt-0.5">
-                          {ch.channel_type} · Min: {ch.min_criticality} · L{ch.escalation_level}
-                          {destKind ? ` · ${destKind}` : ''}
-                        </div>
-                        {dest && (
-                          <div className="text-[10px] font-mono-num text-[var(--text-muted)] mt-1 truncate">
-                            {dest}
+              <>
+                <DataList className="md:hidden">
+                  {channels.map((ch) => {
+                    const cfg = parseChannelConfig(ch.config_json);
+                    const dest =
+                      ch.channel_type === 'whatsapp'
+                        ? String(cfg.phone ?? cfg.to ?? '')
+                        : ch.channel_type === 'telegram'
+                          ? String(cfg.chat_id ?? '')
+                          : '';
+                    const destKind =
+                      ch.channel_type === 'whatsapp' && cfg.dest_kind === 'group' ? 'grupo' : null;
+                    return (
+                      <DataCard key={ch.id}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2">
+                              <h2 className="text-[length:var(--type-body)] font-semibold truncate">{ch.name}</h2>
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  ch.is_enabled
+                                    ? 'bg-[var(--status-ok-fg)]'
+                                    : 'bg-[var(--text-muted)]'
+                                }`}
+                              />
+                            </div>
+                            <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                              {ch.channel_type} · Min: {ch.min_criticality} · L{ch.escalation_level}
+                              {destKind ? ` · ${destKind}` : ''}
+                              {dest ? ` · ${dest}` : ''}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                      <span
-                        className={`w-2 h-2 rounded-full mt-1.5 ${
-                          ch.is_enabled ? 'bg-emerald-500' : 'bg-zinc-400'
-                        }`}
-                      />
-                    </div>
-                    {isAdmin && (
-                      <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
-                        <Button variant="secondary" size="sm" onClick={() => openEditChannel(ch)}>
-                          <Pencil className="w-3 h-3" />
-                          Editar
-                        </Button>
-                        <Button variant="secondary" size="sm" onClick={() => handleToggleChannel(ch)}>
-                          {ch.is_enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                          {ch.is_enabled ? 'Pausar' : 'Activar'}
-                        </Button>
-                        <Button variant="secondary" size="sm" onClick={() => handleTestChannel(ch.id)}>
-                          <Send className="w-3 h-3" />
-                          Probar
-                        </Button>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => handleDeleteChannel(ch.id)}
-                          aria-label="Eliminar canal"
-                          className="w-8 shrink-0"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                          {isAdmin && (
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <IconButton label="Editar canal" onClick={() => openEditChannel(ch)}>
+                                <Pencil className="w-3.5 h-3.5" />
+                              </IconButton>
+                              <IconButton
+                                label="Eliminar canal"
+                                onClick={() => handleDeleteChannel(ch.id)}
+                                className="hover:text-[var(--status-danger-fg)]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </IconButton>
+                            </div>
+                          )}
+                        </div>
+                      </DataCard>
+                    );
+                  })}
+                </DataList>
+
+                <DataTableSurface className="hidden md:block">
+                  {channels.map((ch) => {
+                    const cfg = parseChannelConfig(ch.config_json);
+                    const dest =
+                      ch.channel_type === 'whatsapp'
+                        ? String(cfg.phone ?? cfg.to ?? '')
+                        : ch.channel_type === 'telegram'
+                          ? String(cfg.chat_id ?? '')
+                          : '';
+                    const destKind =
+                      ch.channel_type === 'whatsapp' && cfg.dest_kind === 'group' ? 'grupo' : null;
+                    return (
+                      <DataRow key={ch.id}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <h2 className="text-[length:var(--type-body)] font-semibold truncate">{ch.name}</h2>
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  ch.is_enabled
+                                    ? 'bg-[var(--status-ok-fg)]'
+                                    : 'bg-[var(--text-muted)]'
+                                }`}
+                              />
+                            </div>
+                            <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                              {ch.channel_type} · Min: {ch.min_criticality} · L{ch.escalation_level}
+                              {destKind ? ` · ${destKind}` : ''}
+                              {dest ? ` · ${dest}` : ''}
+                            </div>
+                          </div>
+                          {isAdmin && (
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <IconButton label="Editar canal" size="sm" onClick={() => openEditChannel(ch)}>
+                                <Pencil className="w-3.5 h-3.5" />
+                              </IconButton>
+                              <IconButton
+                                label={ch.is_enabled ? 'Pausar' : 'Activar'}
+                                size="sm"
+                                onClick={() => handleToggleChannel(ch)}
+                              >
+                                {ch.is_enabled ? (
+                                  <Pause className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5" />
+                                )}
+                              </IconButton>
+                              <IconButton label="Probar" size="sm" onClick={() => handleTestChannel(ch.id)}>
+                                <Send className="w-3.5 h-3.5" />
+                              </IconButton>
+                              <IconButton
+                                label="Eliminar canal"
+                                size="sm"
+                                onClick={() => handleDeleteChannel(ch.id)}
+                                className="hover:text-[var(--status-danger-fg)]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </IconButton>
+                            </div>
+                          )}
+                        </div>
+                      </DataRow>
+                    );
+                  })}
+                </DataTableSurface>
+              </>
             )}
           </div>
         </div>
@@ -788,23 +1007,15 @@ export function IncidentsPage({
 
       {/* TAB: TEMPLATES */}
       {subTab === 'templates' && canOperate && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between gap-3">
-            <p className="text-xs text-[var(--text-muted)]">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between gap-2">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] line-clamp-2">
               Plantillas cortas y accionables. WhatsApp solo envía lo cubierto por reglas (anti-abuso).
-              Variables ticket:{' '}
-              <span className="font-mono-num">
-                {'{{title}} {{priority}} {{status}} {{requester}} {{department}} {{location}} {{category}} {{event}} {{description}}'}
-              </span>
-              {' · '}monitoreo:{' '}
-              <span className="font-mono-num">
-                {'{{device}} {{ip}} {{type}} {{criticality}} {{detail}} {{service}} {{target}} {{interface}} {{metric}} …'}
-              </span>
             </p>
             {isAdmin && (
               <Button
                 variant="primary"
-                size="md"
+                size="sm"
                 className="shrink-0"
                 onClick={() => {
                   setTplEvent('service_ticket');
@@ -818,48 +1029,51 @@ export function IncidentsPage({
                 }}
               >
                 <Plus className="w-3.5 h-3.5" />
-                Nueva / editar
+                <span className="hidden md:inline">Nueva / editar</span>
               </Button>
             )}
           </div>
-          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0">
             {templates.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin plantillas (se usarán textos por defecto).
-              </div>
+              emptyCaption('Sin plantillas (se usarán textos por defecto).')
             ) : (
-              templates.map((t) => (
-                <div key={t.id} className="px-4 py-3 flex items-start justify-between gap-3 text-xs">
-                  <div className="min-w-0 space-y-1">
-                    <div className="font-medium">
-                      {t.event_type}
-                      {t.category ? (
-                        <span className="text-[var(--text-muted)]"> · cat. {t.category}</span>
-                      ) : (
-                        <span className="text-[var(--text-muted)]"> · genérica</span>
-                      )}
-                      {t.is_enabled !== 1 && (
-                        <span className="ml-2 text-amber-500">pausada</span>
+              <DataTableSurface>
+                {templates.map((t) => (
+                  <DataRow key={t.id}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-[length:var(--type-body)] font-semibold">
+                          {t.event_type}
+                          {t.category ? (
+                            <span className="text-[var(--text-muted)] font-normal"> · cat. {t.category}</span>
+                          ) : (
+                            <span className="text-[var(--text-muted)] font-normal"> · genérica</span>
+                          )}
+                          {t.is_enabled !== 1 && (
+                            <span className="ml-2 text-[var(--status-warn-fg)] font-normal">pausada</span>
+                          )}
+                        </div>
+                        <div className="text-[length:var(--type-label)] text-[var(--text-secondary)] truncate">
+                          {t.subject_template}
+                        </div>
+                        <pre className="text-[length:var(--type-caption)] text-[var(--text-muted)] whitespace-pre-wrap line-clamp-2 font-mono-num">
+                          {t.body_template}
+                        </pre>
+                      </div>
+                      {isAdmin && (
+                        <IconButton
+                          label="Editar plantilla"
+                          size="sm"
+                          className="shrink-0"
+                          onClick={() => openEditTemplate(t)}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </IconButton>
                       )}
                     </div>
-                    <div className="text-[var(--text-secondary)] truncate">{t.subject_template}</div>
-                    <pre className="text-[10px] text-[var(--text-muted)] whitespace-pre-wrap max-h-24 overflow-auto font-mono-num">
-                      {t.body_template}
-                    </pre>
-                  </div>
-                  {isAdmin && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => openEditTemplate(t)}
-                    >
-                      <Pencil className="w-3 h-3" />
-                      Editar
-                    </Button>
-                  )}
-                </div>
-              ))
+                  </DataRow>
+                ))}
+              </DataTableSurface>
             )}
           </div>
         </div>
@@ -867,15 +1081,16 @@ export function IncidentsPage({
 
       {/* TAB 3: ROUTING RULES */}
       {subTab === 'rules' && canOperate && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between">
-            <p className="text-xs text-[var(--text-muted)]">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between gap-2">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] line-clamp-2">
               Base anti-abuso: fallas high+, seguridad high+, tickets/mantenimiento. WhatsApp = canal de acción, no espejo de toda la UI.
             </p>
             {isAdmin && (
               <Button
                 variant="primary"
-                size="md"
+                size="sm"
+                className="shrink-0"
                 disabled={channels.length === 0}
                 onClick={() => {
                   setRChannelId(channels[0]?.id ?? '');
@@ -883,37 +1098,39 @@ export function IncidentsPage({
                 }}
               >
                 <Plus className="w-3.5 h-3.5" />
-                Nueva regla
+                <span className="hidden md:inline">Nueva regla</span>
               </Button>
             )}
           </div>
-          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0">
             {rules.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin reglas personalizadas (se usa la criticidad mínima de cada canal).
-              </div>
+              emptyCaption('Sin reglas personalizadas (se usa la criticidad mínima de cada canal).')
             ) : (
-              rules.map((r) => (
-                <div key={r.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="font-medium">{r.name}</div>
-                    <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
-                      Min: {r.min_criticality} · Tipos: {r.device_types_json || '*'} · Áreas: {r.departments_json || '*'} · Eventos: {r.event_types_json || '*'}
+              <DataTableSurface>
+                {rules.map((r) => (
+                  <DataRow key={r.id}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-[length:var(--type-body)] font-semibold">{r.name}</div>
+                        <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num">
+                          Min: {r.min_criticality} · Tipos: {r.device_types_json || '*'} · Áreas:{' '}
+                          {r.departments_json || '*'} · Eventos: {r.event_types_json || '*'}
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <IconButton
+                          label="Eliminar regla"
+                          size="sm"
+                          onClick={() => handleDeleteRule(r.id)}
+                          className="hover:text-[var(--status-danger-fg)] shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </IconButton>
+                      )}
                     </div>
-                  </div>
-                  {isAdmin && (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleDeleteRule(r.id)}
-                      aria-label="Eliminar regla"
-                      className="w-8 shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  )}
-                </div>
-              ))
+                  </DataRow>
+                ))}
+              </DataTableSurface>
             )}
           </div>
         </div>
@@ -921,84 +1138,27 @@ export function IncidentsPage({
 
       {/* TAB 4: DELIVERIES QUEUE */}
       {subTab === 'deliveries' && canOperate && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
           <div className="shrink-0 flex justify-end">
-            <Button variant="secondary" size="md" onClick={loadExtras}>
+            <Button variant="secondary" size="sm" onClick={loadExtras}>
               <RefreshCw className="w-3.5 h-3.5" />
-              Actualizar cola
+              <span className="hidden md:inline">Actualizar cola</span>
             </Button>
           </div>
 
-          <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0">
             {deliveries.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                Sin envíos registrados en la cola.
-              </div>
+              emptyCaption('Sin envíos registrados en la cola.')
             ) : (
-              <DataList>
-                {deliveries.map((d) => (
-                  <DataCard key={d.id}>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono-num text-[var(--text-muted)]">
-                          {formatDateTime(d.created_at)}
-                        </span>
-                        <span
-                          className={
-                            d.status === 'sent'
-                              ? 'status-chip status-chip-ok uppercase'
-                              : d.status === 'failed'
-                                ? 'status-chip status-chip-danger uppercase'
-                                : 'status-chip status-chip-warn uppercase'
-                          }
-                        >
-                          {d.status}
-                        </span>
-                      </div>
-                      <div className="text-sm font-medium truncate">{d.channel_name}</div>
-                      <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{d.subject}</p>
-                      <div className="text-xs font-mono-num text-[var(--text-muted)]">
-                        Intentos: {d.attempts}
-                      </div>
-                      {d.last_error ? (
-                        <p className="text-xs text-rose-500 line-clamp-2">{d.last_error}</p>
-                      ) : null}
-                    </div>
-                  </DataCard>
-                ))}
-              </DataList>
-            )}
-          </div>
-
-          <div className="hidden md:flex surface-card overflow-hidden flex-1 min-h-0 flex-col">
-            <div className="flex-1 min-h-0 overflow-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
-                  <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase text-[var(--text-muted)]">
-                    <th className="py-2.5 px-4">Fecha</th>
-                    <th className="py-2.5 px-4">Canal</th>
-                    <th className="py-2.5 px-4">Asunto</th>
-                    <th className="py-2.5 px-4">Estado</th>
-                    <th className="py-2.5 px-4">Intentos</th>
-                    <th className="py-2.5 px-4">Error</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {deliveries.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
-                        Sin envíos registrados en la cola.
-                      </td>
-                    </tr>
-                  ) : (
-                    deliveries.map((d) => (
-                      <tr key={d.id}>
-                        <td className="py-2 px-4 font-mono-num text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                          {formatDateTime(d.created_at)}
-                        </td>
-                        <td className="py-2 px-4 whitespace-nowrap">{d.channel_name}</td>
-                        <td className="py-2 px-4 max-w-xs truncate">{d.subject}</td>
-                        <td className="py-2 px-4 whitespace-nowrap">
+              <>
+                <DataList className="md:hidden">
+                  {deliveries.map((d) => (
+                    <DataCard key={d.id}>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h2 className="text-[length:var(--type-body)] font-semibold truncate">
+                            {d.channel_name}
+                          </h2>
                           <span
                             className={
                               d.status === 'sent'
@@ -1010,124 +1170,178 @@ export function IncidentsPage({
                           >
                             {d.status}
                           </span>
-                        </td>
-                        <td className="py-2 px-4 font-mono-num">{d.attempts}</td>
-                        <td className="py-2 px-4 text-rose-500 text-[11px] max-w-xs truncate">
-                          {d.last_error || '—'}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                        <p className="text-[length:var(--type-label)] text-[var(--text-secondary)] line-clamp-2">
+                          {d.subject}
+                        </p>
+                        <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num">
+                          {formatDateTime(d.created_at)} · Intentos: {d.attempts}
+                        </div>
+                        {d.last_error ? (
+                          <p className="text-[length:var(--type-caption)] text-[var(--status-danger-fg)] line-clamp-2">
+                            {d.last_error}
+                          </p>
+                        ) : null}
+                      </div>
+                    </DataCard>
+                  ))}
+                </DataList>
+
+                <DataTableSurface className="hidden md:block">
+                  <div className="overflow-auto">
+                    <table className="w-full text-left border-collapse text-[length:var(--type-label)]">
+                      <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
+                        <tr className="border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] uppercase text-[var(--text-muted)]">
+                          <th className="py-2 px-3">Fecha</th>
+                          <th className="py-2 px-3">Canal</th>
+                          <th className="py-2 px-3">Asunto</th>
+                          <th className="py-2 px-3">Estado</th>
+                          <th className="py-2 px-3">Intentos</th>
+                          <th className="py-2 px-3">Error</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-hairline)]">
+                        {deliveries.map((d) => (
+                          <tr key={d.id}>
+                            <td className="py-2 px-3 font-mono-num text-[length:var(--type-caption)] text-[var(--text-muted)] whitespace-nowrap">
+                              {formatDateTime(d.created_at)}
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap">{d.channel_name}</td>
+                            <td className="py-2 px-3 max-w-xs truncate">{d.subject}</td>
+                            <td className="py-2 px-3 whitespace-nowrap">
+                              <span
+                                className={
+                                  d.status === 'sent'
+                                    ? 'status-chip status-chip-ok uppercase'
+                                    : d.status === 'failed'
+                                      ? 'status-chip status-chip-danger uppercase'
+                                      : 'status-chip status-chip-warn uppercase'
+                                }
+                              >
+                                {d.status}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 font-mono-num">{d.attempts}</td>
+                            <td className="py-2 px-3 text-[var(--status-danger-fg)] text-[length:var(--type-caption)] max-w-xs truncate">
+                              {d.last_error || '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </DataTableSurface>
+              </>
+            )}
           </div>
         </div>
       )}
 
       {/* TAB 5: MAINTENANCE WINDOWS */}
       {subTab === 'shifts' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
               Guardia activa:{' '}
               {onDuty.length === 0
                 ? 'nadie en turno ahora'
                 : onDuty.map((o) => `${o.full_name} (${o.shift_label})`).join(' · ')}
             </p>
             {isAdmin && (
-              <Button variant="primary" size="md" onClick={() => setShiftModal(true)}>
+              <Button variant="primary" size="sm" onClick={() => setShiftModal(true)} className="shrink-0">
                 <Plus className="w-3.5 h-3.5" />
-                Nuevo turno
+                <span className="hidden md:inline">Nuevo turno</span>
               </Button>
             )}
           </div>
-          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0">
             {shifts.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin turnos programados.
-              </div>
+              emptyCaption('Sin turnos programados.')
             ) : (
-              shifts.map((s) => (
-                <div key={s.id} className="px-4 py-3.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="font-medium">
-                      {s.label} · {s.user_name}
+              <DataTableSurface>
+                {shifts.map((s) => (
+                  <DataRow key={s.id}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[length:var(--type-body)] font-semibold">
+                          {s.label} · {s.user_name}
+                        </div>
+                        <div className="meta text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+                          {s.recurrence}
+                          {s.recurrence === 'once'
+                            ? ` · ${formatDateTime(s.start_at)} → ${formatDateTime(s.end_at)}`
+                            : ` · ${s.start_time || '?'}–${s.end_time || '?'}`}
+                          {s.recurrence === 'weekly' && s.weekday != null ? ` · día ${s.weekday}` : ''}
+                          {s.site_scope ? ` · sede ${s.site_scope}` : ''}
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <IconButton
+                          label="Eliminar turno"
+                          size="sm"
+                          className="hover:text-[var(--status-danger-fg)] shrink-0"
+                          onClick={async () => {
+                            if (!window.confirm('¿Eliminar este turno?')) return;
+                            try {
+                              await api.deleteDutyShift(s.id);
+                              onToast('Turno eliminado', 'info');
+                              loadExtras();
+                            } catch (err) {
+                              onToast(err instanceof Error ? err.message : 'Error', 'error');
+                            }
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </IconButton>
+                      )}
                     </div>
-                    <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                      {s.recurrence}
-                      {s.recurrence === 'once'
-                        ? ` · ${formatDateTime(s.start_at)} → ${formatDateTime(s.end_at)}`
-                        : ` · ${s.start_time || '?'}–${s.end_time || '?'}`}
-                      {s.recurrence === 'weekly' && s.weekday != null ? ` · día ${s.weekday}` : ''}
-                      {s.site_scope ? ` · sede ${s.site_scope}` : ''}
-                    </div>
-                  </div>
-                  {isAdmin && (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      aria-label="Eliminar turno"
-                      className="w-8 shrink-0"
-                      onClick={async () => {
-                        if (!window.confirm('¿Eliminar este turno?')) return;
-                        try {
-                          await api.deleteDutyShift(s.id);
-                          onToast('Turno eliminado', 'info');
-                          loadExtras();
-                        } catch (err) {
-                          onToast(err instanceof Error ? err.message : 'Error', 'error');
-                        }
-                      }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  )}
-                </div>
-              ))
+                  </DataRow>
+                ))}
+              </DataTableSurface>
             )}
           </div>
         </div>
       )}
 
       {subTab === 'maintenance' && canOperate && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between">
-            <p className="text-xs text-[var(--text-muted)]">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="shrink-0 flex items-center justify-between gap-2">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] line-clamp-2">
               Silencia sondas durante la ventana y, si está activado, avisa a los canales al iniciar y al terminar.
             </p>
-            <Button variant="primary" size="md" onClick={() => setMwModal(true)}>
+            <Button variant="primary" size="sm" onClick={() => setMwModal(true)} className="shrink-0">
               <Plus className="w-3.5 h-3.5" />
-              Programar ventana
+              <span className="hidden md:inline">Programar ventana</span>
             </Button>
           </div>
-          <div className="surface-card divide-y divide-[var(--border-hairline)] flex-1 min-h-0 overflow-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain phone-tab-pad md:pb-0">
             {windows.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin ventanas de mantenimiento programadas.
-              </div>
+              emptyCaption('Sin ventanas de mantenimiento programadas.')
             ) : (
-              windows.map((w) => (
-                <div key={w.id} className="px-4 py-3.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="font-medium">{w.name}</div>
-                    <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                      {formatDateTime(w.start_at)} → {formatDateTime(w.end_at)} · {w.recurrence} · Alcance:{' '}
-                      {w.device_id ? 'Equipo específico' : 'Global'}
-                      {(w.notify_on_transition ?? 1) === 1 ? ' · notifica canales' : ' · sin aviso'}
+              <DataTableSurface>
+                {windows.map((w) => (
+                  <DataRow key={w.id}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="text-[length:var(--type-body)] font-semibold">{w.name}</div>
+                        <div className="meta text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+                          {formatDateTime(w.start_at)} → {formatDateTime(w.end_at)} · {w.recurrence} ·
+                          Alcance: {w.device_id ? 'Equipo específico' : 'Global'}
+                          {(w.notify_on_transition ?? 1) === 1 ? ' · notifica canales' : ' · sin aviso'}
+                        </div>
+                      </div>
+                      <IconButton
+                        label="Eliminar ventana"
+                        size="sm"
+                        onClick={() => handleDeleteMw(w.id)}
+                        className="hover:text-[var(--status-danger-fg)] shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </IconButton>
                     </div>
-                  </div>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleDeleteMw(w.id)}
-                    aria-label="Eliminar ventana"
-                    className="w-8 shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              ))
+                  </DataRow>
+                ))}
+              </DataTableSurface>
             )}
           </div>
         </div>
@@ -1142,7 +1356,7 @@ export function IncidentsPage({
             <Button
               type="button"
               variant="secondary"
-              size="md"
+              size="sm"
               className="flex-1"
               onClick={() => {
                 setFilter('active');
@@ -1154,7 +1368,7 @@ export function IncidentsPage({
             <Button
               type="button"
               variant="primary"
-              size="md"
+              size="sm"
               className="flex-1"
               onClick={() => setFiltersSheetOpen(false)}
             >
@@ -1164,7 +1378,7 @@ export function IncidentsPage({
         }
       >
         <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)] mb-2">
+          <div className="text-[length:var(--type-caption)] font-medium uppercase tracking-wide text-[var(--text-muted)] mb-1.5">
             Estado
           </div>
           <div className="flex flex-col gap-1.5">
@@ -1178,10 +1392,14 @@ export function IncidentsPage({
               <Button
                 key={opt.id}
                 type="button"
-                variant={filter === opt.id ? 'primary' : 'secondary'}
-                size="md"
+                variant="ghost"
+                size="sm"
                 onClick={() => setFilter(opt.id)}
-                className="w-full !justify-start"
+                className={`w-full !justify-start ${
+                  filter === opt.id
+                    ? '!bg-[var(--bg-surface)] shadow-[var(--shadow-subtle)] ring-1 ring-[var(--border-strong)]'
+                    : ''
+                }`}
               >
                 {opt.label}
               </Button>
@@ -1203,10 +1421,14 @@ export function IncidentsPage({
               <Button
                 key={opt.id}
                 type="button"
-                variant={ownerFilter === opt.id ? 'primary' : 'secondary'}
-                size="md"
+                variant="ghost"
+                size="sm"
                 onClick={() => setOwnerFilter(opt.id)}
-                className="w-full !justify-start"
+                className={`w-full !justify-start ${
+                  ownerFilter === opt.id
+                    ? '!bg-[var(--bg-surface)] shadow-[var(--shadow-subtle)] ring-1 ring-[var(--border-strong)]'
+                    : ''
+                }`}
               >
                 {opt.label}
               </Button>
@@ -1231,30 +1453,45 @@ export function IncidentsPage({
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Field label="Tipo">
-              <Select
+              <SelectMenu
+                label="Tipo"
+                className="w-full"
                 value={chType}
                 disabled={!!editingChannelId}
-                onChange={(e) => setChType(e.target.value as typeof chType)}
-              >
-                <option value="telegram">Telegram Bot</option>
-                <option value="whatsapp">WhatsApp (whatsapp-web.js)</option>
-                <option value="webhook">Webhook (Teams/Slack)</option>
-                <option value="email">Correo SMTP HTML</option>
-              </Select>
+                onChange={(id) => setChType(id as typeof chType)}
+                options={[
+                  { id: 'telegram', label: 'Telegram Bot' },
+                  { id: 'whatsapp', label: 'WhatsApp (whatsapp-web.js)' },
+                  { id: 'webhook', label: 'Webhook (Teams/Slack)' },
+                  { id: 'email', label: 'Correo SMTP HTML' },
+                ]}
+              />
             </Field>
             <Field label="Criticidad mín.">
-              <Select value={chCrit} onChange={(e) => setChCrit(e.target.value as Criticality)}>
-                <option value="critical">Crítico</option>
-                <option value="high">Alto+</option>
-                <option value="warning">Alerta+</option>
-                <option value="normal">Todos</option>
-              </Select>
+              <SelectMenu
+                label="Criticidad mín."
+                className="w-full"
+                value={chCrit}
+                onChange={(id) => setChCrit(id as Criticality)}
+                options={[
+                  { id: 'critical', label: 'Crítico' },
+                  { id: 'high', label: 'Alto+' },
+                  { id: 'warning', label: 'Alerta+' },
+                  { id: 'normal', label: 'Todos' },
+                ]}
+              />
             </Field>
             <Field label="Escalamiento">
-              <Select value={chEsc} onChange={(e) => setChEsc(Number(e.target.value))}>
-                <option value={1}>Nivel 1 (Inmediato)</option>
-                <option value={2}>Nivel 2 (Tras 10m)</option>
-              </Select>
+              <SelectMenu
+                label="Escalamiento"
+                className="w-full"
+                value={String(chEsc)}
+                onChange={(id) => setChEsc(Number(id))}
+                options={[
+                  { id: '1', label: 'Nivel 1 (Inmediato)' },
+                  { id: '2', label: 'Nivel 2 (Tras 10m)' },
+                ]}
+              />
             </Field>
           </div>
 
@@ -1267,7 +1504,7 @@ export function IncidentsPage({
 
           {chType === 'whatsapp' && (
             <div className="space-y-3">
-              <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                 Usa el puente <span className="font-mono-num">integrations/whatsapp-webjs</span>. URL típica:{' '}
                 <span className="font-mono-num">http://127.0.0.1:3001/message/sendText/monred</span>.
                 Un canal por grupo (ej. «TI Guardia»).
@@ -1288,12 +1525,16 @@ export function IncidentsPage({
                 className="font-mono-num" aria-label="API Key"
               />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <Select
+                <SelectMenu
+                  label="Tipo de destino"
+                  className="w-full"
                   value={waDestKind}
-                  onChange={(e) => setWaDestKind(e.target.value as 'phone' | 'group')} aria-label="Tipo de destino">
-                  <option value="phone">Número</option>
-                  <option value="group">Grupo</option>
-                </Select>
+                  onChange={(id) => setWaDestKind(id as 'phone' | 'group')}
+                  options={[
+                    { id: 'phone', label: 'Número' },
+                    { id: 'group', label: 'Grupo' },
+                  ]}
+                />
                 <TextInput
                   required
                   value={waTo}
@@ -1318,11 +1559,17 @@ export function IncidentsPage({
               <TextInput required value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.office365.com" aria-label="Servidor SMTP" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <TextInput type="number" value={smtpPort} onChange={(e) => setSmtpPort(Number(e.target.value))} placeholder="587" className="font-mono-num" aria-label="Puerto SMTP" />
-                <Select value={smtpTls} onChange={(e) => setSmtpTls(e.target.value as typeof smtpTls)} aria-label="Cifrado SMTP">
-                  <option value="starttls">STARTTLS</option>
-                  <option value="tls">SMTPS (465)</option>
-                  <option value="none">Relay LAN</option>
-                </Select>
+                <SelectMenu
+                  label="Cifrado SMTP"
+                  className="w-full"
+                  value={smtpTls}
+                  onChange={(id) => setSmtpTls(id as typeof smtpTls)}
+                  options={[
+                    { id: 'starttls', label: 'STARTTLS' },
+                    { id: 'tls', label: 'SMTPS (465)' },
+                    { id: 'none', label: 'Relay LAN' },
+                  ]}
+                />
               </div>
               <TextInput value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} placeholder="Usuario SMTP" aria-label="Usuario SMTP" />
               <TextInput type="password" value={smtpPass} onChange={(e) => setSmtpPass(e.target.value)} placeholder="Contraseña SMTP" aria-label="Contraseña SMTP" />
@@ -1335,7 +1582,7 @@ export function IncidentsPage({
             <Button
               type="button"
               variant="secondary"
-              size="md"
+              size="sm"
               onClick={() => {
                 setChannelModal(false);
                 resetChannelForm();
@@ -1343,7 +1590,7 @@ export function IncidentsPage({
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md" disabled={savingCh}>
+            <Button type="submit" variant="primary" size="sm" disabled={savingCh}>
               {savingCh ? 'Guardando...' : editingChannelId ? 'Guardar cambios' : 'Guardar canal'}
             </Button>
           </div>
@@ -1354,47 +1601,50 @@ export function IncidentsPage({
       <Modal open={ruleModal} onClose={() => setRuleModal(false)} title="Nueva regla de enrutamiento" maxWidth="max-w-md">
         <form onSubmit={handleCreateRule} className="space-y-3">
           <TextInput required value={rName} onChange={(e) => setRName(e.target.value)} placeholder="Nombre de la regla" aria-label="Nombre de la regla" />
-          <Select required value={rChannelId} onChange={(e) => setRChannelId(e.target.value)} aria-label="Canal">
-            {channels.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.channel_type})</option>)}
-          </Select>
+          <SelectMenu
+            label="Canal"
+            value={rChannelId || 'none'}
+            onChange={(id) => setRChannelId(id === 'none' ? '' : id)}
+            options={[
+              { id: 'none', label: 'Selecciona canal…' },
+              ...channels.map((c) => ({
+                id: c.id,
+                label: `${c.name} (${c.channel_type})`,
+              })),
+            ]}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Select value={rCrit} onChange={(e) => setRCrit(e.target.value as Criticality)} aria-label="Criticidad">
-              <option value="critical">Solo Crítico</option>
-              <option value="high">Alto+</option>
-              <option value="warning">Alerta+</option>
-              <option value="normal">Todos</option>
-            </Select>
+            <SelectMenu
+              label="Criticidad"
+              className="w-full"
+              value={rCrit}
+              onChange={(id) => setRCrit(id as Criticality)}
+              options={[
+                { id: 'critical', label: 'Solo Crítico' },
+                { id: 'high', label: 'Alto+' },
+                { id: 'warning', label: 'Alerta+' },
+                { id: 'normal', label: 'Todos' },
+              ]}
+            />
             <TextInput value={rDeviceType} onChange={(e) => setRDeviceType(e.target.value)} placeholder="Tipo equipo (ej. router)" aria-label="Tipo equipo (ej. router)" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <TextInput value={rSite} onChange={(e) => setRSite(e.target.value)} placeholder="Sede / área (opcional)" aria-label="Sede / área (opcional)" />
-            <Select value={rIncType} onChange={(e) => setRIncType(e.target.value)} aria-label="Tipo de evento">
-              <option value="">Todos los eventos</option>
-              <option value="service_ticket">Tickets de servicio</option>
-              <option value="maintenance_start">Inicio de mantenimiento</option>
-              <option value="maintenance_end">Fin de mantenimiento</option>
-              <option value="device_down">Equipo caído</option>
-              <option value="device_degraded">Equipo degradado</option>
-              <option value="recovery">Recuperación</option>
-              <option value="interface_down">Interfaz caída</option>
-              <option value="service_down">Servicio caído</option>
-              <option value="snmp_alert">UPS / SNMP crítico</option>
-              <option value="metric_threshold">Umbral de métrica</option>
-              <option value="agent_stale">Agente sin reportar</option>
-              <option value="ssl_expiring">SSL por vencer</option>
-              <option value="rogue_host">Host desconocido</option>
-              <option value="mac_change">Cambio de MAC</option>
-              <option value="port_drift">Drift de puertos</option>
-              <option value="syslog_alert">Alerta syslog</option>
-            </Select>
+            <SelectMenu
+              label="Tipo de evento"
+              className="w-full"
+              value={rIncType || 'none'}
+              onChange={(id) => setRIncType(id === 'none' ? '' : id)}
+              options={RULE_EVENT_TYPE_OPTIONS}
+            />
           </div>
-          <p className="text-[10px] text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             Recomendado WhatsApp: fallas operativas (high+) · seguridad (high+) · tickets+mantenimiento (todos).
             Usa renotify vía API/script base; evita reglas que dupliquen los mismos eventos.
           </p>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setRuleModal(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" size="md">Guardar</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setRuleModal(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm">Guardar</Button>
           </div>
         </form>
       </Modal>
@@ -1403,15 +1653,28 @@ export function IncidentsPage({
       <Modal open={mwModal} onClose={() => setMwModal(false)} title="Programar ventana de mantenimiento" maxWidth="max-w-md">
         <form onSubmit={handleCreateMw} className="space-y-3">
           <TextInput required value={mwName} onChange={(e) => setMwName(e.target.value)} placeholder="Ej. Actualización Firewall Domingo" aria-label="Nombre de la ventana" />
-          <Select value={mwScope} onChange={(e) => setMwScope(e.target.value as 'global' | 'device')} aria-label="Alcance">
-            <option value="global">Toda la red (Global)</option>
-            <option value="device">Un equipo específico</option>
-          </Select>
+          <SelectMenu
+            label="Alcance"
+            value={mwScope}
+            onChange={(id) => setMwScope(id as 'global' | 'device')}
+            options={[
+              { id: 'global', label: 'Toda la red (Global)' },
+              { id: 'device', label: 'Un equipo específico' },
+            ]}
+          />
           {mwScope === 'device' && (
-            <Select required value={mwDeviceId} onChange={(e) => setMwDeviceId(e.target.value)} aria-label="Equipo">
-              <option value="">Selecciona equipo...</option>
-              {devices.map((d) => <option key={d.id} value={d.id}>{d.display_name} ({d.ip_address})</option>)}
-            </Select>
+            <SelectMenu
+              label="Equipo"
+              value={mwDeviceId || 'none'}
+              onChange={(id) => setMwDeviceId(id === 'none' ? '' : id)}
+              options={[
+                { id: 'none', label: 'Selecciona equipo...' },
+                ...devices.map((d) => ({
+                  id: d.id,
+                  label: `${d.display_name} (${d.ip_address})`,
+                })),
+              ]}
+            />
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Field label="Inicio">
@@ -1421,18 +1684,23 @@ export function IncidentsPage({
               <TextInput required type="datetime-local" value={mwEnd} onChange={(e) => setMwEnd(e.target.value)} />
             </Field>
           </div>
-          <Select value={mwRecurrence} onChange={(e) => setMwRecurrence(e.target.value as 'once' | 'daily' | 'weekly')} aria-label="Recurrencia">
-            <option value="once">Una sola vez</option>
-            <option value="daily">Recurrente diario</option>
-            <option value="weekly">Recurrente semanal</option>
-          </Select>
+          <SelectMenu
+            label="Recurrencia"
+            value={mwRecurrence}
+            onChange={(id) => setMwRecurrence(id as 'once' | 'daily' | 'weekly')}
+            options={[
+              { id: 'once', label: 'Una sola vez' },
+              { id: 'daily', label: 'Recurrente diario' },
+              { id: 'weekly', label: 'Recurrente semanal' },
+            ]}
+          />
           <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input type="checkbox" checked={mwNotify} onChange={(e) => setMwNotify(e.target.checked)} />
             Avisar a canales al iniciar y al terminar (WhatsApp/Telegram/email según reglas)
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setMwModal(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" size="md">Programar</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setMwModal(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm">Programar</Button>
           </div>
         </form>
       </Modal>
@@ -1445,26 +1713,13 @@ export function IncidentsPage({
       >
         <form onSubmit={handleSaveTemplate} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Select
+            <SelectMenu
+              label="Evento"
+              className="w-full"
               value={tplEvent}
-              onChange={(e) => setTplEvent(e.target.value)} aria-label="Evento">
-              <option value="service_ticket">Tickets de servicio</option>
-              <option value="maintenance_start">Inicio mantenimiento</option>
-              <option value="maintenance_end">Fin mantenimiento</option>
-              <option value="device_down">Equipo caído</option>
-              <option value="device_degraded">Equipo degradado</option>
-              <option value="recovery">Recuperación</option>
-              <option value="interface_down">Interfaz caída</option>
-              <option value="service_down">Servicio caído</option>
-              <option value="snmp_alert">UPS / SNMP crítico</option>
-              <option value="metric_threshold">Umbral de métrica</option>
-              <option value="agent_stale">Agente sin reportar</option>
-              <option value="ssl_expiring">SSL por vencer</option>
-              <option value="rogue_host">Host desconocido</option>
-              <option value="mac_change">Cambio de MAC</option>
-              <option value="port_drift">Drift de puertos</option>
-              <option value="syslog_alert">Alerta syslog</option>
-            </Select>
+              onChange={setTplEvent}
+              options={ALERT_EVENT_TYPE_OPTIONS}
+            />
             <TextInput
               value={tplCategory}
               onChange={(e) => setTplCategory(e.target.value)}
@@ -1488,10 +1743,10 @@ export function IncidentsPage({
             Plantilla activa
           </label>
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="secondary" size="md" onClick={() => setTemplateModal(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setTemplateModal(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md" disabled={savingTpl}>
+            <Button type="submit" variant="primary" size="sm" disabled={savingTpl}>
               {savingTpl ? 'Guardando…' : 'Guardar'}
             </Button>
           </div>
@@ -1502,6 +1757,10 @@ export function IncidentsPage({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!shUserId) {
+              onToast('Selecciona un operador', 'error');
+              return;
+            }
             try {
               await api.createDutyShift({
                 label: shLabel.trim(),
@@ -1531,24 +1790,28 @@ export function IncidentsPage({
             value={shLabel}
             onChange={(e) => setShLabel(e.target.value)}
             placeholder="Etiqueta (ej. NOC mañana)" aria-label="Etiqueta (ej. NOC mañana)" />
-          <Select
-            required
-            value={shUserId}
-            onChange={(e) => setShUserId(e.target.value)} aria-label="Operador">
-            <option value="">Operador…</option>
-            {operators.map((op) => (
-              <option key={op.id} value={op.id}>
-                {op.full_name} ({op.role})
-              </option>
-            ))}
-          </Select>
-          <Select
+          <SelectMenu
+            label="Operador"
+            value={shUserId || 'none'}
+            onChange={(id) => setShUserId(id === 'none' ? '' : id)}
+            options={[
+              { id: 'none', label: 'Operador…' },
+              ...operators.map((op) => ({
+                id: op.id,
+                label: `${op.full_name} (${op.role})`,
+              })),
+            ]}
+          />
+          <SelectMenu
+            label="Recurrencia del turno"
             value={shRecurrence}
-            onChange={(e) => setShRecurrence(e.target.value as typeof shRecurrence)} aria-label="Recurrencia del turno">
-            <option value="once">Una sola vez</option>
-            <option value="daily">Diario</option>
-            <option value="weekly">Semanal</option>
-          </Select>
+            onChange={(id) => setShRecurrence(id as typeof shRecurrence)}
+            options={[
+              { id: 'once', label: 'Una sola vez' },
+              { id: 'daily', label: 'Diario' },
+              { id: 'weekly', label: 'Semanal' },
+            ]}
+          />
           {shRecurrence === 'once' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <TextInput
@@ -1577,28 +1840,31 @@ export function IncidentsPage({
             </div>
           )}
           {shRecurrence === 'weekly' && (
-            <Select
-              value={shWeekday}
-              onChange={(e) => setShWeekday(Number(e.target.value))} aria-label="Día de la semana">
-              <option value={0}>Domingo</option>
-              <option value={1}>Lunes</option>
-              <option value={2}>Martes</option>
-              <option value={3}>Miércoles</option>
-              <option value={4}>Jueves</option>
-              <option value={5}>Viernes</option>
-              <option value={6}>Sábado</option>
-            </Select>
+            <SelectMenu
+              label="Día de la semana"
+              value={String(shWeekday)}
+              onChange={(id) => setShWeekday(Number(id))}
+              options={[
+                { id: '0', label: 'Domingo' },
+                { id: '1', label: 'Lunes' },
+                { id: '2', label: 'Martes' },
+                { id: '3', label: 'Miércoles' },
+                { id: '4', label: 'Jueves' },
+                { id: '5', label: 'Viernes' },
+                { id: '6', label: 'Sábado' },
+              ]}
+            />
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setShiftModal(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShiftModal(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md">
+            <Button type="submit" variant="primary" size="sm">
               Guardar turno
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageRoot>
   );
 }

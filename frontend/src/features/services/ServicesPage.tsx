@@ -4,7 +4,6 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
   Download,
   ImagePlus,
   MessageSquare,
@@ -33,16 +32,24 @@ import type {
   ServiceType,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { Field, TextInput, TextTextarea } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
+import { PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
 import {
   ActiveFilterChips,
   DataCard,
   DataList,
+  DataTableSurface,
   FilterSheet,
   FilterTriggerButton,
+  OperateRow,
+  PageHeader,
+  PanelShell,
   TOUCH_TARGET,
 } from '../../components/ui/ResponsiveData';
+import { WorkbenchGrid, WorkbenchMain } from '../../components/ui/WorkbenchGrid';
+import { DateMenu } from '../../components/ui/DateMenu';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { SERVICE_DEPARTMENTS } from './departments';
 
@@ -66,12 +73,12 @@ function SlaChip({ row }: { row: { status: ServiceStatus; sla_due_at?: string | 
   if (!s) return null;
   const tone =
     s.tone === 'breached'
-      ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+      ? 'status-chip status-chip-danger'
       : s.tone === 'soon'
         ? 'status-chip status-chip-warn'
-        : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
+        : 'status-chip status-chip-ok';
   return (
-    <span className={`text-[10px] font-medium font-mono-num px-1.5 py-0.5 rounded-md ${tone}`}>
+    <span className={`text-xs font-medium font-mono-num px-1.5 py-0.5 rounded-md ${tone}`}>
       {s.label}
     </span>
   );
@@ -139,28 +146,28 @@ function fromLocalInputValue(local: string): string | undefined {
 function PriorityDot({ priority }: { priority: ServicePriority }) {
   const tone =
     priority === 'critical'
-      ? 'bg-rose-500'
+      ? 'bg-[var(--status-danger-fg)]'
       : priority === 'high'
-        ? 'bg-orange-500'
+        ? 'bg-[var(--status-warn-fg)]'
         : priority === 'medium'
-          ? 'bg-amber-400'
-          : 'bg-zinc-400';
+          ? 'bg-[var(--status-warn-border)]'
+          : 'bg-[var(--text-muted)]';
   return <span className={`inline-block w-1.5 h-1.5 rounded-full ${tone}`} title={PRIORITY_LABELS[priority]} />;
 }
 
 function StatusChip({ status }: { status: ServiceStatus }) {
   const tone =
     status === 'closed'
-      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+      ? 'status-chip status-chip-ok'
       : status === 'in_progress'
         ? 'status-chip status-chip-warn'
         : status === 'scheduled'
-          ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400'
+          ? 'status-chip status-chip-info'
           : status === 'cancelled'
             ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
             : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]';
   return (
-    <span className={`text-[10px] font-medium tracking-wide px-1.5 py-0.5 rounded-md ${tone}`}>
+    <span className={`text-xs font-medium tracking-wide px-1.5 py-0.5 rounded-md ${tone}`}>
       {STATUS_LABELS[status] ?? status}
     </span>
   );
@@ -234,6 +241,32 @@ export function ServicesPage({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /** Always-fresh filter snapshot so Filtrar / SelectMenu never call load with stale state */
+  const filtersRef = useRef({
+    search,
+    filterDevice,
+    filterType,
+    filterStatus,
+    filterCategory,
+    filterPriority,
+    filterAssignee,
+    agenda,
+    fromDate,
+    toDate,
+  });
+  filtersRef.current = {
+    search,
+    filterDevice,
+    filterType,
+    filterStatus,
+    filterCategory,
+    filterPriority,
+    filterAssignee,
+    agenda,
+    fromDate,
+    toDate,
+  };
+
   const detailMedia = detail?.media || [];
   const lightboxItem =
     lightboxIndex != null && detailMedia[lightboxIndex]
@@ -260,24 +293,49 @@ export function ServicesPage({
     return () => window.removeEventListener('keydown', onKey);
   }, [lightboxIndex, detailMedia.length]);
 
-  async function load(overrides?: { agenda?: '' | ServiceAgendaFilter }) {
-    const agendaVal = overrides?.agenda !== undefined ? overrides.agenda : agenda;
+  async function load(
+    overrides?: Partial<{
+      agenda: '' | ServiceAgendaFilter;
+      search: string;
+      filterDevice: string;
+      filterType: string;
+      filterStatus: string;
+      filterCategory: string;
+      filterPriority: string;
+      filterAssignee: string;
+      fromDate: string;
+      toDate: string;
+      /** When true, ignore agenda tabs and apply toolbar filters (dates/search/selects). */
+      clearAgenda: boolean;
+    }>
+  ) {
+    const f = { ...filtersRef.current, ...overrides };
+    if (overrides?.clearAgenda) {
+      f.agenda = '';
+      setAgenda('');
+      setSlaOnlyBreached(false);
+    }
+    const agendaVal = f.agenda;
     setLoading(true);
     try {
       const data = await api.listServiceRecords({
-        device_id: filterDevice || undefined,
-        status: agendaVal || filterStatus === 'all' ? undefined : filterStatus,
-        service_type: filterType !== 'all' ? filterType : undefined,
-        category: filterCategory !== 'all' ? filterCategory : undefined,
-        priority: filterPriority !== 'all' ? filterPriority : undefined,
-        assigned_to: filterAssignee !== 'all' ? filterAssignee : undefined,
-        from: agendaVal || !fromDate ? undefined : new Date(fromDate).toISOString(),
-        to:
-          agendaVal || !toDate
+        device_id: f.filterDevice || undefined,
+        status: agendaVal
+          ? undefined
+          : f.filterStatus === 'all'
             ? undefined
-            : new Date(`${toDate}T23:59:59`).toISOString(),
+            : f.filterStatus,
+        service_type: f.filterType !== 'all' ? f.filterType : undefined,
+        category: f.filterCategory !== 'all' ? f.filterCategory : undefined,
+        priority: f.filterPriority !== 'all' ? f.filterPriority : undefined,
+        assigned_to: f.filterAssignee !== 'all' ? f.filterAssignee : undefined,
+        from: agendaVal || !f.fromDate ? undefined : new Date(f.fromDate).toISOString(),
+        to:
+          agendaVal || !f.toDate
+            ? undefined
+            : new Date(`${f.toDate}T23:59:59`).toISOString(),
         agenda: agendaVal || undefined,
-        search: search.trim() || undefined,
+        search: f.search.trim() || undefined,
         limit: 300,
       });
       setRows(data);
@@ -501,6 +559,16 @@ export function ServicesPage({
     [rows]
   );
 
+  const slaBreachedCount = useMemo(
+    () => rows.filter((r) => slaState(r)?.tone === 'breached').length,
+    [rows]
+  );
+
+  const scheduledCount = useMemo(
+    () => rows.filter((r) => r.status === 'scheduled').length,
+    [rows]
+  );
+
   const visibleRows = useMemo(() => {
     if (!slaOnlyBreached) return rows;
     return rows.filter((r) => slaState(r)?.tone === 'breached');
@@ -523,10 +591,20 @@ export function ServicesPage({
     setFilterDevice('');
     setFromDate('');
     setToDate('');
+    void load({
+      clearAgenda: true,
+      filterCategory: 'all',
+      filterPriority: 'all',
+      filterStatus: 'all',
+      filterAssignee: 'all',
+      filterDevice: '',
+      fromDate: '',
+      toDate: '',
+    });
   }
 
   const emptyTickets = (
-    <div className="py-16 text-center text-[var(--text-muted)] text-sm">
+    <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
       No hay tickets con estos filtros.
     </div>
   );
@@ -547,48 +625,205 @@ export function ServicesPage({
     load({ agenda: next });
   }
 
-  return (
-    <div className="h-full min-h-0 flex flex-col helpdesk-shell">
-      <header className="shrink-0 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b border-[var(--border-hairline)]">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[var(--text-muted)] text-[11px] uppercase tracking-[0.14em] mb-1">
-              <ClipboardList className="w-3.5 h-3.5" />
-              Mesa de servicio
-            </div>
-            <h1 className="text-lg sm:text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">
-              Registro de Servicios
-            </h1>
-            <p className="hidden sm:block text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
-              Cola de tickets de la empresa: fallas, mantenimientos y solicitudes. {openCount} activos.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button type="button" variant="secondary" size="md" onClick={() => load()}>
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Actualizar</span>
-            </Button>
-            {canOperate && (
-              <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={() => openCreate(undefined, true)}
-                >
-                  <CalendarClock className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Programar</span>
-                </Button>
-                <Button type="button" variant="primary" size="md" onClick={() => openCreate()}>
-                  <Plus className="w-3.5 h-3.5" />
-                  Nuevo
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
+  const refreshIcon = (
+    <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+  );
 
-        <div className="mt-4 hidden md:flex flex-wrap gap-1.5">
+  function renderTicketActions(row: ServiceRecordDto) {
+    if (!canOperate) return null;
+    return (
+      <>
+        {row.status === 'open' && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => handleQuickStatus(row.id, 'in_progress')}
+          >
+            <Play className="w-3.5 h-3.5" />
+            Iniciar
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => handleDelete(row.id)}
+          className="hover:text-[var(--status-danger-fg)]"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          Eliminar
+        </Button>
+      </>
+    );
+  }
+
+  function renderTicketRow(row: ServiceRecordDto) {
+    const portal = (row.description || '').includes('[Portal público]');
+    return (
+      <OperateRow
+        key={row.id}
+        onClick={() => openDetail(row.id)}
+        leading={<PriorityDot priority={row.priority || 'medium'} />}
+        title={
+          <span className="flex items-center gap-2 min-w-0 flex-wrap">
+            <span className="line-clamp-2">{row.title}</span>
+            {portal && (
+              <span className="text-[length:var(--type-caption)] font-semibold px-1.5 py-px rounded status-chip status-chip-info shrink-0">
+                Portal público
+              </span>
+            )}
+          </span>
+        }
+        chips={
+          <>
+            <StatusChip status={row.status} />
+            <SlaChip row={row} />
+          </>
+        }
+        meta={
+          <>
+            <span>{CATEGORY_LABELS[row.category] || row.category}</span>
+            <span>{PRIORITY_LABELS[row.priority] || row.priority}</span>
+            {row.requester_name ? <span>{row.requester_name}</span> : null}
+            {row.assigned_to_name ? (
+              <span className="hidden lg:inline">{row.assigned_to_name}</span>
+            ) : (
+              <span className="hidden lg:inline text-[var(--status-warn-fg)]">Sin asignar</span>
+            )}
+            {row.location_text ? <span className="hidden xl:inline">{row.location_text}</span> : null}
+            {row.device_name ? <span>{row.device_name}</span> : null}
+            {isOverdue(row) ? (
+              <span className="text-[var(--status-danger-fg)]">Cita vencida</span>
+            ) : null}
+            {row.comment_count > 0 ? (
+              <span className="inline-flex items-center gap-0.5">
+                <MessageSquare className="w-3 h-3" />
+                {row.comment_count}
+              </span>
+            ) : null}
+            {row.media_count > 0 ? (
+              <span className="inline-flex items-center gap-0.5">
+                <Camera className="w-3 h-3" />
+                {row.media_count}
+              </span>
+            ) : null}
+            <span className="font-mono-num hidden md:inline">{formatDateTime(row.updated_at)}</span>
+          </>
+        }
+        actions={renderTicketActions(row)}
+      />
+    );
+  }
+
+  function applyStatusChip(status: ServiceStatus) {
+    setAgenda('');
+    setSlaOnlyBreached(false);
+    setFilterStatus(status);
+    void load({ clearAgenda: true, filterStatus: status });
+  }
+
+  return (
+    <PageRoot className="helpdesk-shell">
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Registro de Servicios"
+          subtitle={`Cola de tickets: fallas, mantenimientos y solicitudes. ${openCount} activos.`}
+          actions={
+            <div className="flex items-center gap-2 justify-end flex-wrap">
+              <Button type="button" variant="secondary" size="sm" onClick={() => load()}>
+                {refreshIcon}
+                Actualizar
+              </Button>
+              {canOperate && (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openCreate(undefined, true)}
+                  >
+                    <CalendarClock className="w-3.5 h-3.5" />
+                    Programar
+                  </Button>
+                  <Button type="button" variant="primary" size="sm" onClick={() => openCreate()}>
+                    <Plus className="w-3.5 h-3.5" />
+                    Nuevo
+                  </Button>
+                </>
+              )}
+            </div>
+          }
+        />
+      </div>
+
+      <PageSituation
+        eyebrow="Cola de servicios"
+        title={openCount > 0 ? `${openCount} tickets activos` : 'Sin tickets activos'}
+        detail={`${slaBreachedCount} SLA vencido · ${scheduledCount} programados · ${visibleRows.length} en vista`}
+        chips={[
+          {
+            label: 'Abiertos',
+            value: rows.filter((r) => r.status === 'open').length,
+            tone: 'warn',
+            onClick: () => applyStatusChip('open'),
+          },
+          {
+            label: 'En progreso',
+            value: rows.filter((r) => r.status === 'in_progress').length,
+            tone: 'warn',
+            onClick: () => applyStatusChip('in_progress'),
+          },
+          {
+            label: 'Programados',
+            value: scheduledCount,
+            tone: scheduledCount > 0 ? 'ok' : 'neutral',
+            onClick: () => applyStatusChip('scheduled'),
+          },
+        ]}
+      />
+
+      <div className="shrink-0 flex flex-wrap gap-x-3 gap-y-1 items-baseline">
+        {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => {
+          const count = rows.filter((r) => r.status === s).length;
+          if (count === 0 && s === 'cancelled') return null;
+          const active = filterStatus === s && !agenda && !slaOnlyBreached;
+          const tone =
+            s === 'closed'
+              ? 'text-[var(--status-ok-fg)]'
+              : s === 'in_progress'
+                ? 'text-[var(--status-warn-fg)]'
+                : s === 'scheduled'
+                  ? 'text-[var(--status-info-fg)]'
+                  : s === 'cancelled'
+                    ? 'text-[var(--text-muted)]'
+                    : 'text-[var(--text-primary)]';
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => applyStatusChip(s)}
+              className={`inline-flex items-baseline gap-1.5 min-h-11 md:min-h-0 py-1 px-1 -mx-1 rounded-[var(--radius-control)] touch-manipulation cursor-pointer ${
+                active ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              <span className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                {STATUS_LABELS[s]}
+              </span>
+              <span
+                className={`font-mono-num font-semibold text-[length:var(--type-body)] tabular-nums ${tone}`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <WorkbenchGrid fill className="md:flex-1 md:min-h-0">
+        <WorkbenchMain className="flex flex-col gap-3 min-h-0 md:h-full md:min-h-0">
+      <div className="shrink-0 flex flex-col gap-3">
+        <div className="hidden md:inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
           {(
             [
               ['', 'Todos'],
@@ -596,25 +831,28 @@ export function ServicesPage({
               ['upcoming', 'Próximos 7 días'],
               ['scheduled', 'Programados'],
             ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id || 'all'}
-              type="button"
-              onClick={() => {
-                const next = id as '' | ServiceAgendaFilter;
-                setAgenda(next);
-                setSlaOnlyBreached(false);
-                load({ agenda: next });
-              }}
-              className={`h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                agenda === id && !slaOnlyBreached
-                  ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/70'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          ).map(([id, label]) => {
+            const active = agenda === id && !slaOnlyBreached;
+            return (
+              <button
+                key={id || 'all'}
+                type="button"
+                onClick={() => {
+                  const next = id as '' | ServiceAgendaFilter;
+                  setAgenda(next);
+                  setSlaOnlyBreached(false);
+                  load({ agenda: next });
+                }}
+                className={`h-7 px-2 rounded-[calc(var(--radius-control)-2px)] text-[length:var(--type-caption)] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-subtle)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={() => {
@@ -622,23 +860,23 @@ export function ServicesPage({
               setAgenda('');
               load({ agenda: '' });
             }}
-            className={`h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`h-7 px-2 rounded-[calc(var(--radius-control)-2px)] text-[length:var(--type-caption)] font-medium transition-colors cursor-pointer ${
               slaOnlyBreached
-                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/70'
+                ? 'bg-[var(--bg-surface)] text-[var(--status-danger-fg)] shadow-[var(--shadow-subtle)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             SLA vencidos
           </button>
         </div>
 
-        {/* Mobile: agenda SelectMenu + search + filter icon (one band) */}
-        <div className="mt-3 flex md:hidden items-center gap-2">
+        {/* Phone: agenda + search + filter + create (one band) */}
+        <div className="flex md:hidden items-center gap-1.5">
           <SelectMenu
             label="Agenda"
             value={agendaTabValue}
             onChange={applyAgendaTab}
-            className="shrink-0 max-w-[42%]"
+            className="shrink-0 max-w-[38%]"
             options={[
               { id: 'all', label: 'Todos' },
               { id: 'due', label: 'Vencidas' },
@@ -648,7 +886,7 @@ export function ServicesPage({
             ]}
           />
           <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
             <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -663,6 +901,18 @@ export function ServicesPage({
             activeCount={activeFilterCount}
             iconOnly
           />
+          {canOperate && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => openCreate()}
+              className="shrink-0 !px-0 w-11"
+              aria-label="Nuevo ticket"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
 
         <ActiveFilterChips
@@ -726,10 +976,10 @@ export function ServicesPage({
           onClearAll={clearListFilters}
         />
 
-        {/* Desktop filters */}
-        <div className="mt-3 hidden md:flex flex-wrap gap-2 items-center">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+        {/* Desktop filters — SelectMenu so open chrome matches Operate (not OS native) */}
+        <div className="hidden md:flex flex-wrap gap-2 items-center">
+          <div className="relative w-full max-w-sm">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
             <TextInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -739,286 +989,143 @@ export function ServicesPage({
               className="!pl-8"
             />
           </div>
-          <Select
-            aria-label="Categoría"
+          <SelectMenu
+            label="Categoría"
             value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="!w-fit"
-          >
-            <option value="all">Categoría</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABELS[c]}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Prioridad"
+            onChange={(id) => {
+              setFilterCategory(id);
+              void load({ filterCategory: id });
+            }}
+            options={[
+              { id: 'all', label: 'Categoría' },
+              ...CATEGORIES.map((c) => ({ id: c, label: CATEGORY_LABELS[c] })),
+            ]}
+          />
+          <SelectMenu
+            label="Prioridad"
             value={filterPriority}
-            onChange={(e) => setFilterPriority(e.target.value)}
-            className="!w-fit"
-          >
-            <option value="all">Prioridad</option>
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Estado"
+            onChange={(id) => {
+              setFilterPriority(id);
+              void load({ filterPriority: id });
+            }}
+            options={[
+              { id: 'all', label: 'Prioridad' },
+              ...PRIORITIES.map((p) => ({ id: p, label: PRIORITY_LABELS[p] })),
+            ]}
+          />
+          <SelectMenu
+            label="Estado"
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="!w-fit"
-          >
-            <option value="all">Estado</option>
-            {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Asignado"
+            onChange={(id) => {
+              setFilterStatus(id);
+              void load({ filterStatus: id });
+            }}
+            options={[
+              { id: 'all', label: 'Estado' },
+              ...(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => ({
+                id: s,
+                label: STATUS_LABELS[s],
+              })),
+            ]}
+          />
+          <SelectMenu
+            label="Asignado"
             value={filterAssignee}
-            onChange={(e) => setFilterAssignee(e.target.value)}
-            className="!w-fit"
-          >
-            <option value="all">Asignado</option>
-            {operators.map((op) => (
-              <option key={op.id} value={op.id}>
-                {op.full_name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Equipo"
-            value={filterDevice}
-            onChange={(e) => setFilterDevice(e.target.value)}
-            className="!w-fit max-w-[180px]"
-          >
-            <option value="">Equipo (opc.)</option>
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.display_name || d.hostname}
-              </option>
-            ))}
-          </Select>
-          <TextInput
-            type="date"
-            aria-label="Desde"
+            onChange={(id) => {
+              setFilterAssignee(id);
+              void load({ filterAssignee: id });
+            }}
+            options={[
+              { id: 'all', label: 'Asignado' },
+              ...operators.map((op) => ({ id: op.id, label: op.full_name })),
+            ]}
+          />
+          <SelectMenu
+            label="Equipo"
+            value={filterDevice || 'none'}
+            onChange={(id) => {
+              const next = id === 'none' ? '' : id;
+              setFilterDevice(next);
+              void load({ filterDevice: next });
+            }}
+            className="max-w-[180px]"
+            options={[
+              { id: 'none', label: 'Equipo (opc.)' },
+              ...devices.map((d) => ({
+                id: d.id,
+                label: d.display_name || d.hostname,
+              })),
+            ]}
+          />
+          <DateMenu
+            label="Desde"
+            placeholder="Desde"
             value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="!w-auto"
+            max={toDate || undefined}
+            onChange={(next) => {
+              setFromDate(next);
+              void load({ clearAgenda: true, fromDate: next });
+            }}
           />
-          <TextInput
-            type="date"
-            aria-label="Hasta"
+          <DateMenu
+            label="Hasta"
+            placeholder="Hasta"
             value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="!w-auto"
+            min={fromDate || undefined}
+            align="end"
+            onChange={(next) => {
+              setToDate(next);
+              void load({ clearAgenda: true, toDate: next });
+            }}
           />
-          <Button type="button" variant="secondary" size="sm" onClick={() => load()}>
-            Filtrar
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={loading}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              // Apply toolbar filters even if an agenda chip was active
+              void load({ clearAgenda: true });
+            }}
+          >
+            {loading ? '…' : 'Filtrar'}
           </Button>
         </div>
-      </header>
+      </div>
 
-      {/* Mobile ticket cards */}
-      <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
+      <PanelShell
+        className="flex-1 min-h-0 md:flex md:flex-col"
+        fill
+        title="Tickets"
+        subtitle="Cola según filtros y agenda"
+        count={visibleRows.length}
+        bodyClassName={
+          visibleRows.length === 0 && !loading
+            ? ''
+            : 'phone-tab-pad md:pb-0 divide-y divide-[var(--border-hairline)] md:divide-y-0'
+        }
+      >
         {visibleRows.length === 0 && !loading ? (
           emptyTickets
         ) : (
-          <DataList>
-            {visibleRows.map((row) => (
-              <DataCard key={row.id} onClick={() => openDetail(row.id)}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <PriorityDot priority={row.priority || 'medium'} />
-                      <StatusChip status={row.status} />
-                      <SlaChip row={row} />
-                    </div>
-                    <div className="mt-1.5 font-medium text-[13px] text-[var(--text-primary)] line-clamp-2">
-                      {row.title}
-                    </div>
-                    <div className="mt-1 text-[11px] text-[var(--text-muted)] flex flex-wrap gap-x-2 items-center">
-                      <span>{PRIORITY_LABELS[row.priority] || row.priority}</span>
-                      <span>· {CATEGORY_LABELS[row.category] || row.category}</span>
-                      {row.requester_name && <span>· {row.requester_name}</span>}
-                      {isOverdue(row) && <span className="text-rose-500">Cita vencida</span>}
-                    </div>
-                    {(row.comment_count > 0 || row.media_count > 0) && (
-                      <div className="mt-1.5 text-[10px] text-[var(--text-muted)] inline-flex items-center gap-2">
-                        {row.comment_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <MessageSquare className="w-3 h-3" />
-                            {row.comment_count}
-                          </span>
-                        )}
-                        {row.media_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md status-chip status-chip-info font-medium">
-                            <Camera className="w-3 h-3" />
-                            {row.media_count}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {canOperate && (
-                  <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex gap-2">
-                    {row.status === 'open' && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        className="flex-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleQuickStatus(row.id, 'in_progress');
-                        }}
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        Iniciar
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="md"
-                      className={row.status === 'open' ? 'w-11 shrink-0' : 'flex-1'}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(row.id);
-                      }}
-                      aria-label="Eliminar"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      {row.status !== 'open' && <span>Eliminar</span>}
-                    </Button>
-                  </div>
-                )}
-              </DataCard>
-            ))}
-          </DataList>
+          <>
+            <DataList className="md:hidden">
+              {visibleRows.map((row) => (
+                <DataCard key={row.id} className="!p-0 overflow-hidden">
+                  {renderTicketRow(row)}
+                </DataCard>
+              ))}
+            </DataList>
+            <DataTableSurface className="hidden md:block border-0 rounded-none shadow-none">
+              {visibleRows.map((row) => renderTicketRow(row))}
+            </DataTableSurface>
+          </>
         )}
-      </div>
-
-      {/* Desktop table */}
-      <div className="hidden md:block flex-1 min-h-0 overflow-auto">
-        <table className="w-full text-sm helpdesk-table">
-          <thead className="sticky top-0 z-10 bg-[var(--bg-canvas)]/95 backdrop-blur-sm">
-            <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] border-b border-[var(--border-hairline)]">
-              <th className="py-2.5 pl-5 pr-2 font-medium w-8" />
-              <th className="py-2.5 px-2 font-medium">Ticket</th>
-              <th className="py-2.5 px-2 font-medium">Categoría</th>
-              <th className="py-2.5 px-2 font-medium">Estado</th>
-              <th className="py-2.5 px-2 font-medium hidden lg:table-cell">Solicitante</th>
-              <th className="py-2.5 px-2 font-medium hidden lg:table-cell">Asignado</th>
-              <th className="py-2.5 px-2 font-medium hidden xl:table-cell">Actualizado</th>
-              <th className="py-2.5 pr-5 pl-2 font-medium w-20" />
-            </tr>
-          </thead>
-          <tbody>
-            {visibleRows.length === 0 && !loading && (
-              <tr>
-                <td colSpan={8} className="py-16 text-center text-[var(--text-muted)] text-sm">
-                  No hay tickets con estos filtros.
-                </td>
-              </tr>
-            )}
-            {visibleRows.map((row) => (
-              <tr
-                key={row.id}
-                onClick={() => openDetail(row.id)}
-                className="border-b border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]/50 cursor-pointer transition-colors group"
-              >
-                <td className="py-3 pl-5 pr-2 align-middle">
-                  <PriorityDot priority={row.priority || 'medium'} />
-                </td>
-                <td className="py-3 px-2 align-middle">
-                  <div className="font-medium text-[var(--text-primary)] tracking-tight group-hover:underline decoration-[var(--border-strong)] underline-offset-2 flex flex-wrap items-center gap-2">
-                    <span>{row.title}</span>
-                    {(row.description || '').includes('[Portal público]') && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded status-chip status-chip-info">
-                        Portal público
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 flex flex-wrap gap-x-2 items-center">
-                    <span>{PRIORITY_LABELS[row.priority] || row.priority}</span>
-                    {row.location_text && <span>· {row.location_text}</span>}
-                    {row.device_name && <span>· {row.device_name}</span>}
-                    {isOverdue(row) && <span className="text-rose-500">Cita vencida</span>}
-                  </div>
-                </td>
-                <td className="py-3 px-2 align-middle text-[var(--text-secondary)] text-xs">
-                  {CATEGORY_LABELS[row.category] || row.category}
-                </td>
-                <td className="py-3 px-2 align-middle">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusChip status={row.status} />
-                    <SlaChip row={row} />
-                  </div>
-                </td>
-                <td className="py-3 px-2 align-middle hidden lg:table-cell text-xs text-[var(--text-secondary)]">
-                  {row.requester_name || '—'}
-                  {row.department ? (
-                    <div className="text-[10px] text-[var(--text-muted)]">{row.department}</div>
-                  ) : null}
-                </td>
-                <td className="py-3 px-2 align-middle hidden lg:table-cell text-xs text-[var(--text-secondary)]">
-                  {row.assigned_to_name || 'Sin asignar'}
-                </td>
-                <td className="py-3 px-2 align-middle hidden xl:table-cell text-[11px] text-[var(--text-muted)] font-mono-num">
-                  {formatDateTime(row.updated_at)}
-                </td>
-                <td className="py-3 pr-5 pl-2 align-middle" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {(row.comment_count > 0 || row.media_count > 0) && (
-                      <span className="text-[10px] text-[var(--text-muted)] mr-1 inline-flex items-center gap-1">
-                        {row.comment_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <MessageSquare className="w-3 h-3" />
-                            {row.comment_count}
-                          </span>
-                        )}
-                        {row.media_count > 0 && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md status-chip status-chip-info font-medium">
-                            <Camera className="w-3 h-3" />
-                            {row.media_count} foto{row.media_count === 1 ? '' : 's'}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    {canOperate && row.status === 'open' && (
-                      <button
-                        type="button"
-                        title="Iniciar"
-                        onClick={() => handleQuickStatus(row.id, 'in_progress')}
-                        className="p-1.5 rounded-md hover:bg-[var(--bg-subtle)] cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-                      </button>
-                    )}
-                    {canOperate && (
-                      <button
-                        type="button"
-                        title="Eliminar"
-                        onClick={() => handleDelete(row.id)}
-                        className="p-1.5 rounded-md hover:bg-rose-500/10 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-500/80" />
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      </PanelShell>
+        </WorkbenchMain>
+      </WorkbenchGrid>
 
       <FilterSheet
         open={filtersOpen}
@@ -1026,16 +1133,17 @@ export function ServicesPage({
         title="Filtros de tickets"
         footer={
           <div className="flex gap-2">
-            <Button type="button" variant="secondary" size="md" className="flex-1" onClick={clearListFilters}>
+            <Button type="button" variant="secondary" size="sm" className="flex-1" onClick={clearListFilters}>
               Limpiar
             </Button>
             <Button
               type="button"
               variant="primary"
-              size="md"
+              size="sm"
               className="flex-1"
+              disabled={loading}
               onClick={() => {
-                load();
+                void load({ clearAgenda: true });
                 setFiltersOpen(false);
               }}
             >
@@ -1045,79 +1153,99 @@ export function ServicesPage({
         }
       >
         <Field label="Categoría">
-          <Select
+          <SelectMenu
+            label="Categoría"
+            className="w-full"
             value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-          >
-            <option value="all">Todas</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABELS[c]}
-              </option>
-            ))}
-          </Select>
+            onChange={setFilterCategory}
+            options={[
+              { id: 'all', label: 'Todas' },
+              ...CATEGORIES.map((c) => ({ id: c, label: CATEGORY_LABELS[c] })),
+            ]}
+          />
         </Field>
         <Field label="Prioridad">
-          <Select
+          <SelectMenu
+            label="Prioridad"
+            className="w-full"
             value={filterPriority}
-            onChange={(e) => setFilterPriority(e.target.value)}
-          >
-            <option value="all">Todas</option>
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </Select>
+            onChange={setFilterPriority}
+            options={[
+              { id: 'all', label: 'Todas' },
+              ...PRIORITIES.map((p) => ({ id: p, label: PRIORITY_LABELS[p] })),
+            ]}
+          />
         </Field>
         <Field label="Estado">
-          <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-            <option value="all">Todos</option>
-            {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
+          <SelectMenu
+            label="Estado"
+            className="w-full"
+            value={filterStatus}
+            onChange={setFilterStatus}
+            options={[
+              { id: 'all', label: 'Todos' },
+              ...(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => ({
+                id: s,
+                label: STATUS_LABELS[s],
+              })),
+            ]}
+          />
         </Field>
         <Field label="Asignado">
-          <Select
+          <SelectMenu
+            label="Asignado"
+            className="w-full"
             value={filterAssignee}
-            onChange={(e) => setFilterAssignee(e.target.value)}
-          >
-            <option value="all">Todos</option>
-            {operators.map((op) => (
-              <option key={op.id} value={op.id}>
-                {op.full_name}
-              </option>
-            ))}
-          </Select>
+            onChange={setFilterAssignee}
+            options={[
+              { id: 'all', label: 'Todos' },
+              ...operators.map((op) => ({ id: op.id, label: op.full_name })),
+            ]}
+          />
         </Field>
         <Field label="Equipo">
-          <Select value={filterDevice} onChange={(e) => setFilterDevice(e.target.value)}>
-            <option value="">Cualquiera</option>
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.display_name || d.hostname}
-              </option>
-            ))}
-          </Select>
+          <SelectMenu
+            label="Equipo"
+            className="w-full"
+            value={filterDevice || 'none'}
+            onChange={(id) => setFilterDevice(id === 'none' ? '' : id)}
+            options={[
+              { id: 'none', label: 'Cualquiera' },
+              ...devices.map((d) => ({
+                id: d.id,
+                label: d.display_name || d.hostname,
+              })),
+            ]}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Desde">
-            <TextInput
-              type="date"
+          <div className="min-w-0 space-y-1.5">
+            <div className="text-[length:var(--type-label)] font-medium text-[var(--text-secondary)]">
+              Desde
+            </div>
+            <DateMenu
+              label="Desde"
+              placeholder="Desde"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              max={toDate || undefined}
+              className="w-full [&>button]:w-full"
+              onChange={setFromDate}
             />
-          </Field>
-          <Field label="Hasta">
-            <TextInput
-              type="date"
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <div className="text-[length:var(--type-label)] font-medium text-[var(--text-secondary)]">
+              Hasta
+            </div>
+            <DateMenu
+              label="Hasta"
+              placeholder="Hasta"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              min={fromDate || undefined}
+              align="end"
+              className="w-full [&>button]:w-full"
+              onChange={setToDate}
             />
-          </Field>
+          </div>
         </div>
       </FilterSheet>
 
@@ -1135,16 +1263,16 @@ export function ServicesPage({
               setLightboxZoom(1);
             }}
           />
-          <aside className="relative w-full md:max-w-xl max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in rounded-t-2xl md:rounded-none pb-[env(safe-area-inset-bottom)]">
+          <aside className="relative w-full md:max-w-xl max-h-[90dvh] md:max-h-[100dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-hairline)] shadow-[var(--shadow-elevated)] flex flex-col helpdesk-drawer animate-in rounded-t-[var(--radius-sheet)] md:rounded-none pb-[env(safe-area-inset-bottom)]">
             <div className="md:hidden shrink-0 flex justify-center pt-2 pb-1" aria-hidden>
-              <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+              <span className="sheet-handle" />
             </div>
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[var(--border-hairline)]">
+            <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-[var(--border-hairline)]">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <PriorityDot priority={detail?.priority || 'medium'} />
                   <StatusChip status={detail?.status || 'open'} />
-                  <span className="text-[10px] text-[var(--text-muted)] uppercase tracking-wide">
+                  <span className="text-xs text-[var(--text-muted)] uppercase tracking-wide">
                     {CATEGORY_LABELS[detail?.category || 'otro']}
                   </span>
                 </div>
@@ -1160,21 +1288,21 @@ export function ServicesPage({
                   setLightboxIndex(null);
                   setLightboxZoom(1);
                 }}
-                className={`${TOUCH_TARGET} h-11 w-11 rounded-xl hover:bg-[var(--bg-hover)] cursor-pointer`}
+                className={`${TOUCH_TARGET} h-11 w-11 rounded-[var(--radius-panel)] hover:bg-[var(--bg-hover)] cursor-pointer`}
                 aria-label="Cerrar"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {detailLoading && (
                 <div className="text-sm text-[var(--text-muted)]">Cargando detalle…</div>
               )}
               {detail && (
                 <>
                   {(detail.description || '').includes('[Portal público]') && (
-                    <span className="inline-flex text-[10px] font-semibold px-2 py-0.5 rounded status-chip status-chip-info">
+                    <span className="inline-flex text-xs font-semibold px-2 py-0.5 rounded status-chip status-chip-info">
                       Origen: portal público (IP / inventario en la descripción)
                     </span>
                   )}
@@ -1215,14 +1343,14 @@ export function ServicesPage({
 
                   {canOperate && (
                     <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2">
-                      <Button type="button" variant="secondary" size="md" onClick={() => openEdit(detail)}>
+                      <Button type="button" variant="secondary" size="sm" onClick={() => openEdit(detail)}>
                         Editar
                       </Button>
                       {detail.status !== 'in_progress' && detail.status !== 'closed' && (
                         <Button
                           type="button"
                           variant="secondary"
-                          size="md"
+                          size="sm"
                           onClick={() => handleQuickStatus(detail.id, 'in_progress')}
                         >
                           En progreso
@@ -1232,7 +1360,7 @@ export function ServicesPage({
                         <Button
                           type="button"
                           variant="primary"
-                          size="md"
+                          size="sm"
                           onClick={() => handleQuickStatus(detail.id, 'closed')}
                         >
                           Cerrar
@@ -1242,7 +1370,7 @@ export function ServicesPage({
                         <Button
                           type="button"
                           variant="secondary"
-                          size="md"
+                          size="sm"
                           onClick={() => onSelectDevice(detail.device_id!)}
                         >
                           Ver equipo
@@ -1253,11 +1381,11 @@ export function ServicesPage({
 
                   <section>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <h3 className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      <h3 className="text-xs uppercase tracking-[0.12em] text-[var(--text-muted)]">
                         Evidencias
                       </h3>
                       {detailMedia.length > 0 && (
-                        <span className="text-[10px] text-[var(--text-muted)]">
+                        <span className="text-xs text-[var(--text-muted)]">
                           {detailMedia.length} captura{detailMedia.length === 1 ? '' : 's'} · clic
                           para ampliar
                         </span>
@@ -1272,7 +1400,7 @@ export function ServicesPage({
                             setLightboxIndex(0);
                             setLightboxZoom(1);
                           }}
-                          className="relative w-full rounded-xl overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-subtle)] cursor-pointer group text-left"
+                          className="relative w-full rounded-[var(--radius-panel)] overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-subtle)] cursor-pointer group text-left"
                         >
                           <img
                             src={api.mediaUrl(detailMedia[0].id)}
@@ -1285,7 +1413,7 @@ export function ServicesPage({
                               Ampliar
                             </span>
                           </div>
-                          <div className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-gradient-to-t from-black/70 to-transparent text-[11px] text-white truncate">
+                          <div className="absolute bottom-0 inset-x-0 px-3 py-1.5 bg-gradient-to-t from-black/70 to-transparent text-xs text-white truncate">
                             {detailMedia[0].caption ||
                               detailMedia[0].original_filename ||
                               KIND_LABELS[detailMedia[0].kind] ||
@@ -1303,7 +1431,7 @@ export function ServicesPage({
                                   setLightboxIndex(idx + 1);
                                   setLightboxZoom(1);
                                 }}
-                                className="relative aspect-video rounded-xl overflow-hidden border border-[var(--border-hairline)] cursor-pointer group"
+                                className="relative aspect-video rounded-[var(--radius-panel)] overflow-hidden border border-[var(--border-hairline)] cursor-pointer group"
                               >
                                 <img
                                   src={api.mediaThumbUrl(m.id)}
@@ -1326,18 +1454,16 @@ export function ServicesPage({
 
                     {canOperate && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <Select
-                          aria-label="Tipo de evidencia"
+                        <SelectMenu
+                          label="Tipo de evidencia"
                           value={uploadKind}
-                          onChange={(e) => setUploadKind(e.target.value as ServiceMediaKind)}
+                          onChange={(id) => setUploadKind(id as ServiceMediaKind)}
                           className="!w-fit"
-                        >
-                          {(Object.keys(KIND_LABELS) as ServiceMediaKind[]).map((k) => (
-                            <option key={k} value={k}>
-                              {KIND_LABELS[k]}
-                            </option>
-                          ))}
-                        </Select>
+                          options={(Object.keys(KIND_LABELS) as ServiceMediaKind[]).map((k) => ({
+                            id: k,
+                            label: KIND_LABELS[k],
+                          }))}
+                        />
                         <TextInput
                           value={uploadCaption}
                           onChange={(e) => setUploadCaption(e.target.value)}
@@ -1356,7 +1482,7 @@ export function ServicesPage({
                         <Button
                           type="button"
                           variant="secondary"
-                          size="md"
+                          size="sm"
                           disabled={uploading}
                           onClick={() => fileRef.current?.click()}
                         >
@@ -1372,7 +1498,7 @@ export function ServicesPage({
                   </section>
 
                   <section>
-                    <h3 className="text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
+                    <h3 className="text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] mb-2">
                       Actividad
                     </h3>
                     <div className="space-y-3">
@@ -1382,11 +1508,11 @@ export function ServicesPage({
                       {(detail.comments || []).map((c: ServiceCommentDto) => (
                         <div
                           key={c.id}
-                          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2.5"
+                          className="rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 px-3 py-2"
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span className="text-xs font-medium">{c.author_name}</span>
-                            <span className="text-[10px] text-[var(--text-muted)] font-mono-num">
+                            <span className="text-xs text-[var(--text-muted)] font-mono-num">
                               {formatDateTime(c.created_at)}
                             </span>
                           </div>
@@ -1407,7 +1533,7 @@ export function ServicesPage({
                       <Button
                         type="submit"
                         variant="primary"
-                        size="md"
+                        size="sm"
                         disabled={commentSaving || !commentBody.trim()}
                       >
                         Enviar
@@ -1444,52 +1570,46 @@ export function ServicesPage({
           </Field>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <Field label="Categoría">
-              <Select
+              <SelectMenu
+                label="Categoría"
+                className="w-full"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as ServiceCategory)}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_LABELS[c]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setCategory(id as ServiceCategory)}
+                options={CATEGORIES.map((c) => ({ id: c, label: CATEGORY_LABELS[c] }))}
+              />
             </Field>
             <Field label="Prioridad">
-              <Select
+              <SelectMenu
+                label="Prioridad"
+                className="w-full"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as ServicePriority)}
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {PRIORITY_LABELS[p]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setPriority(id as ServicePriority)}
+                options={PRIORITIES.map((p) => ({ id: p, label: PRIORITY_LABELS[p] }))}
+              />
             </Field>
             <Field label="Estado">
-              <Select
+              <SelectMenu
+                label="Estado"
+                className="w-full"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as ServiceStatus)}
-              >
-                {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setStatus(id as ServiceStatus)}
+                options={(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => ({
+                  id: s,
+                  label: STATUS_LABELS[s],
+                }))}
+              />
             </Field>
             <Field label="Tipo técnico">
-              <Select
+              <SelectMenu
+                label="Tipo técnico"
+                className="w-full"
                 value={serviceType}
-                onChange={(e) => setServiceType(e.target.value as ServiceType)}
-              >
-                {(Object.keys(SERVICE_TYPE_LABELS) as ServiceType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {SERVICE_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(id) => setServiceType(id as ServiceType)}
+                options={(Object.keys(SERVICE_TYPE_LABELS) as ServiceType[]).map((t) => ({
+                  id: t,
+                  label: SERVICE_TYPE_LABELS[t],
+                }))}
+              />
             </Field>
             <div className="min-w-0">
               <Field label="Área / departamento">
@@ -1521,25 +1641,31 @@ export function ServicesPage({
               />
             </Field>
             <Field label="Asignar a">
-              <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                <option value="">Sin asignar</option>
-                {operators.map((op) => (
-                  <option key={op.id} value={op.id}>
-                    {op.full_name}
-                  </option>
-                ))}
-              </Select>
+              <SelectMenu
+                label="Asignar a"
+                className="w-full"
+                value={assigneeId || 'none'}
+                onChange={(id) => setAssigneeId(id === 'none' ? '' : id)}
+                options={[
+                  { id: 'none', label: 'Sin asignar' },
+                  ...operators.map((op) => ({ id: op.id, label: op.full_name })),
+                ]}
+              />
             </Field>
             <Field label="Equipo" optional>
-              <Select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-                <option value="">Sin vincular</option>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.display_name || d.hostname}
-                    {d.ip_address ? ` (${d.ip_address})` : ''}
-                  </option>
-                ))}
-              </Select>
+              <SelectMenu
+                label="Equipo"
+                className="w-full"
+                value={deviceId || 'none'}
+                onChange={(id) => setDeviceId(id === 'none' ? '' : id)}
+                options={[
+                  { id: 'none', label: 'Sin vincular' },
+                  ...devices.map((d) => ({
+                    id: d.id,
+                    label: `${d.display_name || d.hostname}${d.ip_address ? ` (${d.ip_address})` : ''}`,
+                  })),
+                ]}
+              />
             </Field>
             <Field label="Técnico / realizador">
               <TextInput
@@ -1567,10 +1693,10 @@ export function ServicesPage({
             )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setFormOpen(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setFormOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md" disabled={saving}>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>
               {saving ? 'Guardando…' : editing ? 'Guardar' : 'Crear'}
             </Button>
           </div>
@@ -1599,7 +1725,7 @@ export function ServicesPage({
                   KIND_LABELS[lightboxItem.kind] ||
                   'Evidencia'}
               </div>
-              <div className="text-[11px] text-zinc-400">
+              <div className="text-xs text-zinc-400">
                 {lightboxIndex + 1} / {detailMedia.length}
                 {lightboxItem.kind ? ` · ${KIND_LABELS[lightboxItem.kind] || lightboxItem.kind}` : ''}
               </div>
@@ -1677,14 +1803,14 @@ export function ServicesPage({
           </div>
         </div>
       )}
-    </div>
+    </PageRoot>
   );
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)] mb-0.5">
+      <div className="text-xs uppercase tracking-[0.1em] text-[var(--text-muted)] mb-0.5">
         {label}
       </div>
       <div className="text-[var(--text-primary)]">{value}</div>

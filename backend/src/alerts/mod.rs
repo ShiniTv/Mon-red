@@ -1,5 +1,5 @@
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::crypto::mask_json_secrets;
 use crate::error::{AppError, AppResult};
 use crate::state::{AppState, RealtimeEvent};
@@ -1038,8 +1038,12 @@ pub async fn test_alert_channel(
     .await?
     .ok_or_else(|| AppError::NotFound("Canal no encontrado".into()))?;
 
-    let org = &state.config.server.organization_name;
-    let subject = format!("[MON-RED] Alerta de prueba — {org}");
+    let org = crate::company::effective_organization_name(
+        &state.pool,
+        &state.config.server.organization_name,
+    )
+    .await;
+    let subject = format!("[BUHO] Alerta de prueba — {org}");
     let body = format!(
         "Prueba de notificación enviada por {} a las {} UTC.\nSi recibes este mensaje, el canal '{}' está operativo.",
         actor.full_name,
@@ -1813,8 +1817,12 @@ pub async fn dispatch_incident_notifications(
 
     let sev_rank = criticality_rank(severity);
     let now = Utc::now().to_rfc3339();
-    let org = &state.config.server.organization_name;
-    let html_body = build_html_alert(subject, body, severity, org);
+    let org = crate::company::effective_organization_name(
+        &state.pool,
+        &state.config.server.organization_name,
+    )
+    .await;
+    let html_body = build_html_alert(subject, body, severity, &org);
 
     for ch in channels {
         let ch_policies: Vec<&AlertPolicyRow> = policies
@@ -2087,8 +2095,12 @@ async fn process_escalations(state: &AppState) {
                 "El incidente en '{}' ({}) lleva {} minutos ABIERTO sin acuse de recibo.\nSeveridad: {}\nRequiere atención inmediata.",
                 inc.device_name, inc.device_ip, elapsed_min, inc.severity
             );
-            let org = &state.config.server.organization_name;
-            let html = build_html_alert(&subject, &body, "critical", org);
+            let org = crate::company::effective_organization_name(
+                &state.pool,
+                &state.config.server.organization_name,
+            )
+            .await;
+            let html = build_html_alert(&subject, &body, "critical", &org);
 
             for ch in &esc_channels {
                 if criticality_rank(&inc.severity) >= criticality_rank(&ch.min_criticality) {

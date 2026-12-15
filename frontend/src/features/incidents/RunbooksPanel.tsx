@@ -3,7 +3,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { DeviceType, RunbookDto, RunbookStep } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { TextInput, TextTextarea } from '../../components/ui/Field';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Modal } from '../../components/ui/Primitives';
 
 const INCIDENT_TYPES = [
@@ -148,7 +149,7 @@ export function RunbooksPanel({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-medium">{row.name}</h3>
-                <p className="text-[11px] font-mono-num text-[var(--text-muted)] mt-0.5">
+                <p className="text-xs font-mono-num text-[var(--text-muted)] mt-0.5">
                   {labelOf(INCIDENT_TYPES, row.incident_type)} · {labelOf(DEVICE_TYPES, row.device_type)}
                   {row.is_builtin ? ' · de fábrica' : ''}
                   {row.is_enabled ? '' : ' · desactivado'}
@@ -166,7 +167,7 @@ export function RunbooksPanel({
                       size="md"
                       onClick={() => remove(row)}
                       aria-label="Eliminar procedimiento"
-                      className="w-11 md:w-8 shrink-0"
+                      className="w-11 md:w-7 shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -208,20 +209,26 @@ export function RunbooksPanel({
             onChange={(e) => setName(e.target.value)}
             placeholder="Nombre" aria-label="Nombre" />
           <div className="grid grid-cols-2 gap-2">
-            <Select value={incidentType} onChange={(e) => setIncidentType(e.target.value)} aria-label="Tipo de incidente">
-              {INCIDENT_TYPES.map((t) => (
-                <option key={t.id || 'any-inc'} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </Select>
-            <Select value={deviceType} onChange={(e) => setDeviceType(e.target.value)} aria-label="Tipo de equipo">
-              {DEVICE_TYPES.map((t) => (
-                <option key={t.id || 'any-dev'} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </Select>
+            <SelectMenu
+              label="Tipo de incidente"
+              className="w-full"
+              value={incidentType || 'none'}
+              onChange={(id) => setIncidentType(id === 'none' ? '' : id)}
+              options={INCIDENT_TYPES.map((t) => ({
+                id: t.id || 'none',
+                label: t.label,
+              }))}
+            />
+            <SelectMenu
+              label="Tipo de equipo"
+              className="w-full"
+              value={deviceType || 'none'}
+              onChange={(id) => setDeviceType(id === 'none' ? '' : id)}
+              options={DEVICE_TYPES.map((t) => ({
+                id: t.id || 'none',
+                label: t.label,
+              }))}
+            />
           </div>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />

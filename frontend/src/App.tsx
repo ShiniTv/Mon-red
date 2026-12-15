@@ -92,14 +92,11 @@ import {
 } from './utils/alerts';
 import {
   defaultSectionForEnv,
-  sectionAllowedByLicense,
   sectionsForEnv,
   type AppEnv,
   type NavSection,
 } from './nav';
 import type { DeviceFormPrefill } from './features/devices/DeviceFormModal';
-import type { LicensePublicView } from './types';
-
 const AuthScreen = lazy(() =>
   import('./features/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
 );
@@ -268,7 +265,6 @@ export function App() {
   const [productName, setProductName] = useState('MON-RED');
   const [hasSystemLogo, setHasSystemLogo] = useState(false);
   const [systemLogoVer, setSystemLogoVer] = useState<string | null>(null);
-  const [license, setLicense] = useState<LicensePublicView | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
 
   const [appEnv, setAppEnv] = useState<AppEnv>(() => readStoredAppEnv());
@@ -451,7 +447,6 @@ export function App() {
         setProductName(res.product_name?.trim() || 'MON-RED');
         setHasSystemLogo(Boolean(res.has_system_logo));
         setUser(res.user);
-        if (res.license) setLicense(res.license);
       })
       .finally(() => setAuthLoading(false));
   }, []);
@@ -808,21 +803,11 @@ export function App() {
     { id: 'settings', label: 'Sistema', icon: Settings },
   ];
 
-  const canSeeSection = (id: NavSection) =>
-    sectionVisible(user, id) && sectionAllowedByLicense(id, license?.features);
+  const canSeeSection = (id: NavSection) => sectionVisible(user, id);
   const allowedSections = sectionsForEnv(appEnv).filter(canSeeSection);
   const navItems = allNavItems.filter(
     (item) => allowedSections.includes(item.id) && canSeeSection(item.id)
   );
-  const licenseBanner =
-    license &&
-    (license.status === 'grace' ||
-      license.status === 'expired' ||
-      license.status === 'missing' ||
-      license.status === 'invalid' ||
-      license.status === 'clock_skew')
-      ? license.message
-      : null;
 
   function EnvSwitcher({ variant = 'full' }: { variant?: 'full' | 'rail' }) {
     if (variant === 'rail') {
@@ -918,11 +903,11 @@ export function App() {
           tvMode ? 'hidden' : 'hidden md:flex'
         } flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] no-print`}
       >
-        <div className="sidebar-header h-12 border-b border-[var(--border-hairline)]">
+        <div className="sidebar-header">
           <button
             type="button"
             onClick={() => setSidebarCollapsed((c) => !c)}
-            className="sidebar-icon-slot hover:opacity-90 cursor-pointer overflow-hidden"
+            className="sidebar-icon-slot hover:opacity-90 cursor-pointer relative"
             title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú (Ctrl+B)'}
             aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}
             aria-expanded={!sidebarCollapsed}
@@ -932,12 +917,11 @@ export function App() {
               animated={false}
               title={productName}
               src={systemMarkSrc}
-              className="rounded-[var(--radius-control)]"
             />
             <span
               title={sseConnected ? 'Conectado (SSE)' : 'Reconectando…'}
-              className={`sidebar-rail-only absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full ${
-                sseConnected ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
+              className={`sidebar-rail-only absolute -bottom-0.5 -right-0.5 z-10 w-2 h-2 rounded-full ring-2 ring-[var(--bg-surface)] ${
+                sseConnected ? 'bg-[var(--status-ok-fg)]' : 'bg-[var(--status-warn-fg)] animate-pulse'
               }`}
             />
           </button>
@@ -951,11 +935,6 @@ export function App() {
           >
             <div className="text-base font-semibold tracking-tight leading-none truncate">{productName}</div>
             <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">{orgName}</div>
-            {license?.licensed_to && license.licensed_to !== orgName && (
-              <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
-                Licenciado a: {license.licensed_to}
-              </div>
-            )}
           </button>
           <span
             title={sseConnected ? 'Conectado en tiempo real (SSE)' : 'Reconectando...'}
@@ -1012,11 +991,9 @@ export function App() {
                   }
                   navigateSection(item.id);
                 }}
-                className={`sidebar-nav-item w-full h-8 rounded-md text-sm font-medium flex items-center gap-1.5 cursor-pointer ${
-                  active
-                    ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/60 hover:text-[var(--text-primary)]'
-                }`}
+                data-active={active}
+                aria-current={active ? 'page' : undefined}
+                className="sidebar-nav-item w-full h-8 text-sm font-medium flex items-center gap-1.5 cursor-pointer"
               >
                 <span className="sidebar-icon-slot">
                   <Icon className="w-3.5 h-3.5 opacity-90" />
@@ -1043,121 +1020,142 @@ export function App() {
           })}
         </nav>
 
-        <div className="sidebar-footer border-t border-[var(--border-hairline)] py-1.5 space-y-1 flex flex-col">
-          <div className="sidebar-expanded-only space-y-2 px-0.5 pt-1">
-            <div className="flex items-center justify-between gap-1">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="flex-1"
+        <div
+          className="sidebar-footer border-t border-[var(--border-hairline)] py-1.5 flex flex-col"
+        >
+          <div
+            className="sidebar-crossfade w-full"
+            style={{ height: sidebarCollapsed ? '8.5rem' : '5.25rem' }}
+          >
+            <div
+              className="sidebar-crossfade-panel space-y-2 px-0.5 pt-1"
+              data-active={sidebarCollapsed ? 'false' : 'true'}
+              aria-hidden={sidebarCollapsed}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setSoundEnabled((s) => !s)}
+                  tabIndex={sidebarCollapsed ? -1 : 0}
+                  title={
+                    soundEnabled
+                      ? 'Alarma sonora activa (clic para silenciar)'
+                      : 'Alarma sonora silenciada'
+                  }
+                >
+                  <MorphIconToggle
+                    icon={soundEnabled ? Volume2Icon : VolumeXIcon}
+                    size={12}
+                    className={soundEnabled ? 'text-[var(--status-ok-fg)]' : 'text-[var(--text-muted)]'}
+                  />
+                  {soundEnabled ? 'Audio ON' : 'Silencio'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="flex-1"
+                  onClick={handleEnableNotifications}
+                  tabIndex={sidebarCollapsed ? -1 : 0}
+                  title="Notificaciones de escritorio"
+                >
+                  <MorphIconToggle
+                    icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
+                    size={12}
+                    className={
+                      notifPermission === 'granted'
+                        ? 'text-[var(--status-ok-fg)]'
+                        : 'text-[var(--text-muted)]'
+                    }
+                  />
+                  {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
+                </Button>
+              </div>
+              <div className="flex items-center justify-between gap-2 px-1 min-w-0">
+                <div className="min-w-0 flex-1 overflow-hidden">
+                  <div className="text-xs font-medium truncate" title={user.full_name}>
+                    {user.full_name}
+                  </div>
+                  <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] truncate">
+                    {user.role}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <IconButton
+                    label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                    onClick={() => setDark((d) => !d)}
+                    tabIndex={sidebarCollapsed ? -1 : 0}
+                  >
+                    <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
+                  </IconButton>
+                  <IconButton
+                    label="Cerrar sesión"
+                    onClick={handleLogout}
+                    tabIndex={sidebarCollapsed ? -1 : 0}
+                    className="hover:text-[var(--status-danger-fg)]"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </IconButton>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="sidebar-crossfade-panel flex flex-col items-center gap-0.5"
+              data-active={sidebarCollapsed ? 'true' : 'false'}
+              aria-hidden={!sidebarCollapsed}
+            >
+              <IconButton
+                label={soundEnabled ? 'Silenciar alarma' : 'Activar alarma'}
                 onClick={() => setSoundEnabled((s) => !s)}
-                title={
-                  soundEnabled
-                    ? 'Alarma sonora activa (clic para silenciar)'
-                    : 'Alarma sonora silenciada'
-                }
+                tabIndex={sidebarCollapsed ? 0 : -1}
               >
                 <MorphIconToggle
                   icon={soundEnabled ? Volume2Icon : VolumeXIcon}
-                  size={12}
-                  className={soundEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'}
+                  size={14}
+                  className={soundEnabled ? 'text-[var(--status-ok-fg)]' : 'text-[var(--text-muted)]'}
                 />
-                {soundEnabled ? 'Audio ON' : 'Silencio'}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="flex-1"
+              </IconButton>
+              <IconButton
+                label="Notificaciones de escritorio"
                 onClick={handleEnableNotifications}
-                title="Notificaciones de escritorio"
+                tabIndex={sidebarCollapsed ? 0 : -1}
               >
                 <MorphIconToggle
                   icon={notifPermission === 'granted' ? BellIcon : BellOffIcon}
-                  size={12}
+                  size={14}
                   className={
                     notifPermission === 'granted'
-                      ? 'text-emerald-500'
+                      ? 'text-[var(--status-ok-fg)]'
                       : 'text-[var(--text-muted)]'
                   }
                 />
-                {notifPermission === 'granted' ? 'Notif ON' : 'Alertas PC'}
-              </Button>
+              </IconButton>
+              <IconButton
+                label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                onClick={() => setDark((d) => !d)}
+                tabIndex={sidebarCollapsed ? 0 : -1}
+              >
+                <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
+              </IconButton>
+              <IconButton
+                label="Cerrar sesión"
+                onClick={handleLogout}
+                tabIndex={sidebarCollapsed ? 0 : -1}
+                className="hover:text-[var(--status-danger-fg)]"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </IconButton>
             </div>
-            <div className="flex items-center justify-between gap-2 px-1 min-w-0">
-              <div className="min-w-0 flex-1 overflow-hidden">
-                <div className="text-xs font-medium truncate" title={user.full_name}>
-                  {user.full_name}
-                </div>
-                <div className="text-xs uppercase tracking-wider text-[var(--text-muted)] truncate">
-                  {user.role}
-                </div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <IconButton
-                  label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-                  onClick={() => setDark((d) => !d)}
-                >
-                  <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
-                </IconButton>
-                <IconButton
-                  label="Cerrar sesión"
-                  onClick={handleLogout}
-                  className="hover:text-[var(--status-danger-fg)]"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </IconButton>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className={`flex flex-col items-center gap-0.5 ${
-              sidebarCollapsed ? 'opacity-100' : 'opacity-0 max-h-0 overflow-hidden pointer-events-none'
-            } transition-[opacity,max-height] duration-200`}
-            aria-hidden={!sidebarCollapsed}
-          >
-            <IconButton
-              label={soundEnabled ? 'Silenciar alarma' : 'Activar alarma'}
-              onClick={() => setSoundEnabled((s) => !s)}
-              tabIndex={sidebarCollapsed ? 0 : -1}
-            >
-              <MorphIconToggle
-                icon={soundEnabled ? Volume2Icon : VolumeXIcon}
-                size={14}
-                className={soundEnabled ? 'text-[var(--status-ok-fg)]' : 'text-[var(--text-muted)]'}
-              />
-            </IconButton>
-            <IconButton
-              label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-              onClick={() => setDark((d) => !d)}
-              tabIndex={sidebarCollapsed ? 0 : -1}
-            >
-              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
-            </IconButton>
-            <IconButton
-              label="Cerrar sesión"
-              onClick={handleLogout}
-              tabIndex={sidebarCollapsed ? 0 : -1}
-              className="hover:text-[var(--status-danger-fg)]"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </IconButton>
           </div>
         </div>
       </aside>
 
       {/* Main Content — relative so the phone dock can float over scroll content */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative">
-        {licenseBanner && (
-          <div className="bg-[var(--status-warn-bg)] border-b border-[var(--status-warn-border)] text-[var(--text-primary)] px-3 py-1.5 md:px-4 text-[length:var(--type-label)] no-print">
-            <span className="font-medium">Licencia:</span> {licenseBanner}
-            {license?.status !== 'valid' && (
-              <span className="text-[var(--text-muted)]"> · Configuración → Licencia</span>
-            )}
-          </div>
-        )}
         {/* Persistent Critical Alert Banner — status tokens; one compact phone row */}
         {criticalOpen.length > 0 && !bannerDismissed && section !== 'noc' && (
           <div className="bg-[var(--status-danger-bg)] border-b border-[var(--status-danger-border)] text-[var(--text-primary)] px-3 py-1.5 md:px-4 text-[length:var(--type-label)] flex items-center justify-between gap-2 no-print">
@@ -1202,36 +1200,38 @@ export function App() {
           </div>
         )}
 
-        {/* Phone top bar — section label (pages must hide PageHeader on phone) */}
+        {/* Phone nav bar — Apple HIG; section title (pages hide PageHeader on phone) */}
         {!tvMode && (
-          <header className="md:hidden phone-topbar shrink-0 no-print flex items-center justify-between gap-2 px-3 h-11 min-h-11 pt-[max(0px,env(safe-area-inset-top))]">
-            <button
-              type="button"
-              onClick={() => navigateSection(defaultSectionForEnv(appEnv))}
-              className="flex items-center gap-2 min-w-0 min-h-11 text-left cursor-pointer rounded-[var(--radius-control)] touch-manipulation"
-              title="Ir al inicio"
-              aria-label="Ir al inicio"
-            >
-              <BuhoMark
-                size={32}
-                animated={false}
-                title={productName}
-                src={systemMarkSrc}
-                className="shrink-0 rounded-[var(--radius-control)]"
-              />
-              <span className="min-w-0 text-[length:var(--type-label)] font-semibold tracking-tight truncate leading-none">
-                {navItems.find((i) => i.id === section)?.label ?? productName}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              className="phone-icon-btn shrink-0"
-              title="Tema"
-              aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            >
-              <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={18} />
-            </button>
+          <header className="md:hidden phone-topbar shrink-0 no-print">
+            <div className="phone-topbar-inner">
+              <button
+                type="button"
+                onClick={() => navigateSection(defaultSectionForEnv(appEnv))}
+                className="phone-topbar-leading"
+                title="Ir al inicio"
+                aria-label="Ir al inicio"
+              >
+                <BuhoMark
+                  size={28}
+                  animated={false}
+                  title={productName}
+                  src={systemMarkSrc}
+                  className="shrink-0"
+                />
+                <span className="phone-topbar-title">
+                  {navItems.find((i) => i.id === section)?.label ?? productName}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDark((d) => !d)}
+                className="phone-topbar-action"
+                title="Tema"
+                aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              >
+                <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={16} />
+              </button>
+            </div>
           </header>
         )}
 
@@ -1244,14 +1244,14 @@ export function App() {
             />
             <aside className="absolute inset-y-0 left-0 w-[min(280px,86vw)] bg-[var(--bg-surface)] border-r border-[var(--border-hairline)] flex flex-col shadow-xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
               {/* Header — same density as phone topbar */}
-              <div className="h-12 px-2.5 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] shrink-0">
+              <div className="chrome-icon-bar px-2.5 flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <BuhoMark
                     size={32}
                     animated={false}
                     title={productName}
                     src={systemMarkSrc}
-                    className="shrink-0 rounded-[var(--radius-control)]"
+                    className="shrink-0"
                   />
                   <div className="min-w-0 leading-none">
                     <div className="text-[length:var(--type-label)] font-semibold truncate">{productName}</div>
@@ -1614,18 +1614,16 @@ export function App() {
                   setHasSystemLogo(has);
                   setSystemLogoVer(ver);
                 }}
-                onLicenseChange={setLicense}
-                licensedTo={license?.licensed_to ?? null}
               />
             </div>
           )}
           </Suspense>
         </main>
 
-        {/* Phone dock — overlays content (absolute); Más opens sections drawer */}
+        {/* Phone tab bar — Apple HIG; Más opens sections list */}
         {!tvMode && (
           <div className="md:hidden phone-dock no-print">
-            <nav className="phone-tabbar flex items-stretch" aria-label="Navegación principal">
+            <nav className="phone-tabbar" aria-label="Navegación principal" role="tablist">
               {primaryTabs.map((id) => {
                 const meta = tabMeta[id];
                 if (!meta) return null;
@@ -1635,6 +1633,8 @@ export function App() {
                   <button
                     key={id}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     data-active={active}
                     onClick={() => {
                       if (id === 'services' || id === 'ticketsDashboard') {
@@ -1642,23 +1642,23 @@ export function App() {
                       }
                       navigateSection(id);
                     }}
-                    className="phone-tab flex-1 min-h-[2.75rem] flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation py-0.5"
+                    className="phone-tab"
                   >
-                    <Icon
-                      className={`w-4 h-4 ${active ? 'opacity-100' : 'opacity-80'}`}
-                    />
+                    <Icon className="phone-tab-icon" aria-hidden />
                     <span className="phone-tab-label">{meta.label}</span>
                   </button>
                 );
               })}
               <button
                 type="button"
+                role="tab"
+                aria-selected={mobileNavOpen || !primaryTabs.includes(section)}
                 data-active={mobileNavOpen || !primaryTabs.includes(section)}
                 onClick={() => setMobileNavOpen(true)}
-                className="phone-tab flex-1 min-h-[2.75rem] flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation py-0.5"
+                className="phone-tab"
                 aria-label="Más secciones"
               >
-                <MoreHorizontal className="w-[1.125rem] h-[1.125rem]" />
+                <MoreHorizontal className="phone-tab-icon" aria-hidden />
                 <span className="phone-tab-label">Más</span>
               </button>
             </nav>

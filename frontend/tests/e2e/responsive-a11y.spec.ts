@@ -101,6 +101,29 @@ test.describe('Responsive & a11y', () => {
     ).toEqual([]);
   });
 
+  test('reduced-motion: page-enter animations disabled', async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForSelector('button, input, [role="button"]', { timeout: 30_000 });
+
+    const animated = await page.evaluate(() => {
+      const nodes = Array.from(
+        document.querySelectorAll('.page-enter, .page-situation, .signal-strip-item, .overview-hero')
+      );
+      return nodes.map((el) => {
+        const anim = window.getComputedStyle(el).animationName;
+        return { anim };
+      });
+    });
+    for (const n of animated) {
+      expect(
+        !n.anim || n.anim === 'none',
+        `Expected no page-enter animation under reduced-motion (${testInfo.project.name}), got ${n.anim}`
+      ).toBe(true);
+    }
+  });
+
   test('public report mode: no overflow and phone touch targets', async ({ page }, testInfo) => {
     await page.goto('/?mode=report');
     await page.waitForLoadState('domcontentloaded');

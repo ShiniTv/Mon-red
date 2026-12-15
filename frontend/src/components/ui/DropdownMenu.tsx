@@ -12,7 +12,7 @@ export type DropdownItem = {
 };
 
 /**
- * Simple action menu. Prefer native Select for form fields;
+ * Simple action menu. Prefer SelectMenu for value pickers;
  * use DropdownMenu for overflow actions (⋯).
  */
 export function DropdownMenu({
@@ -77,7 +77,7 @@ export function DropdownMenu({
           }`}
         >
           {items.map((item) => {
-            const itemClass = `w-full text-left px-3 min-h-11 md:min-h-8 text-[var(--text-label)] font-medium cursor-pointer touch-manipulation inline-flex items-center disabled:opacity-40 ${
+            const itemClass = `w-full text-left px-3 min-h-11 md:min-h-7 text-[length:var(--type-label)] font-medium cursor-pointer touch-manipulation inline-flex items-center disabled:opacity-40 ${
               item.danger
                 ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]'
                 : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'

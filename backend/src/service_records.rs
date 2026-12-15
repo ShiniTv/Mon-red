@@ -1,6 +1,6 @@
 use crate::alerts::dispatch_incident_notifications;
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::sla::{self, service_minutes_for};
 use crate::state::AppState;

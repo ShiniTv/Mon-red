@@ -21,35 +21,56 @@ import type {
   ScanSnapshotRow,
   SnapshotDiff,
 } from '../../types';
-import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput } from '../../components/ui/Field';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Field, TextInput } from '../../components/ui/Field';
 import {
   CriticalityBadge,
   DeviceTypeBadge,
   formatDateTime,
   Modal,
 } from '../../components/ui/Primitives';
+import { PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
 import {
   DataCard,
   DataList,
+  DataRow,
+  DataTableSurface,
   FilterSheet,
   FilterTriggerButton,
+  KpiStat,
+  OperateRow,
   PageHeader,
+  PanelShell,
   SegmentedTabs,
 } from '../../components/ui/ResponsiveData';
+import { WorkbenchGrid } from '../../components/ui/WorkbenchGrid';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import type { DeviceFormPrefill } from '../devices/DeviceFormModal';
 import {
   clearLastScanResult,
   loadLastScanCidr,
   loadLastScanResult,
   loadOnlyUnregistered,
+  loadScanTab,
   reconcileScanWithInventory,
   saveLastScanCidr,
   saveLastScanResult,
   saveOnlyUnregistered,
+  saveScanTab,
 } from './scanSession';
 
 type Tab = 'manual' | 'findings' | 'schedules';
+
+function initialScannerTab(): Tab {
+  const savedResult = loadLastScanResult();
+  const savedTab = loadScanTab('manual');
+  // Prefer showing host list when a scan is still stored
+  if (savedResult && savedResult.active_hosts.length > 0 && savedTab !== 'findings') {
+    return 'manual';
+  }
+  return savedTab;
+}
 
 export function ScannerPage({
   devices,
@@ -66,7 +87,7 @@ export function ScannerPage({
   onSelectDevice: (id: string) => void;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
 }) {
-  const [tab, setTab] = useState<Tab>('manual');
+  const [tab, setTab] = useState<Tab>(() => initialScannerTab());
   const [cidr, setCidr] = useState(() => loadLastScanCidr('192.168.1.0/24'));
   const [defaults, setDefaults] = useState<string[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -75,7 +96,7 @@ export function ScannerPage({
   const [hostSearch, setHostSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<DeviceType | 'all'>('all');
   const [portFilter, setPortFilter] = useState('');
-  const [scanFormExpanded, setScanFormExpanded] = useState(true);
+  const [scanFormExpanded, setScanFormExpanded] = useState(() => !loadLastScanResult());
 
   const [findings, setFindings] = useState<NetworkFindingRow[]>([]);
   const [findingFilter, setFindingFilter] = useState<'open' | 'acknowledged' | 'resolved' | 'all'>(
@@ -125,6 +146,10 @@ export function ScannerPage({
       return next;
     });
   }, [devices]);
+
+  useEffect(() => {
+    if (result) setScanFormExpanded(false);
+  }, [result]);
 
   // Si se adoptó un rogue_host, cerrar el hallazgo abierto de esa IP.
   useEffect(() => {
@@ -180,6 +205,10 @@ export function ScannerPage({
     loadAuditData();
   }, [tab, findingFilter]);
 
+  useEffect(() => {
+    saveScanTab(tab);
+  }, [tab]);
+
   async function handleScan(e: React.FormEvent) {
     e.preventDefault();
     if (!canOperate) return;
@@ -197,6 +226,8 @@ export function ScannerPage({
       setResult(res);
       saveLastScanResult(res);
       saveLastScanCidr(target);
+      setTab('manual');
+      setScanFormExpanded(false);
       onToast(
         `Escaneo completado: ${res.active_hosts.length} activos · ${res.rogue_count} intruso(s) · ${res.changes_detected} cambio(s)`,
         res.rogue_count > 0 || res.changes_detected > 0 ? 'error' : 'success'
@@ -308,12 +339,46 @@ export function ScannerPage({
     });
   }, [result, onlyUnregistered, hostSearch, typeFilter, portFilter]);
 
+  const fillManualWorkbench = tab === 'manual' && Boolean(result);
+
   return (
-    <div className="h-full min-h-0 flex flex-col gap-2.5 sm:gap-3">
-      <PageHeader
-        title="Auditoría y Descubrimiento de Red"
-        titleMobile="Descubrimiento"
-        subtitle="Escaneo de IP, CIDR o rango · OUI, banners, intrusos, cambios de MAC y puertos no autorizados."
+    <PageRoot>
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Auditoría y Descubrimiento de Red"
+          titleMobile="Descubrimiento"
+          subtitle="Escaneo de IP, CIDR o rango · OUI, banners, intrusos, cambios de MAC y puertos no autorizados."
+        />
+      </div>
+
+      <PageSituation
+        variant="strip"
+        eyebrow="Descubrimiento"
+        title={result ? 'Último escaneo' : 'Sin escaneos'}
+        detail={
+          result
+            ? `${result.cidr} · ${result.active_hosts.length}/${result.scanned_hosts} activos · ${(result.duration_ms / 1000).toFixed(1)} s`
+            : 'Introduce IP, CIDR o rango para auditar la red local.'
+        }
+        chips={[
+          {
+            label: 'Hallazgos',
+            value: openFindingsCount,
+            tone: openFindingsCount > 0 ? 'warn' : 'ok',
+            onClick: openFindingsCount > 0 ? () => setTab('findings') : undefined,
+          },
+          {
+            label: 'Sin registrar',
+            value: unregisteredCount,
+            tone: unregisteredCount > 0 ? 'warn' : 'neutral',
+          },
+          {
+            label: 'Programadas',
+            value: schedules.length,
+            tone: 'neutral',
+            onClick: schedules.length > 0 ? () => setTab('schedules') : undefined,
+          },
+        ]}
       />
 
       {/* Tabs */}
@@ -338,12 +403,22 @@ export function ScannerPage({
 
       {/* TAB 1: MANUAL SCAN */}
       {tab === 'manual' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-2.5 sm:gap-3">
-          <form onSubmit={handleScan} className="shrink-0 surface-card rounded-xl sm:rounded-2xl p-3 sm:p-4 space-y-2.5">
+        <WorkbenchGrid layout="full" fill={fillManualWorkbench}>
+          <div
+            className={`min-w-0 flex flex-col gap-2 md:gap-2.5 ${
+              fillManualWorkbench ? 'flex-1 min-h-0 md:flex-1 md:min-h-0' : ''
+            }`}
+          >
+          <form
+            onSubmit={handleScan}
+            className={`shrink-0 surface-card rounded-[var(--radius-panel)] p-3 space-y-2 ${
+              result && !scanFormExpanded ? 'max-md:py-2' : ''
+            }`}
+          >
             <div className="flex flex-wrap items-end gap-2">
               <Field
                 label="IP, subred CIDR o rango"
-                className="flex-1 min-w-[160px] [&_label]:max-sm:!sr-only"
+                className="flex-1 min-w-[160px] [&_label]:max-md:!sr-only"
               >
                 <TextInput
                   required
@@ -354,15 +429,15 @@ export function ScannerPage({
                   className="font-mono-num"
                 />
               </Field>
-              <Button type="submit" variant="primary" size="md" disabled={!canOperate || scanning}>
+              <Button type="submit" variant="primary" size="sm" disabled={!canOperate || scanning}>
                 <Radar className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
                 {scanning ? 'Escaneando...' : 'Escanear'}
               </Button>
               <Button
                 type="button"
                 variant="secondary"
-                size="md"
-                className="w-11 px-0 sm:hidden"
+                size="sm"
+                className="w-11 px-0 md:hidden"
                 onClick={() => setScanFormExpanded((v) => !v)}
                 title={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
                 aria-label={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
@@ -372,42 +447,50 @@ export function ScannerPage({
             </div>
 
             <p
-              className={`text-[10px] sm:text-[11px] text-[var(--text-muted)] ${
+              className={`text-[length:var(--type-caption)] text-[var(--text-muted)] ${
                 scanFormExpanded ? 'block' : 'hidden'
-              } sm:block`}
+              } md:block`}
             >
-              Para sondear un host concreto escribe solo su IP (ej. <span className="font-mono-num">192.168.1.50</span>).
-              También acepta CIDR y rangos <span className="font-mono-num">IP_INICIO-IP_FIN</span>.
+              Para sondear un host concreto escribe solo su IP (ej.{' '}
+              <span className="font-mono-num">192.168.1.50</span>). También acepta CIDR y rangos{' '}
+              <span className="font-mono-num">IP_INICIO-IP_FIN</span>.
             </p>
 
             {defaults.length > 0 && (
               <div
-                className={`items-center gap-2 flex-wrap ${
+                className={`items-center gap-1.5 flex-wrap ${
                   scanFormExpanded ? 'flex' : 'hidden'
-                } sm:flex`}
+                } md:flex`}
               >
-                <span className="text-[10px] sm:text-[11px] text-[var(--text-muted)]">Sugeridas:</span>
+                <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] shrink-0">
+                  Sugeridas:
+                </span>
                 {defaults.map((sub) => (
-                  <button
+                  <Button
                     key={sub}
                     type="button"
+                    variant={cidr === sub ? 'primary' : 'secondary'}
+                    size="sm"
                     onClick={() => setCidr(sub)}
-                    className="text-[10px] sm:text-[11px] font-mono-num px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
+                    className="font-mono-num"
                   >
                     {sub}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
           </form>
 
           {result ? (
-            <div className="surface-card rounded-xl sm:rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
-              <div className="shrink-0 px-3 sm:px-5 py-2 sm:py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs flex-wrap min-w-0">
-                  <span className="font-semibold font-mono-num truncate max-w-[40vw] sm:max-w-none">{result.cidr}</span>
+            <div className="surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-0 flex flex-col">
+              <div className="shrink-0 px-3 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[length:var(--type-caption)] flex-wrap min-w-0">
+                  <span className="font-semibold font-mono-num truncate max-w-[40vw] md:max-w-none">
+                    {result.cidr}
+                  </span>
                   <span className="text-[var(--text-muted)]">
-                    {result.active_hosts.length}/{result.scanned_hosts} · {(result.duration_ms / 1000).toFixed(1)}s
+                    {result.active_hosts.length}/{result.scanned_hosts} ·{' '}
+                    {(result.duration_ms / 1000).toFixed(1)}s
                   </span>
                   {unregisteredCount > 0 && (
                     <span className="status-chip status-chip-warn">
@@ -420,8 +503,8 @@ export function ScannerPage({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <label className="inline-flex items-center gap-2 text-[length:var(--type-label)] text-[var(--text-secondary)] cursor-pointer h-11 md:h-7">
                     <input
                       type="checkbox"
                       checked={onlyUnregistered}
@@ -433,19 +516,21 @@ export function ScannerPage({
                     />
                     Solo no registrados
                   </label>
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={handleClearResults}
-                    className="h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-rose-500 border border-[var(--border-hairline)] cursor-pointer"
                     title="Quita la lista de este escaneo. No borra hallazgos ni equipos del inventario."
+                    className="hover:text-[var(--status-danger-fg)]"
                   >
                     <Eraser className="w-3.5 h-3.5" />
                     Vaciar lista
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <div className="shrink-0 px-3 sm:px-5 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40">
+              <div className="shrink-0 px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40">
                 <div className="flex md:hidden items-center gap-2">
                   <div className="relative flex-1 min-w-0">
                     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -498,19 +583,15 @@ export function ScannerPage({
                       </button>
                     )}
                   </div>
-                  <Select
-                    aria-label="Tipo"
+                  <SelectMenu
+                    label="Tipo"
                     value={typeFilter}
-                    onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
-                    className="!w-fit min-w-[140px]"
-                  >
-                    <option value="all">Todos los tipos</option>
-                    {discoveredTypes.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(id) => setTypeFilter(id as DeviceType | 'all')}
+                    options={[
+                      { id: 'all', label: 'Todos los tipos' },
+                      ...discoveredTypes.map((t) => ({ id: t, label: t })),
+                    ]}
+                  />
                   <TextInput
                     aria-label="Puerto"
                     inputMode="numeric"
@@ -519,16 +600,16 @@ export function ScannerPage({
                     placeholder="Puerto (ej. 445)"
                     className="!w-28 font-mono-num"
                   />
-                  <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                  <span className="text-xs text-[var(--text-muted)] whitespace-nowrap">
                     Mostrando {hosts.length} de {result.active_hosts.length}
                   </span>
                 </div>
               </div>
 
-              {/* Mobile host cards */}
-              <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain p-3">
+              {/* Phone: compact host cards */}
+              <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain p-2">
                 {hosts.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+                  <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
                     Ningún equipo coincide con la búsqueda o filtros.
                   </div>
                 ) : (
@@ -536,44 +617,47 @@ export function ScannerPage({
                     {hosts.map((h) => (
                       <DataCard key={h.ip_address}>
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="font-mono-num font-medium text-[13px]">{h.ip_address}</div>
-                            <div className="text-[11px] text-[var(--text-muted)] truncate">
-                              {h.hostname || 'Sin DNS inverso'}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="font-mono-num font-semibold text-[length:var(--type-body)]">
+                              {h.ip_address}
                             </div>
-                            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                            <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)] truncate">
+                              {h.hostname || 'Sin DNS inverso'}
+                              {' · '}
+                              {h.latency_ms != null ? `${h.latency_ms.toFixed(1)} ms` : '—'}
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
                               <DeviceTypeBadge type={h.guessed_type} />
-                              <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-                                {h.latency_ms != null ? `${h.latency_ms.toFixed(1)} ms` : '—'}
+                              <span className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)] truncate">
+                                {h.mac_address || '—'}
+                                {h.vendor ? ` · ${h.vendor}` : ''}
                               </span>
                             </div>
-                            <div className="mt-1 text-[11px] font-mono-num text-[var(--text-muted)] truncate">
-                              {h.mac_address || '—'}
-                              {h.vendor ? ` · ${h.vendor}` : ''}
-                            </div>
-                            <div className="mt-1.5 flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1">
                               {h.open_ports.length > 0 ? (
                                 h.open_ports.map((p) => (
                                   <span
                                     key={p}
-                                    className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-[10px] text-[var(--text-secondary)]"
+                                    className="px-1.5 py-px rounded bg-[var(--bg-subtle)] font-mono-num text-[length:var(--type-caption)] text-[var(--text-secondary)]"
                                   >
                                     {p}
                                   </span>
                                 ))
                               ) : (
-                                <span className="text-[10px] text-[var(--text-muted)]">ICMP</span>
+                                <span className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                                  ICMP
+                                </span>
                               )}
                             </div>
                           </div>
                         </div>
-                        <div className="mt-2 pt-2 border-t border-[var(--border-hairline)]">
+                        <div className="mt-1.5 pt-1.5 border-t border-[var(--border-hairline)]">
                           {h.already_registered && h.registered_device_id ? (
                             <Button
                               type="button"
                               variant="secondary"
-                              size="md"
-                              className="w-full text-emerald-600 dark:text-emerald-400"
+                              size="sm"
+                              className="w-full text-[var(--status-ok-fg)]"
                               onClick={() => onSelectDevice(h.registered_device_id!)}
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -583,7 +667,7 @@ export function ScannerPage({
                             <Button
                               type="button"
                               variant="primary"
-                              size="md"
+                              size="sm"
                               className="w-full"
                               disabled={!canOperate}
                               onClick={() => adopt(h)}
@@ -599,46 +683,55 @@ export function ScannerPage({
                 )}
               </div>
 
-              {/* Desktop host table */}
+              {/* Desktop: dense host table */}
               <div className="hidden md:block flex-1 min-h-0 overflow-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
-                    <tr className="border-b border-[var(--border-hairline)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                      <th className="py-3 px-4">IP / Hostname</th>
-                      <th className="py-3 px-4">MAC / Fabricante</th>
-                      <th className="py-3 px-4">Puertos / Banners</th>
-                      <th className="py-3 px-4">Tipo sugerido</th>
-                      <th className="py-3 px-4">Latencia</th>
-                      <th className="py-3 px-4 text-right">Inventario</th>
+                    <tr className="border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                      <th className="py-2 px-3">IP / Hostname</th>
+                      <th className="py-2 px-3">MAC / Fabricante</th>
+                      <th className="py-2 px-3">Puertos / Banners</th>
+                      <th className="py-2 px-3">Tipo sugerido</th>
+                      <th className="py-2 px-3">Latencia</th>
+                      <th className="py-2 px-3 text-right">Inventario</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border-hairline)] text-xs">
+                  <tbody className="divide-y divide-[var(--border-hairline)] text-[length:var(--type-label)]">
                     {hosts.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-10 px-4 text-center text-[var(--text-muted)]">
+                        <td
+                          colSpan={6}
+                          className="px-3 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]"
+                        >
                           Ningún equipo coincide con la búsqueda o filtros.
                         </td>
                       </tr>
                     ) : null}
                     {hosts.map((h) => (
                       <tr key={h.ip_address} className="hover:bg-[var(--bg-hover)]/50">
-                        <td className="py-3 px-4">
-                          <div className="font-mono-num font-medium">{h.ip_address}</div>
-                          <div className="text-[11px] text-[var(--text-muted)]">
+                        <td className="py-2 px-3">
+                          <div className="font-mono-num font-semibold text-[length:var(--type-body)]">
+                            {h.ip_address}
+                          </div>
+                          <div className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
                             {h.hostname || 'Sin DNS inverso'}
                           </div>
                         </td>
-                        <td className="py-3 px-4">
-                          <div className="font-mono-num text-[11px]">{h.mac_address || '—'}</div>
-                          <div className="text-[11px] text-[var(--text-muted)]">{h.vendor || ''}</div>
+                        <td className="py-2 px-3">
+                          <div className="font-mono-num text-[length:var(--type-caption)]">
+                            {h.mac_address || '—'}
+                          </div>
+                          <div className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                            {h.vendor || ''}
+                          </div>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-2 px-3">
                           <div className="flex flex-wrap gap-1">
                             {h.open_ports.length > 0 ? (
                               h.open_ports.map((p) => (
                                 <span
                                   key={p}
-                                  className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] font-mono-num text-[10px] text-[var(--text-secondary)]"
+                                  className="px-1.5 py-px rounded bg-[var(--bg-subtle)] font-mono-num text-[length:var(--type-caption)] text-[var(--text-secondary)]"
                                 >
                                   {p}
                                 </span>
@@ -648,22 +741,23 @@ export function ScannerPage({
                             )}
                           </div>
                           {h.banner && (
-                            <div className="text-[10px] font-mono-num text-[var(--text-muted)] truncate max-w-[260px] mt-1">
+                            <div className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)] truncate max-w-[260px] mt-0.5">
                               {h.banner}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-2 px-3">
                           <DeviceTypeBadge type={h.guessed_type} />
                         </td>
-                        <td className="py-3 px-4 font-mono-num">
+                        <td className="py-2 px-3 font-mono-num">
                           {h.latency_ms != null ? `${h.latency_ms.toFixed(1)} ms` : '—'}
                         </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-2 px-3 text-right whitespace-nowrap">
                           {h.already_registered && h.registered_device_id ? (
                             <button
+                              type="button"
                               onClick={() => onSelectDevice(h.registered_device_id!)}
-                              className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[length:var(--type-caption)] text-[var(--status-ok-fg)] hover:underline cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               En inventario
@@ -688,20 +782,25 @@ export function ScannerPage({
               </div>
             </div>
           ) : !scanning ? (
-            <div className="surface-card rounded-2xl p-12 text-center space-y-2 flex-1 min-h-0 flex flex-col items-center justify-center">
-              <Search className="w-6 h-6 mx-auto text-[var(--text-muted)] opacity-60" />
-              <p className="text-sm font-medium">Listo para auditar la red local</p>
-              <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                Introduce el rango CIDR (ej. <code className="font-mono-num">192.168.1.0/24</code>) para detectar equipos, fabricantes OUI, puertos, intrusos y cambios de MAC.
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)] flex-1 min-h-0">
+              <p>Listo para auditar la red local.</p>
+              <p className="mt-0.5">
+                Introduce IP, CIDR (ej. <span className="font-mono-num">192.168.1.0/24</span>) o rango
+                para detectar equipos, OUI, puertos, intrusos y cambios de MAC.
               </p>
             </div>
           ) : null}
-        </div>
+          </div>
+        </WorkbenchGrid>
       )}
 
       {/* TAB 2: SECURITY FINDINGS */}
       {tab === 'findings' && (
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-3 sm:space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 md:space-y-2.5 phone-tab-pad md:pb-0">
+          <div className="shrink-0 grid grid-cols-2 gap-1.5 max-w-xs">
+            <KpiStat label="Hallazgos" value={String(findings.length)} accent={findings.length > 0 ? 'warn' : 'ok'} />
+            <KpiStat label="Vista" value={findingFilter === 'open' ? 'Abiertos' : findingFilter} />
+          </div>
           <SegmentedTabs
             tabs={[
               { id: 'open', label: 'Abiertos' },
@@ -713,43 +812,48 @@ export function ScannerPage({
             onChange={setFindingFilter}
           />
 
-          {/* Mobile finding cards */}
-          <div className="md:hidden">
-            {findings.length === 0 ? (
-              <div className="p-10 text-center text-xs text-[var(--text-muted)]">
-                Sin hallazgos de seguridad en esta vista.
-              </div>
-            ) : (
-              <DataList>
-                {findings.map((f) => (
-                  <DataCard key={f.id}>
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <CriticalityBadge criticality={f.severity} />
-                        <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                          {f.finding_type}
-                        </span>
-                      </div>
-                      <div className="text-[13px] font-medium">{f.summary}</div>
+          {findings.length === 0 ? (
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Sin hallazgos de seguridad en esta vista.
+            </div>
+          ) : (
+            <PanelShell
+              title="Hallazgos de seguridad"
+              count={findings.length}
+              bodyClassName="divide-y divide-[var(--border-hairline)]"
+            >
+              {findings.map((f) => (
+                <OperateRow
+                  key={f.id}
+                  title={<span className="line-clamp-2">{f.summary}</span>}
+                  chips={
+                    <>
+                      <CriticalityBadge criticality={f.severity} />
+                      <span className="status-chip status-chip-neutral font-mono-num uppercase">
+                        {f.finding_type}
+                      </span>
+                    </>
+                  }
+                  meta={
+                    <>
                       {f.details_json && (
-                        <p className="text-[11px] font-mono-num text-[var(--text-secondary)] line-clamp-2">
+                        <span className="font-mono-num line-clamp-2 text-[var(--text-secondary)] font-sans font-normal">
                           {f.details_json}
-                        </p>
+                        </span>
                       )}
-                      <div className="text-[11px] font-mono-num text-[var(--text-muted)] flex gap-3 flex-wrap">
-                        {f.ip_address && <span>IP: {f.ip_address}</span>}
-                        {f.mac_address && <span>MAC: {f.mac_address}</span>}
-                        <span>{formatDateTime(f.detected_at)}</span>
-                      </div>
-                    </div>
-                    {canOperate && f.status !== 'resolved' && (
-                      <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex flex-col gap-2">
+                      {f.ip_address && <span>IP: {f.ip_address}</span>}
+                      {f.mac_address && <span>MAC: {f.mac_address}</span>}
+                      <span>{formatDateTime(f.detected_at)}</span>
+                    </>
+                  }
+                  actions={
+                    canOperate && f.status !== 'resolved' ? (
+                      <>
                         {f.finding_type === 'rogue_host' && f.ip_address && (
                           <Button
                             type="button"
                             variant="primary"
-                            size="md"
-                            className="w-full"
+                            size="sm"
                             onClick={() =>
                               onAdoptHost({
                                 ip_address: f.ip_address!,
@@ -760,276 +864,209 @@ export function ScannerPage({
                             Adoptar
                           </Button>
                         )}
-                        <div className="flex gap-2">
-                          {f.status === 'open' && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="md"
-                              className="flex-1"
-                              onClick={() => handleFindingStatus(f.id, 'acknowledged')}
-                            >
-                              Reconocer
-                            </Button>
-                          )}
+                        {f.status === 'open' && (
                           <Button
                             type="button"
                             variant="secondary"
-                            size="md"
-                            className="flex-1"
-                            onClick={() => handleFindingStatus(f.id, 'resolved')}
+                            size="sm"
+                            onClick={() => handleFindingStatus(f.id, 'acknowledged')}
                           >
-                            Resolver
+                            Reconocer
                           </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="md"
-                            className="text-[var(--text-muted)]"
-                            onClick={() => handleFindingStatus(f.id, 'ignored')}
-                          >
-                            Ignorar
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </DataCard>
-                ))}
-              </DataList>
-            )}
-          </div>
-
-          {/* Desktop findings list */}
-          <div className="hidden md:block surface-card rounded-2xl divide-y divide-[var(--border-hairline)]">
-            {findings.length === 0 ? (
-              <div className="p-10 text-center text-xs text-[var(--text-muted)]">
-                Sin hallazgos de seguridad en esta vista.
-              </div>
-            ) : (
-              findings.map((f) => (
-                <div key={f.id} className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <CriticalityBadge criticality={f.severity} />
-                      <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                        {f.finding_type}
-                      </span>
-                      <span className="text-sm font-medium">{f.summary}</span>
-                    </div>
-                    {f.details_json && <p className="text-xs font-mono-num text-[var(--text-secondary)] truncate max-w-2xl">{f.details_json}</p>}
-                    <div className="text-[11px] font-mono-num text-[var(--text-muted)] flex gap-3 flex-wrap">
-                      {f.ip_address && <span>IP: {f.ip_address}</span>}
-                      {f.mac_address && <span>MAC: {f.mac_address}</span>}
-                      <span>Detectado: {formatDateTime(f.detected_at)}</span>
-                    </div>
-                  </div>
-                  {canOperate && f.status !== 'resolved' && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {f.finding_type === 'rogue_host' && f.ip_address && (
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          onClick={() =>
-                            onAdoptHost({
-                              ip_address: f.ip_address!,
-                              mac_address: f.mac_address ?? undefined,
-                            })
-                          }
-                        >
-                          Adoptar
-                        </Button>
-                      )}
-                      {f.status === 'open' && (
+                        )}
                         <Button
                           type="button"
                           variant="secondary"
                           size="sm"
-                          onClick={() => handleFindingStatus(f.id, 'acknowledged')}
+                          onClick={() => handleFindingStatus(f.id, 'resolved')}
                         >
-                          Reconocer
+                          Resolver
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleFindingStatus(f.id, 'resolved')}
-                      >
-                        Resolver
-                      </Button>
-                      <button
-                        onClick={() => handleFindingStatus(f.id, 'ignored')}
-                        className="h-7 px-2 rounded-md text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
-                      >
-                        Ignorar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleFindingStatus(f.id, 'ignored')}
+                        >
+                          Ignorar
+                        </Button>
+                      </>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </PanelShell>
+          )}
         </div>
       )}
 
       {/* TAB 3: SCHEDULED AUDITS */}
       {tab === 'schedules' && (
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-6">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-[var(--text-muted)]">
-              Ejecuta escaneos silenciosos periódicos para detectar equipos intrusos, suplantación MAC o puertos nuevos.
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 md:space-y-4 phone-tab-pad md:pb-0">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] min-w-0">
+              Ejecuta escaneos silenciosos periódicos para detectar equipos intrusos, suplantación MAC o
+              puertos nuevos.
             </p>
             {isAdmin && (
               <Button
                 type="button"
                 variant="primary"
-                size="md"
+                size="sm"
                 className="shrink-0"
                 onClick={() => setSchedModal(true)}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Programar auditoría</span>
-                <span className="sm:hidden">Programar</span>
+                <span className="hidden md:inline">Programar auditoría</span>
+                <span className="md:hidden">Programar</span>
               </Button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {schedules.length === 0 ? (
-              <div className="md:col-span-2 surface-card rounded-2xl p-8 text-center text-xs text-[var(--text-muted)]">
-                Sin auditorías programadas todavía.
-              </div>
-            ) : (
-              schedules.map((s) => (
-                <div key={s.id} className="surface-card rounded-2xl p-4 flex items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="text-sm font-medium">{s.name}</div>
-                    <div className="text-xs font-mono-num text-[var(--text-secondary)]">
-                      {s.cidr} · cada {s.interval_min} min
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      Última ejecución: {formatDateTime(s.last_run_at)}
-                    </div>
-                  </div>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSchedule(s.id)}
-                      className="h-11 w-11 md:h-auto md:w-auto md:p-1.5 rounded-xl md:rounded-md text-rose-500 inline-flex items-center justify-center cursor-pointer shrink-0"
-                      aria-label="Eliminar programación"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
+          {schedules.length === 0 ? (
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Sin auditorías programadas todavía.
+            </div>
+          ) : (
+            <PanelShell
+              title="Auditorías programadas"
+              count={schedules.length}
+              bodyClassName="divide-y divide-[var(--border-hairline)]"
+            >
+              {schedules.map((s) => (
+                <OperateRow
+                  key={s.id}
+                  title={s.name}
+                  meta={
+                    <>
+                      <span className="font-mono-num">
+                        {s.cidr} · cada {s.interval_min} min
+                      </span>
+                      <span>Última ejecución: {formatDateTime(s.last_run_at)}</span>
+                    </>
+                  }
+                  actions={
+                    isAdmin ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="text-[var(--status-danger-fg)]"
+                        onClick={() => handleDeleteSchedule(s.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Eliminar
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </PanelShell>
+          )}
 
           {/* Snapshot History */}
           {snapshots.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="space-y-2">
+              <h3 className="text-[length:var(--type-caption)] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Historial de Escaneos Recientes
               </h3>
 
-              {/* Mobile snapshot cards */}
-              <div className="md:hidden">
-                <DataList>
-                  {snapshots.map((sn) => (
-                    <DataCard key={sn.id}>
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-mono-num text-[var(--text-muted)]">
-                              {formatDateTime(sn.created_at)}
-                            </div>
-                            <div className="font-mono-num text-[13px] font-medium break-all">
-                              {sn.cidr}
-                            </div>
+              <DataList className="md:hidden">
+                {snapshots.map((sn) => (
+                  <DataCard key={sn.id}>
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="meta text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+                            {formatDateTime(sn.created_at)}
                           </div>
-                          <div className="text-right shrink-0 text-xs font-mono-num">
-                            <div>
-                              {sn.active_hosts_count}/{sn.scanned_hosts}
-                            </div>
-                            <div className="text-[var(--text-muted)]">
-                              {(sn.duration_ms / 1000).toFixed(1)}s
-                            </div>
+                          <div className="font-mono-num text-[length:var(--type-body)] font-semibold break-all">
+                            {sn.cidr}
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]">
-                          <span className="text-xs text-amber-600 dark:text-amber-400 font-mono-num">
-                            {sn.rogue_count} no registrados
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              type="button"
-                              size="md"
-                              variant={diffA === sn.id ? 'primary' : 'secondary'}
-                              className={
-                                diffA === sn.id
-                                  ? 'min-w-11'
-                                  : 'min-w-11 text-[var(--text-secondary)]'
-                              }
-                              onClick={() => setDiffA(sn.id)}
-                            >
-                              A
-                            </Button>
-                            <Button
-                              type="button"
-                              size="md"
-                              variant={diffB === sn.id ? 'primary' : 'secondary'}
-                              className={
-                                diffB === sn.id
-                                  ? 'min-w-11'
-                                  : 'min-w-11 text-[var(--text-secondary)]'
-                              }
-                              onClick={() => setDiffB(sn.id)}
-                            >
-                              B
-                            </Button>
+                        <div className="text-right shrink-0 text-[length:var(--type-label)] font-mono-num">
+                          <div>
+                            {sn.active_hosts_count}/{sn.scanned_hosts}
+                          </div>
+                          <div className="text-[var(--text-muted)]">
+                            {(sn.duration_ms / 1000).toFixed(1)}s
                           </div>
                         </div>
                       </div>
-                    </DataCard>
-                  ))}
-                </DataList>
-              </div>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]">
+                        <span className="status-chip status-chip-warn font-mono-num">
+                          {sn.rogue_count} no registrados
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={diffA === sn.id ? 'primary' : 'secondary'}
+                            className="min-w-11"
+                            onClick={() => setDiffA(sn.id)}
+                          >
+                            A
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={diffB === sn.id ? 'primary' : 'secondary'}
+                            className="min-w-11"
+                            onClick={() => setDiffB(sn.id)}
+                          >
+                            B
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </DataCard>
+                ))}
+              </DataList>
 
-              {/* Desktop snapshot table */}
-              <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="hidden md:block surface-card rounded-[var(--radius-panel)] overflow-hidden">
+                <table className="w-full text-left border-collapse text-[length:var(--type-label)]">
                   <thead>
-                    <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase text-[var(--text-muted)]">
-                      <th className="py-2.5 px-4">Fecha</th>
-                      <th className="py-2.5 px-4">Subred</th>
-                      <th className="py-2.5 px-4">Activos</th>
-                      <th className="py-2.5 px-4">No registrados</th>
-                      <th className="py-2.5 px-4">Duración</th>
-                      <th className="py-2.5 px-4">Comparar</th>
+                    <tr className="border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] uppercase text-[var(--text-muted)]">
+                      <th className="py-2 px-3">Fecha</th>
+                      <th className="py-2 px-3">Subred</th>
+                      <th className="py-2 px-3">Activos</th>
+                      <th className="py-2 px-3">No registrados</th>
+                      <th className="py-2 px-3">Duración</th>
+                      <th className="py-2 px-3">Comparar</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-hairline)] font-mono-num">
                     {snapshots.map((sn) => (
-                      <tr key={sn.id}>
-                        <td className="py-2 px-4 text-[var(--text-muted)]">{formatDateTime(sn.created_at)}</td>
-                        <td className="py-2 px-4">{sn.cidr}</td>
-                        <td className="py-2 px-4">{sn.active_hosts_count}/{sn.scanned_hosts}</td>
-                        <td className="py-2 px-4 text-amber-500">{sn.rogue_count}</td>
-                        <td className="py-2 px-4">{(sn.duration_ms / 1000).toFixed(1)}s</td>
-                        <td className="py-2 px-4 space-x-2">
+                      <tr key={sn.id} className="hover:bg-[var(--bg-hover)]/50">
+                        <td className="py-2 px-3 text-[var(--text-muted)]">
+                          {formatDateTime(sn.created_at)}
+                        </td>
+                        <td className="py-2 px-3">{sn.cidr}</td>
+                        <td className="py-2 px-3">
+                          {sn.active_hosts_count}/{sn.scanned_hosts}
+                        </td>
+                        <td className="py-2 px-3 text-[var(--status-warn-fg)]">{sn.rogue_count}</td>
+                        <td className="py-2 px-3">{(sn.duration_ms / 1000).toFixed(1)}s</td>
+                        <td className="py-2 px-3 space-x-2">
                           <button
                             type="button"
                             onClick={() => setDiffA(sn.id)}
-                            className={`text-[11px] cursor-pointer ${diffA === sn.id ? 'text-[var(--accent-fg)] font-semibold' : 'text-[var(--text-secondary)] hover:underline'}`}
+                            className={`text-[length:var(--type-caption)] cursor-pointer ${
+                              diffA === sn.id
+                                ? 'text-[var(--accent-fg)] font-semibold'
+                                : 'text-[var(--text-secondary)] hover:underline'
+                            }`}
                           >
                             A
                           </button>
                           <button
                             type="button"
                             onClick={() => setDiffB(sn.id)}
-                            className={`text-[11px] cursor-pointer ${diffB === sn.id ? 'text-[var(--accent-fg)] font-semibold' : 'text-[var(--text-secondary)] hover:underline'}`}
+                            className={`text-[length:var(--type-caption)] cursor-pointer ${
+                              diffB === sn.id
+                                ? 'text-[var(--accent-fg)] font-semibold'
+                                : 'text-[var(--text-secondary)] hover:underline'
+                            }`}
                           >
                             B
                           </button>
@@ -1044,7 +1081,7 @@ export function ScannerPage({
                   <Button
                     type="button"
                     variant="primary"
-                    size="md"
+                    size="sm"
                     disabled={diffLoading}
                     onClick={async () => {
                       setDiffLoading(true);
@@ -1067,18 +1104,28 @@ export function ScannerPage({
                 </div>
               )}
               {diff && (
-                <div className="surface-card rounded-2xl p-4 space-y-3 text-xs">
-                  <div className="font-semibold">Cambios entre snapshots</div>
+                <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2 text-[length:var(--type-label)]">
+                  <div className="font-semibold text-[length:var(--type-body)]">Cambios entre snapshots</div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono-num">
                     <div>
-                      <DiffIpList label="IPs nuevas" items={diff.added_ips} tone="text-emerald-600" />
+                      <DiffIpList
+                        label="IPs nuevas"
+                        items={diff.added_ips}
+                        tone="text-[var(--status-ok-fg)]"
+                      />
                     </div>
                     <div>
-                      <DiffIpList label="IPs ausentes" items={diff.removed_ips} tone="text-rose-600" />
+                      <DiffIpList
+                        label="IPs ausentes"
+                        items={diff.removed_ips}
+                        tone="text-[var(--status-danger-fg)]"
+                      />
                     </div>
                     <div>
-                      <span className="text-[11px] text-[var(--text-muted)] uppercase">Cambios de campo</span>
-                      <ul className="mt-1 space-y-1 max-h-32 overflow-auto">
+                      <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] uppercase">
+                        Cambios de campo
+                      </span>
+                      <ul className="mt-1 space-y-0.5 max-h-32 overflow-auto">
                         {diff.changed.length === 0 ? (
                           <li className="text-[var(--text-muted)]">—</li>
                         ) : (
@@ -1107,7 +1154,7 @@ export function ScannerPage({
             <Button
               type="button"
               variant="secondary"
-              size="md"
+              size="sm"
               className="flex-1"
               onClick={() => {
                 setTypeFilter('all');
@@ -1121,7 +1168,7 @@ export function ScannerPage({
             <Button
               type="button"
               variant="primary"
-              size="md"
+              size="sm"
               className="flex-1"
               onClick={() => setHostFiltersOpen(false)}
             >
@@ -1131,17 +1178,16 @@ export function ScannerPage({
         }
       >
         <Field label="Tipo">
-          <Select
+          <SelectMenu
+            label="Tipo"
+            className="w-full"
             value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as DeviceType | 'all')}
-          >
-            <option value="all">Todos los tipos</option>
-            {discoveredTypes.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
+            onChange={(id) => setTypeFilter(id as DeviceType | 'all')}
+            options={[
+              { id: 'all', label: 'Todos los tipos' },
+              ...discoveredTypes.map((t) => ({ id: t, label: t })),
+            ]}
+          />
         </Field>
         <Field label="Puerto">
           <TextInput
@@ -1197,16 +1243,16 @@ export function ScannerPage({
             />
           </Field>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setSchedModal(false)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setSchedModal(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" size="md">
+            <Button type="submit" variant="primary" size="sm">
               Guardar
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </PageRoot>
   );
 }
 
@@ -1252,7 +1298,7 @@ function DiffIpList({
 }) {
   return (
     <>
-      <span className="text-[11px] text-[var(--text-muted)] uppercase">{label}</span>
+      <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] uppercase">{label}</span>
       <ul className={`mt-1 space-y-0.5 max-h-32 overflow-auto ${tone}`}>
         {items.length === 0 ? (
           <li className="text-[var(--text-muted)]">—</li>

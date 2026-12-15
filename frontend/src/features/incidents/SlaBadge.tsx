@@ -60,10 +60,8 @@ export function SlaBadge({
 
   return (
     <span
-      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-        breached
-          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+      className={`text-xs font-semibold px-1.5 py-0.5 rounded border status-chip ${
+        breached ? 'status-chip-danger' : 'status-chip-ok'
       }`}
     >
       {label}

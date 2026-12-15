@@ -1,7 +1,7 @@
 use crate::alerts::{dispatch_incident_notifications, render_alert_message};
 use std::collections::HashMap;
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::error::AppResult;
 use crate::state::{AppState, RealtimeEvent};
 use axum::{

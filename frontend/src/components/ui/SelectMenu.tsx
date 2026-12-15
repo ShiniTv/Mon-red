@@ -68,8 +68,7 @@ export function SelectMenu<T extends string>({
   );
 
   const pos = useAnchoredMenuPosition(open && menuOptions.length > 0, triggerRef, panelRef, {
-    minWidth: 148,
-    maxWidth: 260,
+    matchTriggerWidth: true,
     align,
     estimatedHeight: 220,
   });
@@ -84,10 +83,10 @@ export function SelectMenu<T extends string>({
             aria-labelledby={labelId}
             tabIndex={-1}
             data-side={pos.side}
-            className={`apple-content-scope select-menu-panel overflow-y-auto overscroll-contain py-1 border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none ${
+            className={`apple-content-scope select-menu-panel overflow-y-auto overscroll-contain py-1 border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none box-border ${
               pos.side === 'below'
-                ? 'rounded-b-[var(--radius-panel)] rounded-t-none border-t-0'
-                : 'rounded-t-[var(--radius-panel)] rounded-b-none border-b-0'
+                ? '!rounded-b-[var(--radius-control)] md:!rounded-b-md !rounded-t-none border-t-0'
+                : '!rounded-t-[var(--radius-control)] md:!rounded-t-md !rounded-b-none border-b-0'
             }`}
             style={{
               position: 'fixed',

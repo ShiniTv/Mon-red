@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Building2,
   Database,
   Download,
   ExternalLink,
@@ -15,11 +16,13 @@ import {
   ShieldCheck,
   Trash2,
   Tv,
+  Upload,
   Users,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type {
   AuthUser,
+  CompanyProfile,
   SessionRow,
   MetricThresholdRow,
   ServiceSlaTargets,
@@ -35,11 +38,21 @@ import type {
   PermissionDef,
 } from '../../types';
 import { hasPermission } from '../../types';
-import { Button } from '../../components/ui/Button';
-import { Field, Select, TextInput } from '../../components/ui/Field';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Field, TextInput } from '../../components/ui/Field';
 import { formatDateTime, Modal } from '../../components/ui/Primitives';
-import { DataCard, DataList, PageHeader } from '../../components/ui/ResponsiveData';
+import {
+  DataCard,
+  DataList,
+  DataRow,
+  DataTableSurface,
+  OperateRow,
+  PageHeader,
+  PanelShell,
+} from '../../components/ui/ResponsiveData';
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import { PageRoot } from '../../components/ui/EmptyWorkbench';
+import { PageSituation } from '../../components/ui/PageSituation';
 import { RolesPermissionsPanel } from './RolesPermissionsPanel';
 
 const METRIC_LABELS: Record<string, string> = {
@@ -58,9 +71,15 @@ function metricLabel(key: string): string {
 export function SettingsPage({
   currentUser,
   onToast,
+  onOrganizationChange,
+  onProductNameChange,
+  onSystemLogoChange,
 }: {
   currentUser: AuthUser;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  onOrganizationChange?: (name: string) => void;
+  onProductNameChange?: (name: string) => void;
+  onSystemLogoChange?: (has: boolean, version: string | null) => void;
 }) {
   const isAdmin = hasPermission(currentUser, 'settings.manage');
   const canManageUsers = hasPermission(currentUser, 'users.manage');
@@ -151,6 +170,7 @@ export function SettingsPage({
 
   type SettingsTab =
     | 'instancia'
+    | 'empresa'
     | 'umbrales'
     | 'snmp'
     | 'subredes'
@@ -161,11 +181,31 @@ export function SettingsPage({
     | 'roles';
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('instancia');
 
+  const [company, setCompany] = useState<CompanyProfile | null>(null);
+  const [companyDraft, setCompanyDraft] = useState({
+    name: 'Organización',
+    product_name: '',
+    legal_name: '',
+    tax_id: '',
+    address: '',
+    city: '',
+    phone: '',
+    email: '',
+    website: '',
+    report_footer: '',
+  });
+  const [companySaving, setCompanySaving] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [systemLogoBusy, setSystemLogoBusy] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const systemLogoInputRef = useRef<HTMLInputElement>(null);
+
   const settingsTabs = useMemo(
     () =>
       (
         [
           { id: 'instancia' as const, label: 'Instancia', icon: Database },
+          { id: 'empresa' as const, label: 'Empresa', icon: Building2 },
           { id: 'umbrales' as const, label: 'Umbrales / SLA', icon: Gauge },
           { id: 'snmp' as const, label: 'SNMP', icon: Network },
           ...(isAdmin
@@ -197,6 +237,34 @@ export function SettingsPage({
       .then(setRoles)
       .catch(() => undefined);
   }, [settingsTab, canManageUsers]);
+
+  useEffect(() => {
+    if (settingsTab !== 'empresa') return;
+    api
+      .getCompanyProfile()
+      .then((profile) => {
+        setCompany(profile);
+        setCompanyDraft({
+          name: profile.name || 'Organización',
+          product_name: profile.product_name || '',
+          legal_name: profile.legal_name || '',
+          tax_id: profile.tax_id || '',
+          address: profile.address || '',
+          city: profile.city || '',
+          phone: profile.phone || '',
+          email: profile.email || '',
+          website: profile.website || '',
+          report_footer: profile.report_footer || '',
+        });
+        if (profile.name) onOrganizationChange?.(profile.name);
+        onProductNameChange?.(profile.product_name?.trim() || 'MON-RED');
+        onSystemLogoChange?.(
+          Boolean(profile.has_system_logo),
+          profile.updated_at ?? null
+        );
+      })
+      .catch(() => undefined);
+  }, [settingsTab, onOrganizationChange, onProductNameChange, onSystemLogoChange]);
 
   function toggleWidgetEnabled(next: boolean) {
     setWidgetEnabled(next);
@@ -588,15 +656,67 @@ export function SettingsPage({
     }
   }
 
+  async function handleSaveCompany() {
+    if (!isAdmin || !companyDraft.name.trim()) return;
+    setCompanySaving(true);
+    try {
+      const saved = await api.updateCompanyProfile({
+        name: companyDraft.name.trim(),
+        product_name: companyDraft.product_name.trim(),
+        legal_name: companyDraft.legal_name.trim(),
+        tax_id: companyDraft.tax_id.trim(),
+        address: companyDraft.address.trim(),
+        city: companyDraft.city.trim(),
+        phone: companyDraft.phone.trim(),
+        email: companyDraft.email.trim(),
+        website: companyDraft.website.trim(),
+        report_footer: companyDraft.report_footer.trim(),
+      });
+      setCompany(saved);
+      onOrganizationChange?.(saved.name);
+      onProductNameChange?.(saved.product_name?.trim() || 'MON-RED');
+      onToast('Datos de empresa guardados', 'success');
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : 'No se pudo guardar la empresa',
+        'error'
+      );
+    } finally {
+      setCompanySaving(false);
+    }
+  }
+
+  const activeTabLabel =
+    settingsTabs.find((t) => t.id === settingsTab)?.label ?? 'Configuración';
+
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-y-auto md:overflow-hidden overscroll-contain gap-4">
-      <PageHeader
-        title="Configuración del Sistema"
-        titleMobile="Sistema"
-        subtitle="Motor MON-RED 2.0, perfiles SNMP cifrados, respaldo en caliente SQLite (`VACUUM INTO`), RBAC y seguridad de cuenta."
+    <PageRoot>
+      {/* Desktop only — phone topbar already shows «Sistema» */}
+      <div className="hidden md:block shrink-0">
+        <PageHeader
+          title="Configuración del Sistema"
+          subtitle="Motor MON-RED 2.0, perfiles SNMP cifrados, respaldo en caliente SQLite (`VACUUM INTO`), RBAC y seguridad de cuenta."
+        />
+      </div>
+
+      <PageSituation
+        variant="strip"
+        eyebrow={activeTabLabel}
+        title={
+          health
+            ? health.ok
+              ? 'Instancia operativa'
+              : 'Revisar salud del motor'
+            : info?.organization_name ?? 'Configuración'
+        }
+        detail={
+          info
+            ? `v${info.version}${info.organization_name ? ` · ${info.organization_name}` : ''}`
+            : 'Cargando instancia local…'
+        }
       />
 
-      <div className="md:flex-1 md:min-h-0 flex flex-col md:flex-row gap-3 md:gap-4 md:overflow-hidden">
+      <div className="md:flex-1 md:min-h-0 min-w-0 flex flex-col md:flex-row gap-3 md:gap-3.5 md:overflow-hidden">
         {/* Section: SelectMenu on phone, scroll rail on md+ */}
         <div className="md:hidden shrink-0">
           <SelectMenu
@@ -616,7 +736,7 @@ export function SettingsPage({
                 key={tab.id}
                 type="button"
                 onClick={() => setSettingsTab(tab.id)}
-                className={`shrink-0 inline-flex items-center gap-2 h-9 px-3 rounded-lg text-xs font-medium text-left cursor-pointer transition-colors ${
+                className={`shrink-0 inline-flex items-center gap-2 h-9 px-3 rounded-[var(--radius-control)] text-[length:var(--type-caption)] font-medium text-left cursor-pointer transition-colors ${
                   active
                     ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
@@ -630,51 +750,40 @@ export function SettingsPage({
         </nav>
 
         {/* Active panel scrolls internally */}
-        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto overscroll-contain space-y-5 md:pr-1 md:[scrollbar-gutter:stable]">
+        <div className="md:flex-1 md:min-h-0 min-w-0 md:overflow-y-auto overscroll-contain space-y-3 md:pr-1 md:[scrollbar-gutter:stable] phone-tab-pad md:pb-0">
       {settingsTab === 'instancia' && (
-      <div className="surface-card p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Database className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-            <div>
-              <h2 className="text-sm font-semibold">Instancia Local MON-RED</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Versión {info?.version ?? '2.0.0'} · {info?.organization_name ?? ''}
+      <div className="surface-card rounded-[var(--radius-panel)] overflow-hidden divide-y divide-[var(--border-hairline)]">
+        <div className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Database className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+            <div className="min-w-0 leading-none">
+              <h2 className="text-[length:var(--type-body)] font-semibold truncate">Instancia local</h2>
+              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5 truncate">
+                v{info?.version ?? '2.0.0'}
+                {info?.organization_name ? ` · ${info.organization_name}` : ''}
               </p>
             </div>
           </div>
           {isAdmin && (
-            <a
-              href="/api/system/backup"
-              className="min-h-11 md:min-h-8 h-11 md:h-8 px-3.5 rounded-[var(--radius-panel)] md:rounded-lg text-xs font-medium btn-primary inline-flex items-center gap-1.5"
-            >
+            <Button href="/api/system/backup" variant="primary" size="sm" className="shrink-0">
               <Download className="w-3.5 h-3.5" />
-              Descargar respaldo (.db)
-            </a>
+              <span className="hidden sm:inline">Descargar respaldo</span>
+              <span className="sm:hidden">Respaldo</span>
+            </Button>
           )}
         </div>
 
         {health && (
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Gauge className="w-4 h-4 text-emerald-500" />
-              Salud del sistema
-              <span
-                className={`text-xs font-mono-num px-1.5 py-0.5 rounded ${
-                  health.ok
-                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    : 'bg-rose-500/15 text-rose-600'
-                }`}
-              >
+          <div className="px-3 py-2.5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[length:var(--type-label)] font-semibold">
+              <Gauge className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
+              Salud
+              <span className={`status-chip ${health.ok ? 'status-chip-ok' : 'status-chip-danger'}`}>
                 {health.ok ? 'OK' : 'Atención'}
               </span>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-              <InfoBox
-                label="Ciclo monitor"
-                value={`${health.monitor.cycle_sec}s`}
-                mono
-              />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+              <InfoBox label="Ciclo monitor" value={`${health.monitor.cycle_sec}s`} mono />
               <InfoBox
                 label="Cola alertas"
                 value={`${health.alerts.queue_pending} pend. · ${health.alerts.queue_failed} fallidas`}
@@ -700,16 +809,15 @@ export function SettingsPage({
         )}
 
         {isAdmin && (
-          <div className="rounded-xl border border-[var(--border-hairline)] p-4 space-y-3">
+          <div className="px-3 py-2.5 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2 text-sm font-semibold">
-                  <ShieldCheck className="w-4 h-4 text-sky-500" />
-                  Verificación previa (preflight)
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[length:var(--type-label)] font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--status-info-fg)]" />
+                  Preflight
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Comprueba migraciones, columnas críticas e integridad SQLite antes de confiar en
-                  producción. También: <span className="font-mono-num">mon-red.exe --preflight</span>
+                <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
+                  Migraciones e integridad SQLite · <span className="font-mono-num">mon-red.exe --preflight</span>
                 </p>
               </div>
               <Button
@@ -739,46 +847,34 @@ export function SettingsPage({
                 }}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                {preflightBusy ? 'Verificando…' : 'Verificar ahora'}
+                {preflightBusy ? 'Verificando…' : 'Verificar'}
               </Button>
             </div>
             {preflight && (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[var(--text-muted)]">
-                  <span
-                    className={`px-1.5 py-0.5 rounded ${
-                      preflight.ok
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-rose-500/15 text-rose-600'
-                    }`}
-                  >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+                  <span className={`status-chip ${preflight.ok ? 'status-chip-ok' : 'status-chip-danger'}`}>
                     {preflight.ok ? 'OK' : 'FALLÓ'}
                   </span>
                   <span>
-                    migraciones v{preflight.migration_version ?? '—'} / esperado v
-                    {preflight.expected_migration_version}
+                    v{preflight.migration_version ?? '—'}/{preflight.expected_migration_version}
                   </span>
-                  <span>· app {preflight.app_version}</span>
+                  <span>· {preflight.app_version}</span>
                   <span>· {formatDateTime(preflight.checked_at)}</span>
                 </div>
-                <ul className="max-h-48 overflow-auto rounded-lg border border-[var(--border-hairline)] divide-y divide-[var(--border-hairline)] text-[11px]">
+                <ul className="max-h-40 overflow-auto rounded-[var(--radius-control)] bg-[var(--bg-subtle)] divide-y divide-[var(--border-hairline)] text-[length:var(--type-caption)]">
                   {preflight.checks.map((c) => (
-                    <li
-                      key={c.id}
-                      className="px-3 py-1.5 flex gap-2 justify-between items-start"
-                    >
+                    <li key={c.id} className="px-2.5 py-1 flex gap-2 justify-between items-start">
                       <span
                         className={
                           c.ok
-                            ? 'text-emerald-600 dark:text-emerald-400 shrink-0'
-                            : 'text-rose-600 shrink-0'
+                            ? 'text-[var(--status-ok-fg)] shrink-0'
+                            : 'text-[var(--status-danger-fg)] shrink-0'
                         }
                       >
                         {c.ok ? 'OK' : 'FAIL'}
                       </span>
-                      <span className="text-[var(--text-secondary)] text-right break-all">
-                        {c.detail}
-                      </span>
+                      <span className="text-[var(--text-secondary)] text-right break-all">{c.detail}</span>
                     </li>
                   ))}
                 </ul>
@@ -788,23 +884,18 @@ export function SettingsPage({
         )}
 
         {isAdmin && (
-          <div className="rounded-xl border border-[var(--border-hairline)] p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <HardDrive className="w-4 h-4 text-amber-500" />
+          <div className="px-3 py-2.5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[length:var(--type-label)] font-semibold">
+              <HardDrive className="w-3.5 h-3.5 text-[var(--status-warn-fg)]" />
               Disco / mantenimiento
             </div>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Poda respaldos viejos y aplica retención de métricas/syslog. Para cachés de
-              compilación usa{' '}
-              <span className="font-mono-num">.\scripts\prune-disk.ps1 -BuildArtifacts</span>.
+            <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Poda respaldos y retención ·{' '}
+              <span className="font-mono-num">.\scripts\prune-disk.ps1 -BuildArtifacts</span>
             </p>
             {diskUsage && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <InfoBox
-                  label="BD"
-                  value={`${(diskUsage.db_bytes / 1024 / 1024).toFixed(1)} MB`}
-                  mono
-                />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <InfoBox label="BD" value={`${(diskUsage.db_bytes / 1024 / 1024).toFixed(1)} MB`} mono />
                 <InfoBox
                   label="Backups auto"
                   value={`${(diskUsage.backups_bytes / 1024 / 1024).toFixed(1)} MB`}
@@ -822,7 +913,7 @@ export function SettingsPage({
                 />
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 variant="secondary"
@@ -854,8 +945,9 @@ export function SettingsPage({
               </Button>
               <Button
                 type="button"
-                variant="danger"
+                variant="ghost"
                 size="sm"
+                className="text-[var(--status-danger-fg)] hover:text-[var(--status-danger-fg)]"
                 onClick={async () => {
                   if (
                     !window.confirm(
@@ -878,14 +970,14 @@ export function SettingsPage({
                 }}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Preparar para otra empresa
+                Factory reset…
               </Button>
             </div>
           </div>
         )}
 
         {info && (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div className="px-3 py-2.5 grid grid-cols-2 lg:grid-cols-3 gap-1.5">
             <InfoBox label="Base de datos" value={info.db_path} mono />
             <InfoBox
               label="Tamaño en disco"
@@ -921,14 +1013,16 @@ export function SettingsPage({
 
       {/* Scanner Subnets & Subnet Mask Config */}
       {settingsTab === 'subredes' && isAdmin && (
-        <div className="surface-card p-6 space-y-4">
+        <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">Subredes y Máscara del Escáner de Red</h2>
-              <p className="sm:hidden text-xs text-[var(--text-muted)]">
+              <h2 className="text-[length:var(--type-body)] font-semibold">
+                Subredes y Máscara del Escáner de Red
+              </h2>
+              <p className="md:hidden text-[length:var(--type-caption)] text-[var(--text-muted)]">
                 Subredes CIDR o rangos IP para el escáner.
               </p>
-              <p className="hidden sm:block text-xs text-[var(--text-muted)]">
+              <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
                 Configura subredes CIDR (hasta /19) o rangos exactos. Para tu LAN usa{' '}
                 <code className="font-mono-num">10.10.0.0</code> →{' '}
                 <code className="font-mono-num">10.10.10.255</code> (modo rango) o máscara{' '}
@@ -938,45 +1032,50 @@ export function SettingsPage({
           </div>
 
           {/* Saved Subnets */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {subnets.length === 0 ? (
-              <span className="text-xs text-[var(--text-muted)]">
+              <span className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
                 Aún no hay rangos guardados. Agrega uno abajo (quedará disponible en Auditoría Red).
               </span>
             ) : (
               subnets.map((s) => (
-                <span
+                <div
                   key={s}
-                  className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-mono-num"
+                  className="inline-flex items-center gap-1 pl-2.5 pr-0.5 h-11 md:h-7 rounded-[var(--radius-control)] md:rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[length:var(--type-label)] md:text-[length:var(--type-caption)] font-mono-num"
                 >
-                  {s}
+                  <span className="truncate max-w-[14rem]">{s}</span>
                   {subnets.length > 1 && (
-                    <button
-                      type="button"
+                    <IconButton
+                      label={`Eliminar ${s}`}
+                      size="sm"
                       disabled={savingSubnets}
                       onClick={() => handleRemoveSubnet(s)}
-                      className="text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
-                      title="Eliminar"
+                      className="!h-9 !w-9 md:!h-6 md:!w-6 hover:text-[var(--status-danger-fg)]"
                     >
-                      ×
-                    </button>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </IconButton>
                   )}
-                </span>
+                </div>
               ))
             )}
           </div>
 
           {/* Add CIDR or Range */}
-          <form onSubmit={handleAddSubnet} className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
+          <form
+            onSubmit={handleAddSubnet}
+            className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3"
+          >
             <Field label="Modo" className="w-full sm:w-auto">
-              <Select
+              <SelectMenu
+                label="Modo de subred"
                 value={subnetMode}
-                onChange={(e) => setSubnetMode(e.target.value as 'cidr' | 'range')}
-                className="sm:!w-fit"
-              >
-                <option value="cidr">Red + Máscara CIDR</option>
-                <option value="range">Rango IP inicio - fin</option>
-              </Select>
+                onChange={(id) => setSubnetMode(id as 'cidr' | 'range')}
+                className="w-full sm:w-auto"
+                options={[
+                  { id: 'cidr', label: 'Red + Máscara CIDR' },
+                  { id: 'range', label: 'Rango IP inicio - fin' },
+                ]}
+              />
             </Field>
 
             {subnetMode === 'cidr' ? (
@@ -991,18 +1090,20 @@ export function SettingsPage({
                   />
                 </Field>
                 <Field label="Máscara" className="w-full sm:w-auto">
-                  <Select
+                  <SelectMenu
+                    label="Máscara CIDR"
                     value={cidrMask}
-                    onChange={(e) => setCidrMask(e.target.value)}
-                    className="font-mono-num sm:!w-fit"
-                  >
-                    <option value="24">/24 (255.255.255.0 · 254 IPs)</option>
-                    <option value="23">/23 (255.255.254.0 · 510 IPs)</option>
-                    <option value="22">/22 (255.255.252.0 · 1,022 IPs)</option>
-                    <option value="21">/21 (255.255.248.0 · 2,046 IPs)</option>
-                    <option value="20">/20 (255.255.240.0 · 4,094 IPs)</option>
-                    <option value="19">/19 (255.255.224.0 · 8,190 IPs)</option>
-                  </Select>
+                    onChange={setCidrMask}
+                    className="w-full sm:w-auto font-mono-num"
+                    options={[
+                      { id: '24', label: '/24 · 254 IPs' },
+                      { id: '23', label: '/23 · 510 IPs' },
+                      { id: '22', label: '/22 · 1.022 IPs' },
+                      { id: '21', label: '/21 · 2.046 IPs' },
+                      { id: '20', label: '/20 · 4.094 IPs' },
+                      { id: '19', label: '/19 · 8.190 IPs' },
+                    ]}
+                  />
                 </Field>
               </>
             ) : (
@@ -1028,12 +1129,7 @@ export function SettingsPage({
               </>
             )}
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={savingSubnets}
-            >
+            <Button type="submit" variant="primary" size="sm" disabled={savingSubnets}>
               <Plus className="w-3.5 h-3.5" />
               {savingSubnets ? 'Guardando...' : 'Agregar rango'}
             </Button>
@@ -1043,19 +1139,19 @@ export function SettingsPage({
 
       {/* Widget / Secondary Screen */}
       {settingsTab === 'widget' && (
-      <div className="space-y-5">
-      <div className="surface-card p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Monitor className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-            <div>
-              <h2 className="text-sm font-semibold">Widget / Pantalla de pared (TV)</h2>
-              <p className="text-xs text-[var(--text-muted)]">
+      <div className="space-y-3">
+      <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Monitor className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+            <div className="min-w-0 leading-none">
+              <h2 className="text-[length:var(--type-body)] font-semibold">Widget / TV</h2>
+              <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
                 Vista kiosk solo con el contenido. Usa pantalla completa del navegador para ocultar barras en un segundo monitor o televisor.
               </p>
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-[length:var(--type-label)] font-medium cursor-pointer h-11 md:h-7">
             <input
               type="checkbox"
               checked={widgetEnabled}
@@ -1068,18 +1164,20 @@ export function SettingsPage({
         {widgetEnabled && (
           <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-3">
             <Field label="Formato" className="w-full sm:w-auto min-w-0">
-              <Select
+              <SelectMenu
+                label="Formato del widget"
                 value={widgetPreset}
-                onChange={(e) => {
-                  const next = e.target.value as 'compact' | 'secondary';
+                onChange={(id) => {
+                  const next = id as 'compact' | 'secondary';
                   setWidgetPreset(next);
                   localStorage.setItem('mon-red-widget-preset', next);
                 }}
-                className="sm:!w-fit max-w-full"
-              >
-                <option value="compact">Widget Compacto (400 × 560)</option>
-                <option value="secondary">TV / Monitor secundario (fullscreen)</option>
-              </Select>
+                className="w-full sm:w-auto max-w-full"
+                options={[
+                  { id: 'compact', label: 'Widget compacto (400 × 560)' },
+                  { id: 'secondary', label: 'TV / monitor secundario' },
+                ]}
+              />
             </Field>
             <Button
               type="button"
@@ -1094,31 +1192,374 @@ export function SettingsPage({
         )}
       </div>
 
-      <div className="surface-card p-5 space-y-3">
+      <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-1.5">
         <div className="flex items-center gap-2">
-          <Tv className="w-4 h-4 text-[var(--text-secondary)]" />
-          <h2 className="text-sm font-semibold">Modo NOC / TV (wallboard operativo)</h2>
+          <Tv className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+          <h2 className="text-[length:var(--type-body)] font-semibold">Modo NOC / TV</h2>
         </div>
-        <p className="sm:hidden text-xs text-[var(--text-muted)]">
+        <p className="md:hidden text-[length:var(--type-caption)] text-[var(--text-muted)]">
           Widget = resumen TV · NOC = muro operativo a pantalla completa.
         </p>
-        <p className="hidden sm:block text-xs text-[var(--text-muted)]">
+        <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
           El <strong className="text-[var(--text-secondary)] font-medium">Widget</strong> es un resumen compacto para TV.
           El <strong className="text-[var(--text-secondary)] font-medium">Modo NOC</strong> es el muro operativo con atención de incidentes, sonido y rotación de paneles en pantalla completa.
         </p>
-        <p className="hidden sm:block text-xs text-[var(--text-muted)]">
+        <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
           Tip: en Brave/Chrome arrastrá la ventana al televisor y pulsá el botón de pantalla completa (o F11). Esc para salir.
         </p>
       </div>
       </div>
       )}
 
+      {settingsTab === 'empresa' && (
+        <div className="surface-card rounded-[var(--radius-panel)] overflow-hidden divide-y divide-[var(--border-hairline)]">
+          <div className="px-3 py-2.5 flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Building2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              <div className="min-w-0 leading-none">
+                <h2 className="text-[length:var(--type-body)] font-semibold truncate">
+                  Datos de la empresa
+                </h2>
+                <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
+                  Motor: MON-RED. Aquí defines la empresa cliente y el nombre del sistema
+                  en esta instalación (p. ej. B.U.H.O para Grupo San Juan).
+                </p>
+              </div>
+            </div>
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="shrink-0 hidden md:inline-flex"
+                disabled={companySaving || !companyDraft.name.trim()}
+                onClick={() => void handleSaveCompany()}
+              >
+                {companySaving ? 'Guardando…' : 'Guardar empresa'}
+              </Button>
+            )}
+          </div>
+
+          <div className="px-3 py-3 pb-24 md:pb-3 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
+              {/* Logo empresa (cliente) */}
+              <div className="space-y-2">
+                <div className="text-[length:var(--type-label)] font-semibold">Logo de la empresa</div>
+                <div className="aspect-square w-full max-w-[140px] rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-muted)] flex items-center justify-center overflow-hidden">
+                  {company?.has_logo ? (
+                    <img
+                      src={api.companyLogoUrl(company.updated_at)}
+                      alt={`Logo ${companyDraft.name || 'empresa'}`}
+                      className="max-w-full max-h-full object-contain p-2"
+                    />
+                  ) : (
+                    <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] px-2 text-center">
+                      Sin logo
+                    </span>
+                  )}
+                </div>
+                {isAdmin && (
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="sr-only"
+                      disabled={logoBusy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setLogoBusy(true);
+                        try {
+                          if (file.size > 10 * 1024 * 1024) {
+                            throw new Error('La imagen supera 10 MB. Comprime o usa otra más liviana.');
+                          }
+                          const saved = await api.uploadCompanyLogo(file);
+                          setCompany(saved);
+                          onToast('Logo de empresa actualizado', 'success');
+                        } catch (err) {
+                          const raw = err instanceof Error ? err.message : 'No se pudo subir el logo';
+                          const msg =
+                            /failed to fetch|networkerror|load failed/i.test(raw)
+                              ? 'No se pudo subir el logo (conexión o archivo demasiado grande). Prueba PNG/JPG bajo 5 MB.'
+                              : raw;
+                          onToast(msg, 'error');
+                        } finally {
+                          setLogoBusy(false);
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={logoBusy}
+                      onClick={() => logoInputRef.current?.click()}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      {logoBusy ? 'Subiendo…' : 'Subir'}
+                    </Button>
+                    {company?.has_logo && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={logoBusy}
+                        onClick={async () => {
+                          setLogoBusy(true);
+                          try {
+                            const saved = await api.deleteCompanyLogo();
+                            setCompany(saved);
+                            onToast('Logo de empresa eliminado', 'success');
+                          } catch (err) {
+                            onToast(
+                              err instanceof Error ? err.message : 'No se pudo eliminar el logo',
+                              'error'
+                            );
+                          } finally {
+                            setLogoBusy(false);
+                          }
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Quitar
+                      </Button>
+                    )}
+                  </div>
+                )}
+                <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                  Cliente / informes (RIF, portada).
+                </p>
+              </div>
+
+              {/* Logo sistema / departamento */}
+              <div className="space-y-2">
+                <div className="text-[length:var(--type-label)] font-semibold">Logo del sistema</div>
+                <div className="aspect-square w-full max-w-[140px] rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-muted)] flex items-center justify-center overflow-hidden">
+                  <img
+                    src={
+                      company?.has_system_logo
+                        ? api.systemLogoUrl(company.updated_at)
+                        : api.engineLogoUrl()
+                    }
+                    alt={companyDraft.product_name.trim() || 'MON-RED'}
+                    className="max-w-[80%] max-h-[80%] object-contain"
+                  />
+                </div>
+                {isAdmin && (
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      ref={systemLogoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="sr-only"
+                      disabled={systemLogoBusy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setSystemLogoBusy(true);
+                        try {
+                          if (file.size > 10 * 1024 * 1024) {
+                            throw new Error('La imagen supera 10 MB. Comprime o usa otra más liviana.');
+                          }
+                          const saved = await api.uploadSystemLogo(file);
+                          setCompany(saved);
+                          onSystemLogoChange?.(true, saved.updated_at ?? null);
+                          onToast('Logo del sistema actualizado', 'success');
+                        } catch (err) {
+                          const raw = err instanceof Error ? err.message : 'No se pudo subir el logo';
+                          const msg =
+                            /failed to fetch|networkerror|load failed/i.test(raw)
+                              ? 'No se pudo subir el logo (conexión o archivo demasiado grande). Prueba PNG/JPG bajo 5 MB.'
+                              : raw;
+                          onToast(msg, 'error');
+                        } finally {
+                          setSystemLogoBusy(false);
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={systemLogoBusy}
+                      onClick={() => systemLogoInputRef.current?.click()}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      {systemLogoBusy ? 'Subiendo…' : 'Subir'}
+                    </Button>
+                    {company?.has_system_logo && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={systemLogoBusy}
+                        onClick={async () => {
+                          setSystemLogoBusy(true);
+                          try {
+                            const saved = await api.deleteSystemLogo();
+                            setCompany(saved);
+                            onSystemLogoChange?.(false, saved.updated_at ?? null);
+                            onToast('Logo del sistema quitado (vuelve MON-RED)', 'success');
+                          } catch (err) {
+                            onToast(
+                              err instanceof Error ? err.message : 'No se pudo eliminar el logo',
+                              'error'
+                            );
+                          } finally {
+                            setSystemLogoBusy(false);
+                          }
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Quitar
+                      </Button>
+                    )}
+                  </div>
+                )}
+                <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                  Departamento / panel. Sin cargar = motor MON-RED.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
+              <Field
+                label="Nombre del sistema"
+                className="md:col-span-2"
+                hint="Cómo se llama esta instalación en pantalla e informes. Motor siempre MON-RED. Ejemplo San Juan: B.U.H.O. Vacío = MON-RED."
+              >
+                <TextInput
+                  value={companyDraft.product_name}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, product_name: e.target.value }))
+                  }
+                  placeholder="B.U.H.O"
+                />
+              </Field>
+              <Field label="Nombre de la empresa (informes)" className="md:col-span-2">
+                <TextInput
+                  value={companyDraft.name}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, name: e.target.value }))
+                  }
+                  placeholder="Grupo San Juan C.A."
+                />
+              </Field>
+              <Field label="Razón social">
+                <TextInput
+                  value={companyDraft.legal_name}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, legal_name: e.target.value }))
+                  }
+                  placeholder="Razón social completa"
+                />
+              </Field>
+              <Field label="RIF / NIT">
+                <TextInput
+                  value={companyDraft.tax_id}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, tax_id: e.target.value }))
+                  }
+                  placeholder="J-XXXXXXXX-X"
+                />
+              </Field>
+              <Field label="Dirección" className="sm:col-span-2">
+                <TextInput
+                  value={companyDraft.address}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, address: e.target.value }))
+                  }
+                  placeholder="Av. Principal, Edificio…"
+                />
+              </Field>
+              <Field label="Ciudad / Sede">
+                <TextInput
+                  value={companyDraft.city}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, city: e.target.value }))
+                  }
+                />
+              </Field>
+              <Field label="Teléfono">
+                <TextInput
+                  type="tel"
+                  inputMode="tel"
+                  value={companyDraft.phone}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, phone: e.target.value }))
+                  }
+                />
+              </Field>
+              <Field label="Correo">
+                <TextInput
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={companyDraft.email}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, email: e.target.value }))
+                  }
+                />
+              </Field>
+              <Field label="Sitio web">
+                <TextInput
+                  value={companyDraft.website}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, website: e.target.value }))
+                  }
+                  placeholder="https://"
+                />
+              </Field>
+              <Field label="Pie de informe" className="md:col-span-2">
+                <TextInput
+                  value={companyDraft.report_footer}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setCompanyDraft((d) => ({ ...d, report_footer: e.target.value }))
+                  }
+                  placeholder="Documento confidencial — uso interno"
+                />
+              </Field>
+            </div>
+          </div>
+          {isAdmin && (
+            <div className="md:hidden sticky bottom-0 z-10 -mx-3 px-3 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                className="w-full"
+                disabled={companySaving || !companyDraft.name.trim()}
+                onClick={() => void handleSaveCompany()}
+              >
+                {companySaving ? 'Guardando…' : 'Guardar empresa'}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
       {settingsTab === 'umbrales' && (
       <>
-      <form onSubmit={handleSaveSla} className="surface-card p-5 space-y-4">
+      <form
+        onSubmit={handleSaveSla}
+        className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5"
+      >
         <div>
-          <h2 className="text-base font-semibold">Plazos de atención</h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
+          <h2 className="text-[length:var(--type-body)] font-semibold">Plazos de atención</h2>
+          <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
             Minutos para atender un incidente según su criticidad. El reloj se ve en el NOC y en la consola.
           </p>
         </div>
@@ -1156,10 +1597,13 @@ export function SettingsPage({
         )}
       </form>
 
-      <form onSubmit={handleSaveServiceSla} className="surface-card p-5 space-y-4">
+      <form
+        onSubmit={handleSaveServiceSla}
+        className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5"
+      >
         <div>
-          <h2 className="text-base font-semibold">SLA de tickets (mesa de servicio)</h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
+          <h2 className="text-[length:var(--type-body)] font-semibold">SLA de tickets (mesa de servicio)</h2>
+          <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
             Minutos para atender un ticket según prioridad. Se muestra en la cola como chip en tiempo /
             vencido.
           </p>
@@ -1198,10 +1642,10 @@ export function SettingsPage({
         )}
       </form>
 
-      <div className="surface-card p-5 space-y-4">
+      <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5">
         <div>
-          <h2 className="text-base font-semibold">Umbrales de telemetría</h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
+          <h2 className="text-[length:var(--type-body)] font-semibold">Umbrales de telemetría</h2>
+          <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
             CPU, RAM, disco, temperatura, tóner y batería. Un aviso abre incidente; el crítico sube la severidad.
           </p>
         </div>
@@ -1209,8 +1653,8 @@ export function SettingsPage({
           {thresholds.map((row) => (
             <div key={row.id} className="grid grid-cols-1 md:grid-cols-[1.2fr_repeat(2,0.8fr)_auto_auto] gap-2 items-end">
               <div>
-                <div className="text-sm font-medium">{metricLabel(row.metric_key)}</div>
-                <div className="text-[11px] text-[var(--text-muted)]">
+                <div className="text-[length:var(--type-body)] font-semibold">{metricLabel(row.metric_key)}</div>
+                <div className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
                   {row.comparison === 'lt' ? 'Alerta cuando baja de estos valores' : 'Alerta cuando sube de estos valores'}
                   {row.device_id ? ' · solo este equipo' : ' · toda la flota'}
                 </div>
@@ -1241,7 +1685,7 @@ export function SettingsPage({
                   className="font-mono-num"
                 />
               </Field>
-              <label className="inline-flex items-center gap-2 text-xs h-9">
+              <label className="inline-flex items-center gap-2 text-[length:var(--type-caption)] h-9">
                 <input
                   type="checkbox"
                   disabled={!isAdmin}
@@ -1274,67 +1718,90 @@ export function SettingsPage({
 
       {/* SNMP Profiles */}
       {settingsTab === 'snmp' && (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Network className="w-4 h-4 text-[var(--text-secondary)]" />
-            <h2 className="text-base font-semibold">Perfiles de Credenciales SNMP</h2>
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Network className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+            <h2 className="text-[length:var(--type-body)] font-semibold">Perfiles de Credenciales SNMP</h2>
           </div>
           {isAdmin && (
             <Button
               type="button"
               variant="primary"
               size="sm"
+              className="shrink-0"
               onClick={() => setSnmpModal(true)}
             >
               <Plus className="w-3.5 h-3.5" />
-              Nuevo perfil SNMP
+              <span className="hidden sm:inline">Nuevo perfil SNMP</span>
+              <span className="sm:hidden">Nuevo</span>
             </Button>
           )}
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {snmpProfiles.length === 0 ? (
-            <div className="md:col-span-3 surface-card p-6 text-center text-xs text-[var(--text-muted)]">
-              Sin perfiles SNMP. Asigna un perfil v2c o v3 antes de habilitar SNMP en un equipo (ya no hay fallback a &quot;public&quot;).
-            </div>
-          ) : (
-            snmpProfiles.map((p) => (
-              <div key={p.id} className="surface-card p-4 flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-sm font-medium">{p.name}</div>
-                  <div className="text-[11px] font-mono-num text-[var(--text-muted)]">
+        {snmpProfiles.length === 0 ? (
+          <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+            Sin perfiles SNMP. Asigna un perfil v2c o v3 antes de habilitar SNMP (sin fallback a
+            &quot;public&quot;).
+          </div>
+        ) : (
+          <PanelShell
+            title="Perfiles SNMP"
+            count={snmpProfiles.length}
+            bodyClassName="divide-y divide-[var(--border-hairline)]"
+          >
+            {snmpProfiles.map((p) => (
+              <OperateRow
+                key={p.id}
+                title={p.name}
+                chips={
+                  <span className="status-chip status-chip-neutral font-mono-num uppercase">
                     SNMP {p.version}
+                  </span>
+                }
+                meta={
+                  <span className="font-mono-num">
                     {p.version === 'v3'
-                      ? ` · ${p.v3_username || 'user'} · ${(p.v3_auth_protocol || 'sha1').toUpperCase()}${
-                          p.v3_priv_protocol ? ` · ${(p.v3_priv_protocol || '').toUpperCase()}` : ' · authNoPriv'
+                      ? `${p.v3_username || 'user'} · ${(p.v3_auth_protocol || 'sha1').toUpperCase()}${
+                          p.v3_priv_protocol
+                            ? ` · ${(p.v3_priv_protocol || '').toUpperCase()}`
+                            : ' · authNoPriv'
                         }`
-                      : ' · Comunidad cifrada'}
+                      : 'Comunidad cifrada'}
                     {` · :${p.port}`}
-                  </div>
-                </div>
-                {isAdmin && (
-                  <button
-                    onClick={() => handleDeleteSnmp(p.id)}
-                    className="p-1.5 text-rose-500 hover:bg-[var(--bg-hover)] rounded-md cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            ))
-          )}
-        </div>
+                  </span>
+                }
+                actions={
+                  isAdmin ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="text-[var(--status-danger-fg)]"
+                      onClick={() => handleDeleteSnmp(p.id)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Eliminar
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ))}
+          </PanelShell>
+        )}
       </div>
       )}
 
       {/* Account Security & Active Sessions */}
       {settingsTab === 'seguridad' && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="space-y-4">
-          <form onSubmit={handleChangePassword} className="surface-card p-5 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="space-y-3">
+          <form
+            onSubmit={handleChangePassword}
+            className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5"
+          >
             <div className="flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-[var(--text-secondary)]" />
-              <h2 className="text-sm font-semibold">Cambiar mi contraseña</h2>
+              <h2 className="text-[length:var(--type-body)] font-semibold">Cambiar mi contraseña</h2>
             </div>
             <Field label="Contraseña actual">
               <TextInput
@@ -1361,16 +1828,14 @@ export function SettingsPage({
             </Button>
           </form>
 
-          <div className="surface-card p-5 space-y-3">
+          <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[var(--text-secondary)]" />
-                <h2 className="text-sm font-semibold">Autenticación MFA (TOTP)</h2>
+                <h2 className="text-[length:var(--type-body)] font-semibold">Autenticación MFA (TOTP)</h2>
               </div>
               <span
-                className={`text-[11px] ${
-                  mfaEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'
-                }`}
+                className={`status-chip ${mfaEnabled ? 'status-chip-ok' : 'status-chip-neutral'}`}
               >
                 {mfaEnabled ? 'Activo' : 'Inactivo'}
               </span>
@@ -1388,15 +1853,15 @@ export function SettingsPage({
             )}
             {mfaSetup && (
               <form onSubmit={handleConfirmMfa} className="space-y-2">
-                <p className="text-[11px] text-[var(--text-secondary)]">
+                <p className="text-[length:var(--type-caption)] text-[var(--text-secondary)]">
                   Añade este secreto en Google Authenticator / Authy y confirma un código.
                 </p>
-                <div className="p-2 rounded-lg bg-[var(--bg-subtle)] font-mono-num text-xs break-all select-all">
+                <div className="p-2 rounded-lg bg-[var(--bg-subtle)] font-mono-num text-[length:var(--type-caption)] break-all select-all">
                   {mfaSetup.secret}
                 </div>
                 <a
                   href={mfaSetup.otpauth_url}
-                  className="text-[11px] text-[var(--accent-fg)] hover:underline break-all"
+                  className="text-[length:var(--type-caption)] text-[var(--accent-fg)] hover:underline break-all"
                 >
                   Abrir enlace otpauth
                 </a>
@@ -1463,44 +1928,57 @@ export function SettingsPage({
           </div>
         </div>
 
-        <div className="surface-card p-5 space-y-3">
-          <h2 className="text-sm font-semibold">Mis sesiones activas ({sessions.length})</h2>
-          <div className="divide-y divide-[var(--border-hairline)] text-xs max-h-48 overflow-y-auto">
-            {sessions.map((s) => (
-              <div key={s.id} className="py-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-mono-num text-[11px] truncate">
-                    {s.client_ip || 'IP local'} · {s.user_agent?.slice(0, 38) || 'Navegador'}
+        <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2">
+          <h2 className="text-[length:var(--type-body)] font-semibold">
+            Mis sesiones activas ({sessions.length})
+          </h2>
+          {sessions.length === 0 ? (
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Sin sesiones activas.
+            </div>
+          ) : (
+            <DataTableSurface className="max-h-48 overflow-y-auto">
+              {sessions.map((s) => (
+                <DataRow key={s.id}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono-num text-[length:var(--type-caption)] truncate">
+                        {s.client_ip || 'IP local'} · {s.user_agent?.slice(0, 38) || 'Navegador'}
+                      </div>
+                      <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                        Inicio: {formatDateTime(s.created_at)}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleRevokeSession(s.id)}
+                      className="shrink-0 hover:text-[var(--status-danger-fg)]"
+                    >
+                      Revocar
+                    </Button>
                   </div>
-                  <div className="text-xs text-[var(--text-muted)]">
-                    Inicio: {formatDateTime(s.created_at)}
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleRevokeSession(s.id)}
-                  className="text-[11px] text-rose-500 hover:underline shrink-0 cursor-pointer"
-                >
-                  Revocar
-                </button>
-              </div>
-            ))}
-          </div>
+                </DataRow>
+              ))}
+            </DataTableSurface>
+          )}
         </div>
       </div>
       )}
 
       {settingsTab === 'reportes' && isAdmin && (
-        <div className="surface-card p-5 space-y-4">
+        <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[var(--text-secondary)]" />
-            <div>
-              <h2 className="text-base font-semibold">Reportes</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Portal público, PIN y límites de tickets críticos por IP y por equipo.
+            <ShieldAlert className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <div className="min-w-0 leading-none">
+              <h2 className="text-[length:var(--type-body)] font-semibold">Reportes</h2>
+              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
+                Portal público, PIN y límites por IP / equipo.
               </p>
             </div>
           </div>
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
             URL del personal:{' '}
             <span className="font-mono-num">
               {typeof window !== 'undefined'
@@ -1510,27 +1988,28 @@ export function SettingsPage({
             . El límite por MAC aplica cuando la IP coincide con un equipo del inventario que tiene MAC.
             Un valor 0 deja ese límite sin tope. El máximo de 20 reportes por hora e IP se mantiene.
           </p>
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <p className="md:hidden text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num truncate">
+            {typeof window !== 'undefined'
+              ? `${window.location.origin}/?mode=report`
+              : '/?mode=report'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`px-2 py-0.5 rounded-md ${
-                publicReportEnabled
-                  ? 'bg-emerald-500/10 text-emerald-500'
-                  : 'bg-zinc-500/10 text-[var(--text-muted)]'
+              className={`status-chip ${
+                publicReportEnabled ? 'status-chip-ok' : 'status-chip-neutral'
               }`}
             >
               {publicReportEnabled ? 'Portal activo' : 'Portal apagado'}
             </span>
             <span
-              className={`px-2 py-0.5 rounded-md ${
-                publicReportConfigured
-                  ? 'status-chip status-chip-ok'
-                  : 'status-chip status-chip-warn'
+              className={`status-chip ${
+                publicReportConfigured ? 'status-chip-ok' : 'status-chip-warn'
               }`}
             >
               {publicReportConfigured ? 'PIN configurado' : 'Falta definir PIN'}
             </span>
           </div>
-          <label className="flex items-center gap-2 text-xs cursor-pointer">
+          <label className="flex items-center gap-2 text-[length:var(--type-caption)] cursor-pointer">
             <input
               type="checkbox"
               checked={publicReportEnabled}
@@ -1641,16 +2120,16 @@ export function SettingsPage({
 
       {/* Users & RBAC */}
       {settingsTab === 'usuarios' && (canManageUsers ? (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-[var(--text-secondary)]" />
-              <h2 className="text-base font-semibold">Usuarios y Roles</h2>
+              <h2 className="text-[length:var(--type-body)] font-semibold">Usuarios y Roles</h2>
             </div>
             <Button
               type="button"
               variant="primary"
-              size="md"
+              size="sm"
               onClick={() => setNewUserModal(true)}
             >
               <Plus className="w-3.5 h-3.5" />
@@ -1659,7 +2138,7 @@ export function SettingsPage({
           </div>
 
           {users.length === 0 ? (
-            <div className="surface-card p-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
               No hay usuarios registrados.
             </div>
           ) : (
@@ -1668,40 +2147,35 @@ export function SettingsPage({
                 <DataList>
                   {users.map((u) => (
                     <DataCard key={u.id}>
-                      <div className="min-w-0">
-                        <div className="font-medium text-[13px] truncate">{u.full_name}</div>
-                        <div className="text-[11px] font-mono-num text-[var(--text-muted)] truncate">
-                          @{u.username}
-                          {u.email ? ` · ${u.email}` : ''}
-                        </div>
-                        <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-semibold text-[length:var(--type-body)] truncate min-w-0">
+                            {u.full_name}
+                          </div>
                           <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] ${
-                              u.is_active
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-[var(--text-muted)]'
+                            className={`status-chip shrink-0 ${
+                              u.is_active ? 'status-chip-ok' : 'status-chip-neutral'
                             }`}
                           >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                u.is_active ? 'bg-emerald-500' : 'bg-zinc-400'
-                              }`}
-                            />
                             {u.is_active ? 'Activo' : 'Suspendido'}
                           </span>
-                          <span className="text-xs text-[var(--text-muted)] font-mono-num">
-                            {formatDateTime(u.last_login_at)}
-                          </span>
+                        </div>
+                        <div className="meta text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)] truncate">
+                          @{u.username}
+                          {u.email ? ` · ${u.email}` : ''}
+                          {' · '}
+                          {formatDateTime(u.last_login_at)}
                         </div>
                       </div>
-                      <div className="mt-3 space-y-2">
+                      <div className="mt-1.5 space-y-1.5">
                         <Field label="Rol">
-                          <Select
+                          <SelectMenu
+                            label="Rol"
+                            className="w-full"
                             disabled={u.id === currentUser.id}
                             value={u.role}
-                            onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                          >
-                            {(roles.length
+                            onChange={(id) => handleRoleChange(u, id as UserRole)}
+                            options={(roles.length
                               ? roles
                               : [
                                   { key: 'admin', name: 'Administrador' },
@@ -1709,19 +2183,15 @@ export function SettingsPage({
                                   { key: 'auditor', name: 'Auditor' },
                                   { key: 'reporter', name: 'Reportero' },
                                 ]
-                            ).map((role) => (
-                              <option key={role.key} value={role.key}>
-                                {role.name}
-                              </option>
-                            ))}
-                          </Select>
+                            ).map((role) => ({ id: role.key, label: role.name }))}
+                          />
                         </Field>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {canManageRoles && (
                             <Button
                               type="button"
                               variant="secondary"
-                              size="md"
+                              size="sm"
                               onClick={async () => {
                                 try {
                                   const [state, catalog] = await Promise.all([
@@ -1754,21 +2224,18 @@ export function SettingsPage({
                               <Button
                                 type="button"
                                 variant="secondary"
-                                size="md"
+                                size="sm"
                                 onClick={() => handleToggleActive(u)}
                               >
                                 {u.is_active ? 'Suspender' : 'Activar'}
                               </Button>
-                              <Button
-                                type="button"
-                                variant="danger"
-                                size="md"
+                              <IconButton
+                                label="Eliminar usuario"
                                 onClick={() => handleDeleteUser(u)}
-                                aria-label="Eliminar usuario"
-                                className="w-11 shrink-0"
+                                className="hover:text-[var(--status-danger-fg)]"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
+                              </IconButton>
                             </>
                           )}
                         </div>
@@ -1778,36 +2245,37 @@ export function SettingsPage({
                 </DataList>
               </div>
 
-              <div className="hidden md:block surface-card overflow-hidden">
+              <div className="hidden md:block surface-card rounded-[var(--radius-panel)] overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-[length:var(--type-label)]">
                     <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
-                      <tr className="border-b border-[var(--border-hairline)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                        <th className="py-3 px-4">Usuario</th>
-                        <th className="py-3 px-4">Nombre</th>
-                        <th className="py-3 px-4">Rol</th>
-                        <th className="py-3 px-4">Estado</th>
-                        <th className="py-3 px-4">Último acceso</th>
-                        <th className="py-3 px-4 text-right">Acciones</th>
+                      <tr className="border-b border-[var(--border-hairline)] text-[length:var(--type-caption)] uppercase tracking-wider text-[var(--text-muted)]">
+                        <th className="py-2 px-3">Usuario</th>
+                        <th className="py-2 px-3">Nombre</th>
+                        <th className="py-2 px-3">Rol</th>
+                        <th className="py-2 px-3">Estado</th>
+                        <th className="py-2 px-3">Último acceso</th>
+                        <th className="py-2 px-3 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-hairline)]">
                       {users.map((u) => (
                         <tr key={u.id} className="hover:bg-[var(--bg-hover)]/40">
-                          <td className="py-3 px-4 font-mono-num font-medium">{u.username}</td>
-                          <td className="py-3 px-4">
-                            <div>{u.full_name}</div>
-                            <div className="text-[11px] text-[var(--text-muted)]">{u.email || ''}</div>
+                          <td className="py-2 px-3 font-mono-num font-semibold">{u.username}</td>
+                          <td className="py-2 px-3">
+                            <div className="text-[length:var(--type-body)]">{u.full_name}</div>
+                            <div className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                              {u.email || ''}
+                            </div>
                           </td>
-                          <td className="py-3 px-4">
-                            <Select
+                          <td className="py-2 px-3">
+                            <SelectMenu
+                              label={`Rol de ${u.username}`}
                               disabled={u.id === currentUser.id}
                               value={u.role}
-                              onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                              aria-label={`Rol de ${u.username}`}
+                              onChange={(id) => handleRoleChange(u, id as UserRole)}
                               className="!w-auto"
-                            >
-                              {(roles.length
+                              options={(roles.length
                                 ? roles
                                 : [
                                     { key: 'admin', name: 'Administrador' },
@@ -1815,34 +2283,23 @@ export function SettingsPage({
                                     { key: 'auditor', name: 'Auditor' },
                                     { key: 'reporter', name: 'Reportero' },
                                   ]
-                              ).map((role) => (
-                                <option key={role.key} value={role.key}>
-                                  {role.name}
-                                </option>
-                              ))}
-                            </Select>
+                              ).map((role) => ({ id: role.key, label: role.name }))}
+                            />
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2 px-3">
                             <span
-                              className={`inline-flex items-center gap-1.5 text-[11px] ${
-                                u.is_active
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-[var(--text-muted)]'
+                              className={`status-chip ${
+                                u.is_active ? 'status-chip-ok' : 'status-chip-neutral'
                               }`}
                             >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  u.is_active ? 'bg-emerald-500' : 'bg-zinc-400'
-                                }`}
-                              />
                               {u.is_active ? 'Activo' : 'Suspendido'}
                             </span>
                           </td>
-                          <td className="py-3 px-4 font-mono-num text-[11px] text-[var(--text-muted)]">
+                          <td className="py-2 px-3 font-mono-num text-[length:var(--type-caption)] text-[var(--text-muted)]">
                             {formatDateTime(u.last_login_at)}
                           </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="py-2 px-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
                               {canManageRoles && (
                                 <Button
                                   type="button"
@@ -1886,16 +2343,13 @@ export function SettingsPage({
                                   >
                                     {u.is_active ? 'Suspender' : 'Activar'}
                                   </Button>
-                                  <Button
-                                    type="button"
-                                    variant="danger"
-                                    size="sm"
+                                  <IconButton
+                                    label="Eliminar usuario"
                                     onClick={() => handleDeleteUser(u)}
-                                    aria-label="Eliminar usuario"
-                                    className="w-8 shrink-0"
+                                    className="hover:text-[var(--status-danger-fg)]"
                                   >
-                                    <Trash2 className="w-3 h-3" />
-                                  </Button>
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </IconButton>
                                 </>
                               )}
                             </div>
@@ -1910,9 +2364,10 @@ export function SettingsPage({
           )}
         </div>
       ) : (
-        <div className="surface-card p-6 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+        <div className="surface-card rounded-[var(--radius-panel)] p-3 flex items-center gap-2 text-[length:var(--type-label)] text-[var(--text-secondary)]">
           <ShieldCheck className="w-4 h-4 shrink-0" />
-          Tu rol actual es <strong className="uppercase">{currentUser.role}</strong>. La gestión de usuarios y respaldos requiere rol Administrador.
+          Tu rol actual es <strong className="uppercase">{currentUser.role}</strong>. La gestión de
+          usuarios y respaldos requiere rol Administrador.
         </div>
       ))}
 
@@ -1949,8 +2404,12 @@ export function SettingsPage({
             />
           </Field>
           <Field label="Rol">
-            <Select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-              {(roles.length
+            <SelectMenu
+              label="Rol"
+              className="w-full"
+              value={role}
+              onChange={(id) => setRole(id as UserRole)}
+              options={(roles.length
                 ? roles
                 : [
                     { key: 'technician', name: 'Técnico' },
@@ -1958,12 +2417,8 @@ export function SettingsPage({
                     { key: 'reporter', name: 'Reportero' },
                     { key: 'admin', name: 'Administrador' },
                   ]
-              ).map((item) => (
-                <option key={item.key} value={item.key}>
-                  {item.name}
-                </option>
-              ))}
-            </Select>
+              ).map((item) => ({ id: item.key, label: item.name }))}
+            />
           </Field>
           <Field label="Contraseña temporal">
             <TextInput
@@ -1977,8 +2432,8 @@ export function SettingsPage({
             />
           </Field>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" size="md" onClick={() => setNewUserModal(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" size="md" disabled={saving}>{saving ? 'Creando...' : 'Crear usuario'}</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setNewUserModal(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>{saving ? 'Creando...' : 'Crear usuario'}</Button>
           </div>
         </form>
       </Modal>
@@ -1990,27 +2445,29 @@ export function SettingsPage({
         maxWidth="max-w-lg"
       >
         <div className="space-y-3">
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
             Las excepciones se suman al rol. Una denegación gana sobre el permiso del rol.
           </p>
           <div className="max-h-80 overflow-y-auto space-y-1.5">
             {permissionCatalog.map((item) => (
-              <label key={item.key} className="flex items-center justify-between gap-3 text-xs min-w-0">
+              <label key={item.key} className="flex items-center justify-between gap-3 text-[length:var(--type-caption)] min-w-0">
                 <span className="min-w-0">{item.label}</span>
-                <Select
+                <SelectMenu
+                  label={`Permiso ${item.label}`}
                   value={permissionEffects[item.key] || 'inherit'}
-                  onChange={(e) =>
+                  onChange={(id) =>
                     setPermissionEffects((prev) => ({
                       ...prev,
-                      [item.key]: e.target.value as 'inherit' | 'grant' | 'deny',
+                      [item.key]: id as 'inherit' | 'grant' | 'deny',
                     }))
                   }
                   className="!w-auto shrink-0"
-                >
-                  <option value="inherit">Según el rol</option>
-                  <option value="grant">Conceder</option>
-                  <option value="deny">Denegar</option>
-                </Select>
+                  options={[
+                    { id: 'inherit', label: 'Según el rol' },
+                    { id: 'grant', label: 'Conceder' },
+                    { id: 'deny', label: 'Denegar' },
+                  ]}
+                />
               </label>
             ))}
           </div>
@@ -2074,13 +2531,16 @@ export function SettingsPage({
             />
           </Field>
           <Field label="Versión">
-            <Select
+            <SelectMenu
+              label="Versión"
+              className="w-full"
               value={snmpVersion}
-              onChange={(e) => setSnmpVersion(e.target.value as 'v2c' | 'v3')}
-            >
-              <option value="v2c">SNMP v2c (comunidad)</option>
-              <option value="v3">SNMP v3 (USM)</option>
-            </Select>
+              onChange={(id) => setSnmpVersion(id as 'v2c' | 'v3')}
+              options={[
+                { id: 'v2c', label: 'SNMP v2c (comunidad)' },
+                { id: 'v3', label: 'SNMP v3 (USM)' },
+              ]}
+            />
           </Field>
           {snmpVersion === 'v2c' ? (
             <Field label="Comunidad">
@@ -2105,14 +2565,17 @@ export function SettingsPage({
                 />
               </Field>
               <Field label="Protocolo de autenticación">
-                <Select
+                <SelectMenu
+                  label="Protocolo de autenticación"
+                  className="w-full"
                   value={snmpV3Proto}
-                  onChange={(e) => setSnmpV3Proto(e.target.value)}
-                >
-                  <option value="sha1">Auth SHA-1</option>
-                  <option value="sha256">Auth SHA-256</option>
-                  <option value="md5">Auth MD5</option>
-                </Select>
+                  onChange={setSnmpV3Proto}
+                  options={[
+                    { id: 'sha1', label: 'Auth SHA-1' },
+                    { id: 'sha256', label: 'Auth SHA-256' },
+                    { id: 'md5', label: 'Auth MD5' },
+                  ]}
+                />
               </Field>
               <Field label="Contraseña de autenticación">
                 <TextInput
@@ -2126,7 +2589,7 @@ export function SettingsPage({
                   className="font-mono-num"
                 />
               </Field>
-              <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer min-h-11">
+              <label className="flex items-center gap-2 text-[length:var(--type-caption)] text-[var(--text-secondary)] cursor-pointer min-h-11">
                 <input
                   type="checkbox"
                   checked={snmpV3Priv}
@@ -2137,13 +2600,16 @@ export function SettingsPage({
               {snmpV3Priv && (
                 <>
                   <Field label="Protocolo de privacidad">
-                    <Select
+                    <SelectMenu
+                      label="Protocolo de privacidad"
+                      className="w-full"
                       value={snmpV3PrivProto}
-                      onChange={(e) => setSnmpV3PrivProto(e.target.value as 'aes128' | 'des')}
-                    >
-                      <option value="aes128">AES-128-CFB</option>
-                      <option value="des">DES-CBC (legado)</option>
-                    </Select>
+                      onChange={(id) => setSnmpV3PrivProto(id as 'aes128' | 'des')}
+                      options={[
+                        { id: 'aes128', label: 'AES-128-CFB' },
+                        { id: 'des', label: 'DES-CBC (legado)' },
+                      ]}
+                    />
                   </Field>
                   <Field label="Contraseña de privacidad">
                     <TextInput
@@ -2176,15 +2642,20 @@ export function SettingsPage({
           </div>
         </form>
       </Modal>
-    </div>
+    </PageRoot>
   );
 }
 
 function InfoBox({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-      <div className="text-xs uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
-      <div className={`mt-1 font-medium truncate ${mono ? 'font-mono-num' : ''}`} title={value}>
+    <div className="px-2 py-1.5 rounded-[var(--radius-control)] bg-[var(--bg-subtle)] min-w-0">
+      <div className="text-[length:var(--type-caption)] text-[var(--text-muted)] leading-none">
+        {label}
+      </div>
+      <div
+        className={`mt-0.5 font-medium truncate text-[length:var(--type-body)] leading-snug ${mono ? 'font-mono-num' : ''}`}
+        title={value}
+      >
         {value}
       </div>
     </div>

@@ -17,7 +17,7 @@ export function Checkbox({
   return (
     <label
       htmlFor={id}
-      className={`inline-flex items-center gap-2.5 min-h-11 md:min-h-8 cursor-pointer select-none ${
+      className={`inline-flex items-center gap-2.5 min-h-11 md:min-h-7 cursor-pointer select-none ${
         disabled ? 'opacity-50 cursor-not-allowed' : ''
       } ${className}`}
     >
@@ -29,7 +29,7 @@ export function Checkbox({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
-      <span className="text-[var(--text-label)] text-[var(--text-primary)]">{label}</span>
+      <span className="text-[length:var(--type-label)] text-[var(--text-primary)]">{label}</span>
     </label>
   );
 }
@@ -51,11 +51,11 @@ export function Switch({
   return (
     <label
       htmlFor={id}
-      className={`inline-flex items-center justify-between gap-3 min-h-11 md:min-h-8 w-full cursor-pointer select-none ${
+      className={`inline-flex items-center justify-between gap-3 min-h-11 md:min-h-7 w-full cursor-pointer select-none ${
         disabled ? 'opacity-50 cursor-not-allowed' : ''
       } ${className}`}
     >
-      <span className="text-[var(--text-label)] text-[var(--text-primary)]">{label}</span>
+      <span className="text-[length:var(--type-label)] text-[var(--text-primary)]">{label}</span>
       <button
         id={id}
         type="button"

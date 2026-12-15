@@ -1,5 +1,5 @@
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use axum::{

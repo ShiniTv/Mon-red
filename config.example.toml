@@ -11,7 +11,7 @@ behind_https = false
 # tls_cert_path = "certs/fullchain.pem"
 # tls_key_path = "certs/privkey.pem"
 # Titulo de la organizacion visible en reportes y panel
-organization_name = "Mi Empresa"
+organization_name = "Organización"
 # Origenes CORS extra. Vacio = solo localhost (el panel embebido es mismo origen).
 allowed_origins = []
 # true solo si hay un proxy que reescribe X-Forwarded-For.
@@ -70,3 +70,7 @@ max_upload_bytes = 10485760
 max_edge_px = 1920
 thumb_edge_px = 400
 webp_quality = 80
+
+[license]
+# Ruta al archivo .lic firmado (opcional). También: MON_RED_LICENSE o ./license.lic
+# path = "license.lic"

@@ -1,6 +1,6 @@
 use crate::alerts::{dispatch_incident_notifications, render_alert_message};
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp, Role};
+use crate::auth::{AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::monitor::{probe_icmp, probe_tcp_ports};
 use crate::state::{AppState, RealtimeEvent};

@@ -57,7 +57,7 @@ export function ToastStack({
           <div
             key={t.id}
             role="status"
-            className={`px-3.5 py-2.5 rounded-[var(--radius-panel)] text-[var(--text-caption)] font-medium surface-elevated flex items-center gap-2 ${tone.border} ${tone.text}`}
+            className={`px-3.5 py-2.5 rounded-[var(--radius-panel)] text-[length:var(--type-caption)] font-medium surface-elevated flex items-center gap-2 ${tone.border} ${tone.text}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} />
             <span className="text-[var(--text-primary)]">{t.message}</span>

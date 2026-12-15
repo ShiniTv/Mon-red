@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Moon as MoonIcon, Sun as SunIcon } from 'lucide';
 import { Button } from '../../components/ui/Button';
+import { HealthRing } from '../../components/ui/HealthRing';
 import { MorphIconToggle } from '../../components/ui/MorphIconToggle';
 import type { DeviceDto, FleetOverview, IncidentDto } from '../../types';
 import { formatRelativeTime } from '../../components/ui/Primitives';
@@ -107,12 +108,13 @@ export function NetworkWidget({
       ? 'warn'
       : 'ok';
 
+  const ringTone = tone === 'crit' ? 'danger' : tone === 'warn' ? 'warn' : 'ok';
   const ringColor =
-    tone === 'crit' ? '#ef4444' : tone === 'warn' ? '#f59e0b' : '#10b981';
-
-  const radius = 54;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (healthPct / 100) * circumference;
+    ringTone === 'danger'
+      ? 'var(--status-danger-fg)'
+      : ringTone === 'warn'
+        ? 'var(--status-warn-fg)'
+        : 'var(--status-ok-fg)';
 
   const sparkPath = useMemo(() => {
     const pts =
@@ -132,21 +134,23 @@ export function NetworkWidget({
   }, [latencyHistory, overview?.avg_latency_ms]);
 
   return (
-    <div className="h-screen max-h-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 sm:p-5 flex flex-col gap-3 select-none">
+    <div className="page-enter h-screen max-h-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 sm:p-5 flex flex-col gap-3 select-none">
       {/* Top Minimal Header */}
       <div className="shrink-0 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--accent-bg)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
             <Activity className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-semibold tracking-tight leading-none truncate">
+            <div className="text-[length:var(--type-caption)] font-semibold tracking-tight leading-none truncate">
               MON-RED · {orgName}
             </div>
-            <div className="text-[10px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5 font-mono-num">
+            <div className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5 font-mono-num">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  sseConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
+                  sseConnected
+                    ? 'bg-[var(--status-ok-fg)] animate-pulse'
+                    : 'bg-[var(--status-warn-fg)]'
                 }`}
               />
               {sseConnected ? 'En vivo' : 'Reconectando'} · {clock.toLocaleTimeString('es-ES')}
@@ -191,15 +195,18 @@ export function NetworkWidget({
           >
             <MorphIconToggle icon={dark ? SunIcon : MoonIcon} size={14} />
           </Button>
-          <a
+          <Button
             href="/"
             target="_blank"
             rel="noreferrer"
+            variant="secondary"
+            size="sm"
+            className="!px-0 w-11 md:w-7"
             title="Abrir panel completo"
-            className="h-7 w-7 rounded-lg btn-secondary flex items-center justify-center"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden />
+            <span className="sr-only">Abrir panel completo</span>
+          </Button>
         </div>
       </div>
 
@@ -207,10 +214,10 @@ export function NetworkWidget({
         <button
           type="button"
           onClick={() => void toggleFullscreen()}
-          className="shrink-0 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-left cursor-pointer hover:bg-[var(--bg-hover)] transition-colors"
+          className="page-enter shrink-0 w-full rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 text-left cursor-pointer hover:bg-[var(--bg-hover)] transition-colors"
         >
-          <div className="text-xs font-semibold">Pantalla completa / TV</div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+          <div className="text-[length:var(--type-caption)] font-semibold">Pantalla completa / TV</div>
+          <div className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
             Pulsá aquí para ocultar las barras del navegador. Esc o el botón Minimizar para salir.
           </div>
         </button>
@@ -222,42 +229,14 @@ export function NetworkWidget({
           expanded ? 'grid-cols-1 md:grid-cols-2 max-w-5xl mx-auto w-full' : 'grid-cols-1 max-w-md mx-auto w-full'
         }`}
       >
-        <div className="surface-card rounded-2xl p-5 flex flex-col items-center justify-center relative overflow-hidden min-h-0">
+        <div className="page-enter surface-card rounded-[var(--radius-panel)] p-5 flex flex-col items-center justify-center relative overflow-hidden min-h-0 overview-hero">
           <div className="relative w-36 h-36 flex items-center justify-center">
-            <span
-              className="absolute inset-3 rounded-full animate-ping opacity-15"
-              style={{
-                backgroundColor: ringColor,
-                animationDuration: tone === 'crit' ? '1.4s' : '3.2s',
-              }}
-            />
-            <svg className="w-36 h-36 -rotate-90" viewBox="0 0 132 132">
-              <circle
-                cx="66"
-                cy="66"
-                r={radius}
-                fill="none"
-                stroke="var(--border-hairline)"
-                strokeWidth="8"
-              />
-              <circle
-                cx="66"
-                cy="66"
-                r={radius}
-                fill="none"
-                stroke={ringColor}
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-                style={{ transition: 'stroke-dashoffset 700ms ease, stroke 400ms ease' }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl font-semibold font-mono-num tracking-tight">
+            <HealthRing pct={healthPct} tone={ringTone} size={144} strokeWidth={8} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span className="text-[length:var(--type-display)] font-semibold font-mono-num tracking-tight tabular-nums">
                 {healthPct}%
               </span>
-              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] mt-0.5">
+              <span className="text-[length:var(--type-caption)] uppercase tracking-wider text-[var(--text-muted)] mt-0.5">
                 {tone === 'crit' ? 'Alerta' : tone === 'warn' ? 'Atención' : 'Óptimo'}
               </span>
             </div>
@@ -265,10 +244,10 @@ export function NetworkWidget({
 
           <div className="w-full mt-3 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="text-[length:var(--type-caption)] uppercase tracking-wider text-[var(--text-muted)]">
                 Latencia Media
               </div>
-              <div className="text-sm font-semibold font-mono-num">
+              <div className="text-[length:var(--type-body)] font-semibold font-mono-num">
                 {overview?.avg_latency_ms != null ? `${overview.avg_latency_ms} ms` : '—'}
               </div>
             </div>
@@ -302,38 +281,38 @@ export function NetworkWidget({
             />
           </div>
 
-          <div className="surface-card rounded-2xl overflow-hidden flex-1 min-h-0 flex flex-col">
-            <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-medium">
+          <div className="surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-0 flex flex-col">
+            <div className="shrink-0 px-3.5 py-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between text-[length:var(--type-caption)] font-medium">
               <span className="flex items-center gap-1.5">
                 {openIncidents.length > 0 ? (
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-danger-fg)]" />
                 ) : (
-                  <ShieldAlert className="w-3.5 h-3.5 text-emerald-500" />
+                  <ShieldAlert className="w-3.5 h-3.5 text-[var(--status-ok-fg)]" />
                 )}
                 {openIncidents.length > 0
                   ? `Incidentes Activos (${openIncidents.length})`
                   : 'Estado de la Red'}
               </span>
-              <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+              <span className="font-mono-num text-[length:var(--type-caption)] text-[var(--text-muted)]">
                 {total} equipos
               </span>
             </div>
 
             {openIncidents.length === 0 ? (
-              <div className="flex-1 px-3.5 py-4 flex items-center justify-center text-center text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+              <div className="flex-1 px-3.5 py-4 flex items-center justify-center text-center text-[length:var(--type-caption)] text-[var(--status-ok-fg)] font-medium">
                 Todos los sistemas operando con normalidad
               </div>
             ) : (
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--border-hairline)] [scrollbar-gutter:stable]">
                 {openIncidents.map((inc) => (
-                  <div key={inc.id} className="px-3.5 py-2 text-xs">
+                  <div key={inc.id} className="px-3.5 py-2 text-[length:var(--type-caption)]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium truncate">{inc.device_name}</span>
-                      <span className="text-[10px] font-mono-num text-[var(--text-muted)] shrink-0">
+                      <span className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)] shrink-0">
                         {formatRelativeTime(inc.started_at)}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                    <div className="text-[length:var(--type-caption)] text-[var(--text-secondary)] truncate">
                       {inc.title}
                     </div>
                   </div>
@@ -344,7 +323,7 @@ export function NetworkWidget({
         </div>
       </div>
 
-      <div className="shrink-0 text-center text-[10px] text-[var(--text-muted)] font-mono-num">
+      <div className="shrink-0 text-center text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num">
         MON-RED 2.0 · Solo contenido
         {isFullscreen ? ' · Esc para salir' : ' · Maximizar / F11 para TV sin barras'}
       </div>
@@ -363,16 +342,18 @@ function MiniStat({
 }) {
   const color =
     tone === 'crit'
-      ? 'text-rose-600 dark:text-rose-400'
+      ? 'text-[var(--status-danger-fg)]'
       : tone === 'warn'
-      ? 'text-amber-600 dark:text-amber-400'
-      : tone === 'ok'
-      ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-[var(--text-primary)]';
+        ? 'text-[var(--status-warn-fg)]'
+        : tone === 'ok'
+          ? 'text-[var(--status-ok-fg)]'
+          : 'text-[var(--text-primary)]';
   return (
-    <div className="surface-card rounded-xl px-3.5 py-2.5">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
-      <div className={`text-xl font-semibold font-mono-num mt-0.5 ${color}`}>{value}</div>
+    <div className="surface-card rounded-[var(--radius-panel)] px-3.5 py-2.5">
+      <div className="text-[length:var(--type-caption)] uppercase tracking-wider text-[var(--text-muted)]">
+        {label}
+      </div>
+      <div className={`text-xl font-semibold font-mono-num mt-0.5 tabular-nums ${color}`}>{value}</div>
     </div>
   );
 }

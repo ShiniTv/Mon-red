@@ -11,13 +11,17 @@ use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-fn require_loopback(ip: &Option<String>) -> AppResult<()> {
-    let peer = ip.as_deref().unwrap_or("");
+pub fn require_loopback_ip(ip: Option<&str>) -> AppResult<()> {
+    let peer = ip.unwrap_or("");
     if peer == "127.0.0.1" || peer == "::1" || peer == "localhost" {
         Ok(())
     } else {
         Err(AppError::Forbidden)
     }
+}
+
+fn require_loopback(ip: &Option<String>) -> AppResult<()> {
+    require_loopback_ip(ip.as_deref())
 }
 
 pub fn is_autostart_enabled() -> bool {
@@ -109,6 +113,12 @@ pub struct LocalStatus {
     pub widget_url: String,
     pub noc_url: String,
     pub control_url: String,
+    pub license_status: String,
+    pub licensed_to: Option<String>,
+    /// Nombre visible del sistema (p. ej. B.U.H.O). Motor: MON-RED.
+    pub product_name: String,
+    pub engine_name: String,
+    pub has_system_logo: bool,
 }
 
 #[derive(Serialize)]
@@ -128,6 +138,12 @@ pub async fn local_status(
     require_loopback(&ip)?;
     let port = state.config.server.port;
     let last = db::read_preflight_report(&state.config.database.path);
+    let lic = crate::license::public_view(&state).await;
+    let product_name = crate::company::effective_product_name(&state.pool).await;
+    let has_system_logo = crate::company::load_profile(&state)
+        .await
+        .map(|p| p.has_system_logo)
+        .unwrap_or(false);
     Ok(Json(LocalStatus {
         ok: true,
         version: env!("CARGO_PKG_VERSION").into(),
@@ -140,6 +156,18 @@ pub async fn local_status(
         widget_url: format!("http://localhost:{port}/?mode=widget"),
         noc_url: format!("http://localhost:{port}/#section=noc"),
         control_url: format!("http://localhost:{port}/?mode=control"),
+        license_status: match lic.status {
+            crate::license::LicenseStatus::Valid => "valid".into(),
+            crate::license::LicenseStatus::Grace => "grace".into(),
+            crate::license::LicenseStatus::Expired => "expired".into(),
+            crate::license::LicenseStatus::Missing => "missing".into(),
+            crate::license::LicenseStatus::Invalid => "invalid".into(),
+            crate::license::LicenseStatus::ClockSkew => "clock_skew".into(),
+        },
+        licensed_to: lic.licensed_to,
+        product_name,
+        engine_name: "MON-RED".into(),
+        has_system_logo,
     }))
 }
 
