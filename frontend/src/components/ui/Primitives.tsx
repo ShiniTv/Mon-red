@@ -152,7 +152,7 @@ export function MetricProgressBar({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-xs">
         <span className="text-[var(--text-secondary)]">{label}</span>
         <span className="font-mono-num font-medium">{pct.toFixed(1)}%</span>
       </div>
@@ -237,7 +237,7 @@ export function LatencySparkline({ samples }: { samples: CheckSample[] }) {
           return null;
         })}
       </svg>
-      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] font-mono-num">
+      <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-mono-num">
         <span>Últimas {samples.length} sondas</span>
         <span>Máx: {maxVal.toFixed(1)} ms</span>
       </div>
@@ -277,7 +277,7 @@ export function UptimeBarStrip({ stats }: { stats: DailyStatRow[] }) {
           );
         })}
       </div>
-      <div className="flex justify-between text-[11px] text-[var(--text-muted)] font-mono-num">
+      <div className="flex justify-between text-xs text-[var(--text-muted)] font-mono-num">
         <span>{ordered[0]?.stat_date}</span>
         <span>{ordered[ordered.length - 1]?.stat_date}</span>
       </div>
@@ -305,7 +305,7 @@ export function SlideDrawer({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end no-print">
+    <div className="gh-content-scope fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end no-print">
       <button
         type="button"
         className="fixed inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity cursor-default border-0 p-0"
@@ -328,12 +328,12 @@ export function SlideDrawer({
           <div className="min-w-0">
             <h2
               id="slide-drawer-title"
-              className="text-[var(--text-title)] font-semibold tracking-tight truncate leading-tight"
+              className="text-[length:var(--type-title)] font-semibold tracking-tight truncate leading-tight"
             >
               {title}
             </h2>
             {subtitle && (
-              <p className="text-[var(--text-label)] text-[var(--text-secondary)] font-mono-num mt-0.5 truncate">
+              <p className="text-[length:var(--type-label)] text-[var(--text-secondary)] font-mono-num mt-0.5 truncate">
                 {subtitle}
               </p>
             )}
@@ -341,7 +341,7 @@ export function SlideDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 w-11 md:h-8 md:w-8 -mr-1 md:mr-0 rounded-[var(--radius-panel)] md:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer inline-flex items-center justify-center shrink-0 touch-manipulation"
+            className="h-11 w-11 md:h-7 md:w-7 -mr-1 md:mr-0 rounded-[var(--radius-panel)] md:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer inline-flex items-center justify-center shrink-0 touch-manipulation"
             aria-label="Cerrar panel"
           >
             <X className="w-4 h-4" />
@@ -380,7 +380,7 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 no-print">
+    <div className="gh-content-scope fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 no-print">
       <button
         type="button"
         className="fixed inset-0 bg-black/40 backdrop-blur-[3px] cursor-default border-0 p-0"
@@ -401,14 +401,14 @@ export function Modal({
         <div className="shrink-0 flex items-center justify-between px-5 md:px-6 py-3.5 border-b border-[var(--border-hairline)]">
           <h3
             id="modal-title"
-            className="text-[var(--text-title)] md:text-sm font-semibold tracking-tight truncate pr-3 leading-tight"
+            className="text-[length:var(--type-title)] md:text-sm font-semibold tracking-tight truncate pr-3 leading-tight"
           >
             {title}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="h-11 w-11 md:h-8 md:w-8 -mr-2 md:mr-0 rounded-[var(--radius-panel)] md:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center touch-manipulation"
+            className="h-11 w-11 md:h-7 md:w-7 -mr-2 md:mr-0 rounded-[var(--radius-panel)] md:rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 inline-flex items-center justify-center touch-manipulation"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />

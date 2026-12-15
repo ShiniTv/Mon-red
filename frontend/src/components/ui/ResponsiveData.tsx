@@ -45,6 +45,10 @@ export function ScrollRegion({
   );
 }
 
+/**
+ * Phone list item — compact card. Prefer DataRow / DataTableSurface on md+.
+ * Density: py-2, body 14px — never 15px+ padding hero cards.
+ */
 export function DataCard({
   onClick,
   children,
@@ -61,12 +65,55 @@ export function DataCard({
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left surface-card rounded-[var(--radius-panel)] px-3 py-3 text-[15px] leading-snug transition-colors [&_.meta]:text-xs ${
+      className={`w-full text-left surface-card rounded-[var(--radius-panel)] px-3 py-2 text-[length:var(--type-body)] leading-snug transition-colors [&_.meta]:text-[length:var(--type-caption)] ${
         onClick ? 'cursor-pointer active:bg-[var(--bg-hover)] hover:bg-[var(--bg-hover)]/50' : ''
       } ${active ? 'ring-1 ring-[var(--border-strong)]' : ''} ${className}`}
     >
       {children}
     </Comp>
+  );
+}
+
+/** Desktop / tablet row inside DataTableSurface — hairline divide, no per-item card. */
+export function DataRow({
+  onClick,
+  children,
+  className = '',
+  active,
+}: {
+  onClick?: () => void;
+  children: React.ReactNode;
+  className?: string;
+  active?: boolean;
+}) {
+  const Comp = onClick ? 'button' : 'div';
+  return (
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`w-full text-left px-3 py-2 text-[length:var(--type-body)] leading-snug transition-colors ${
+        onClick ? 'cursor-pointer hover:bg-[var(--bg-hover)]/60' : ''
+      } ${active ? 'bg-[var(--bg-hover)]' : ''} ${className}`}
+    >
+      {children}
+    </Comp>
+  );
+}
+
+/** Full-width list shell for desktop rows (border once, divide-y). */
+export function DataTableSurface({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`surface-card overflow-hidden divide-y divide-[var(--border-hairline)] ${className}`}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -83,7 +130,201 @@ export function DataList({
   if (items.length === 0 && empty) {
     return <>{empty}</>;
   }
-  return <div className={`flex flex-col gap-2 ${className}`}>{items}</div>;
+  return <div className={`flex flex-col gap-1.5 ${className}`}>{items}</div>;
+}
+
+/**
+ * Operate workbench row — title → chips → meta → actions.
+ * Phone: stacked actions below. Desktop: actions trailing.
+ */
+export function OperateRow({
+  onClick,
+  leading,
+  title,
+  chips,
+  meta,
+  metric,
+  actions,
+  active,
+  className = '',
+}: {
+  onClick?: () => void;
+  leading?: React.ReactNode;
+  title: React.ReactNode;
+  chips?: React.ReactNode;
+  meta?: React.ReactNode;
+  metric?: React.ReactNode;
+  actions?: React.ReactNode;
+  active?: boolean;
+  className?: string;
+}) {
+  const stop = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+  return (
+    <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`operate-row w-full text-left px-3 py-2.5 text-[length:var(--type-body)] leading-snug transition-colors ${
+        onClick ? 'cursor-pointer hover:bg-[var(--bg-hover)]/50' : ''
+      } ${active ? 'bg-[var(--bg-hover)]' : ''} ${className}`}
+    >
+      <div className="flex items-start gap-2 md:gap-3 min-w-0">
+        {leading != null && <div className="shrink-0 mt-0.5">{leading}</div>}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="text-[length:var(--type-body)] font-semibold break-words [&_button]:font-semibold">
+            {title}
+          </div>
+          {chips != null && (
+            <div className="flex items-center gap-1.5 flex-wrap">{chips}</div>
+          )}
+          {meta != null && (
+            <div className="meta text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              {meta}
+            </div>
+          )}
+          {actions != null && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 pt-0.5 md:hidden"
+              onClick={stop}
+              onKeyDown={stop}
+            >
+              {actions}
+            </div>
+          )}
+        </div>
+        {(metric != null || actions != null) && (
+          <div className="shrink-0 flex flex-col items-end gap-1.5 max-w-[40%] md:max-w-none">
+            {metric != null && <div className="hidden md:block text-right">{metric}</div>}
+            {actions != null && (
+              <div className="hidden md:flex flex-wrap items-center justify-end gap-1.5" onClick={stop}>
+                {actions}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Dominant KPI tile for operate dashboards. */
+export function KpiStat({
+  label,
+  title,
+  value,
+  detail,
+  accent = 'neutral',
+  icon,
+  className = '',
+}: {
+  label: string;
+  title?: string;
+  value: string;
+  detail?: string;
+  accent?: 'neutral' | 'ok' | 'warn' | 'danger' | 'info';
+  icon?: React.ReactNode;
+  className?: string;
+}) {
+  const valClass =
+    accent === 'ok'
+      ? 'text-[var(--status-ok-fg)]'
+      : accent === 'danger'
+        ? 'text-[var(--status-danger-fg)]'
+        : accent === 'warn'
+          ? 'text-[var(--status-warn-fg)]'
+          : accent === 'info'
+            ? 'text-[var(--status-info-fg)]'
+            : 'text-[var(--text-primary)]';
+
+  return (
+    <div
+      className={`surface-card rounded-[var(--radius-panel)] px-3 py-2.5 space-y-1 min-w-0 ${className}`}
+      title={title ?? label}
+    >
+      <div className="flex items-center justify-between gap-1 min-w-0">
+        <span className="text-[length:var(--type-caption)] font-medium text-[var(--text-muted)] uppercase tracking-[0.04em] truncate">
+          {label}
+        </span>
+        {icon}
+      </div>
+      <div
+        className={`text-[length:var(--type-title)] md:text-[length:var(--type-display)] font-semibold tracking-tight font-mono-num leading-none ${valClass}`}
+      >
+        {value}
+      </div>
+      {detail != null && detail !== '' && (
+        <p className="text-[length:var(--type-caption)] text-[var(--text-secondary)] truncate">{detail}</p>
+      )}
+    </div>
+  );
+}
+
+/** Panel with title/count header and scrollable body. */
+export function PanelShell({
+  title,
+  subtitle,
+  count,
+  action,
+  children,
+  className = '',
+  bodyClassName = '',
+  fill = false,
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  count?: React.ReactNode;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+  /** Stretch to fill parent height on md+ when lists have data */
+  fill?: boolean;
+}) {
+  return (
+    <div
+      className={`surface-card rounded-[var(--radius-panel)] overflow-hidden flex flex-col ${
+        fill ? 'md:min-h-0 md:h-full' : ''
+      } ${className}`}
+    >
+      <div className="shrink-0 px-3 py-2 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+        <div className="min-w-0 flex items-center gap-2">
+          <div className="min-w-0">
+            <h2 className="text-[length:var(--type-body)] font-semibold truncate">{title}</h2>
+            {subtitle != null && (
+              <p className="hidden lg:block text-[length:var(--type-caption)] text-[var(--text-muted)] truncate">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {count != null && (
+            <span className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+              {count}
+            </span>
+          )}
+          {action}
+        </div>
+      </div>
+      <div
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-contain md:[scrollbar-gutter:stable] ${bodyClassName}`}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export function FilterSheet({
@@ -105,7 +346,7 @@ export function FilterSheet({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center no-print md:hidden">
+    <div className="gh-content-scope fixed inset-0 z-50 flex items-end justify-center no-print md:hidden">
       <button
         type="button"
         className="absolute inset-0 bg-black/40 backdrop-blur-[2px] cursor-default border-0 p-0"
@@ -126,7 +367,7 @@ export function FilterSheet({
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border-hairline)]">
           <h3
             id="filter-sheet-title"
-            className="text-[var(--text-title)] font-semibold tracking-tight leading-tight"
+            className="text-[length:var(--type-title)] font-semibold tracking-tight leading-tight"
           >
             {title}
           </h3>
@@ -139,7 +380,7 @@ export function FilterSheet({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 text-[var(--text-label)] [&_label]:text-[var(--text-label)]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-4 text-[length:var(--type-label)] [&_label]:text-[length:var(--type-label)]">
           {children}
         </div>
         {footer != null && (
@@ -181,8 +422,8 @@ export function FilterTriggerButton({
         <span
           className={
             iconOnly
-              ? 'absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)] font-mono-num text-[10px] leading-none inline-flex items-center justify-center'
-              : 'font-mono-num text-[var(--text-caption)] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+              ? 'absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)] font-mono-num text-xs leading-none inline-flex items-center justify-center'
+              : 'font-mono-num text-[length:var(--type-caption)] px-1.5 py-0.5 rounded-full bg-[var(--accent-bg)] text-[var(--accent-fg)]'
           }
         >
           {activeCount}
@@ -224,7 +465,7 @@ export function SegmentedTabs<T extends string>({
             aria-selected={active}
             title={tab.label}
             onClick={() => onChange(tab.id)}
-            className={`snap-start shrink-0 min-h-11 h-11 md:min-h-0 md:h-8 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
+            className={`snap-start shrink-0 min-h-11 h-11 md:min-h-0 md:h-7 px-3 rounded-xl md:rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 touch-manipulation ${
               active
                 ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
@@ -261,20 +502,20 @@ export function PageHeaderMobile({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="shrink-0 flex flex-wrap items-end justify-between gap-3">
+    <div className="shrink-0 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
       <div className="min-w-0 flex-1">
-        <h1 className="font-semibold tracking-tight leading-tight text-[var(--text-display)] md:text-[var(--text-xl,1.25rem)]">
+        <h1 className="font-semibold tracking-tight leading-tight text-[length:var(--type-title)] md:text-[length:var(--type-title)]">
           <span className="md:hidden line-clamp-2">{titleMobile ?? title}</span>
           <span className="hidden md:inline truncate">{title}</span>
         </h1>
         {subtitle && (
-          <p className="hidden md:block text-[var(--text-label)] text-[var(--text-secondary)] mt-1 leading-snug max-w-2xl">
+          <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-secondary)] mt-0.5 leading-snug max-w-2xl">
             {subtitle}
           </p>
         )}
       </div>
       {actions && (
-        <div className="flex items-center justify-end gap-2 flex-wrap w-auto max-w-full min-w-0 [&_button]:min-h-11 md:[&_button]:min-h-0">
+        <div className="flex items-center justify-end gap-2 flex-wrap w-auto max-w-full min-w-0 shrink-0">
           {actions}
         </div>
       )}
@@ -307,7 +548,7 @@ export function ActiveFilterChips({
           key={c.id}
           type="button"
           onClick={c.onClear}
-          className="min-h-11 md:min-h-0 h-11 md:h-8 pl-2.5 pr-2 rounded-full text-xs bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
+          className="min-h-11 md:min-h-0 h-11 md:h-7 pl-2.5 pr-2 rounded-full text-xs bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-flex items-center gap-1 cursor-pointer"
         >
           {c.label}
           <X className="w-3 h-3 text-[var(--text-muted)]" />
@@ -317,7 +558,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={onClearAll}
-          className="min-h-11 md:min-h-0 h-11 md:h-8 px-2 text-xs text-[var(--text-muted)] cursor-pointer"
+          className="min-h-11 md:min-h-0 h-11 md:h-7 px-2 text-xs text-[var(--text-muted)] cursor-pointer"
         >
           Limpiar
         </button>
