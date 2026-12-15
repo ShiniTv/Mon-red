@@ -9,7 +9,8 @@ import type {
   OperatorRow,
 } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Field, Select, TextTextarea } from '../../components/ui/Field';
+import { Field, TextTextarea } from '../../components/ui/Field';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Sparkline } from '../../components/ui/Sparkline';
 import { KnowledgeHints } from '../knowledge/KnowledgeHints';
 import { SlaBadge } from './SlaBadge';
@@ -294,10 +295,10 @@ export function IncidentDrawer({
             <div className="flex flex-wrap items-center gap-2">
               <CriticalityBadge criticality={inc.severity} />
               <StatusBadge status={ctx.device_status as DeviceStatus} />
-              <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+              <span className="text-xs font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                 {inc.incident_type}
               </span>
-              <span className="text-[10px] font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+              <span className="text-xs font-mono-num uppercase px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                 {inc.status === 'open' ? 'abierto' : inc.status === 'acknowledged' ? 'acusado' : 'resuelto'}
               </span>
             </div>
@@ -320,7 +321,7 @@ export function IncidentDrawer({
                 : ''}
             </p>
             {inc.suppressed_children_count > 0 && (
-              <p className="text-[11px] px-2 py-1 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400 inline-block">
+              <p className="text-xs px-2 py-1 rounded bg-orange-500/10 text-orange-600 dark:text-orange-400 inline-block">
                 Causa raíz · {inc.suppressed_children_count} equipos dependientes no generaron su propio aviso
               </p>
             )}
@@ -328,7 +329,7 @@ export function IncidentDrawer({
               <button
                 type="button"
                 onClick={() => onOpenRootIncident(inc.root_incident_id!)}
-                className="text-[11px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                className="text-xs text-[var(--accent-fg)] hover:underline cursor-pointer"
               >
                 Ver incidente raíz
               </button>
@@ -346,11 +347,11 @@ export function IncidentDrawer({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium">{h.title}</span>
-                      <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                      <span className="text-xs font-mono-num px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                         {Math.round(h.confidence * 100)}% confianza
                       </span>
                     </div>
-                    <p className="text-[11px] text-[var(--text-secondary)]">{h.detail}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">{h.detail}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {h.suggested_action ? (
                         <Button
@@ -396,7 +397,7 @@ export function IncidentDrawer({
 
           {canOperate && inc.status !== 'resolved' && (
             <section className="space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Asignación
               </div>
               <div className="flex flex-wrap gap-1.5 items-center">
@@ -424,20 +425,18 @@ export function IncidentDrawer({
                 )}
                 {(isAdmin || !inc.assigned_to || inc.assigned_to === currentUserId) && (
                   <>
-                    <Select
-                      value={assignTo}
-                      onChange={(e) => setAssignTo(e.target.value)}
-                      className="min-w-0 flex-1 sm:min-w-[10rem] sm:flex-none sm:!w-auto" aria-label="Pasar a"
-                    >
-                      <option value="">Pasar a…</option>
-                      {operators
-                        .filter((op) => op.id !== inc.assigned_to)
-                        .map((op) => (
-                          <option key={op.id} value={op.id}>
-                            {op.full_name}
-                          </option>
-                        ))}
-                    </Select>
+                    <SelectMenu
+                      label="Pasar a"
+                      value={assignTo || 'none'}
+                      onChange={(id) => setAssignTo(id === 'none' ? '' : id)}
+                      className="min-w-0 flex-1 sm:min-w-[10rem] sm:flex-none sm:!w-auto"
+                      options={[
+                        { id: 'none', label: 'Pasar a…' },
+                        ...operators
+                          .filter((op) => op.id !== inc.assigned_to)
+                          .map((op) => ({ id: op.id, label: op.full_name })),
+                      ]}
+                    />
                     <Button
                       type="button"
                       variant="secondary"
@@ -535,7 +534,7 @@ export function IncidentDrawer({
           )}
 
           {diag && (
-            <pre className="text-[11px] font-mono-num whitespace-pre-wrap break-all p-3 rounded-xl surface-card max-h-48 overflow-auto">
+            <pre className="text-xs font-mono-num whitespace-pre-wrap break-all p-3 rounded-xl surface-card max-h-48 overflow-auto">
               {diag.timed_out ? 'Tiempo agotado\n' : ''}
               {diag.output}
             </pre>
@@ -565,27 +564,28 @@ export function IncidentDrawer({
               <Sparkline
                 label="Latencia"
                 unit=" ms"
-                strokeClass="text-emerald-500"
+                tone="ok"
                 empty="Sin latencia desde que empezó el incidente"
                 points={ctx.checks.map((c) => (c.status === 'offline' ? null : c.latency_ms))}
               />
               <Sparkline
                 label="CPU"
                 unit="%"
+                tone="info"
                 empty="Sin serie de CPU. Llega con el agente o SNMP."
                 points={ctx.metrics.map((m) => m.cpu_pct)}
               />
               <Sparkline
                 label="Memoria"
                 unit="%"
-                strokeClass="text-violet-500"
+                tone="neutral"
                 empty="Sin serie de memoria. Llega con el agente o SNMP."
                 points={ctx.metrics.map((m) => m.mem_pct)}
               />
               <Sparkline
                 label="Disco"
                 unit="%"
-                strokeClass="text-amber-500"
+                tone="warn"
                 empty="Sin serie de disco. Llega con el agente o SNMP."
                 points={ctx.metrics.map((m) => m.disk_max_pct)}
               />
@@ -600,7 +600,7 @@ export function IncidentDrawer({
                   <div key={svc.id} className="px-3.5 py-2 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium truncate">{svc.name}</div>
-                      <div className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                      <div className="text-xs font-mono-num text-[var(--text-muted)]">
                         {svc.service_type} {svc.target}
                         {svc.last_error ? ` · ${svc.last_error}` : ''}
                       </div>
@@ -621,7 +621,7 @@ export function IncidentDrawer({
             ) : (
               <div className="rounded-xl surface-card divide-y divide-[var(--border-hairline)] max-h-48 overflow-auto">
                 {ctx.syslog.map((ev) => (
-                  <div key={ev.id} className="px-3.5 py-2 text-[11px]">
+                  <div key={ev.id} className="px-3.5 py-2 text-xs">
                     <div className="font-mono-num text-[var(--text-muted)]">
                       {formatDateTime(ev.received_at)} · {ev.severity_label}
                       {ev.app_name ? ` · ${ev.app_name}` : ''}
@@ -680,13 +680,13 @@ export function IncidentDrawer({
                         <div className="flex flex-wrap items-center gap-2">
                           <div className="text-xs font-medium">{step.title}</div>
                           {autoDone && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                               Auto-verificado
                             </span>
                           )}
                         </div>
                         {step.detail && (
-                          <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{step.detail}</p>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{step.detail}</p>
                         )}
                         {step.action && canOperate && inc.status !== 'resolved' && (
                           <Button
@@ -701,7 +701,7 @@ export function IncidentDrawer({
                           </Button>
                         )}
                         {who && (
-                          <p className="text-[10px] font-mono-num text-[var(--text-muted)] mt-1">
+                          <p className="text-xs font-mono-num text-[var(--text-muted)] mt-1">
                             {who.checked_by_name ?? 'Técnico'} · {formatRelativeTime(who.checked_at)}
                           </p>
                         )}
@@ -856,11 +856,11 @@ function TimelineEntry({
 }) {
   return (
     <>
-      <div className="text-[10px] font-mono-num text-[var(--text-muted)] mb-0.5">
+      <div className="text-xs font-mono-num text-[var(--text-muted)] mb-0.5">
         {formatDateTime(at)} · {kind}
       </div>
       <div className="font-medium text-[var(--text-primary)]">{title}</div>
-      {detail ? <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{detail}</p> : null}
+      {detail ? <p className="text-xs text-[var(--text-secondary)] mt-0.5">{detail}</p> : null}
     </>
   );
 }

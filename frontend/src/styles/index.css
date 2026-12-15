@@ -1,77 +1,189 @@
 @import "tailwindcss";
 
+@keyframes buhoMarkPulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes buhoMarkPulse {
+    0%,
+    100% {
+      filter: none;
+    }
+  }
+}
+
+/*
+ * ROOT SCALE FIX — Tailwind defaults (text-sm=14, text-base=16, text-lg=18)
+ * read as ~+120% vs Operate. Remap the built-in type scale so every text-xs/sm/…
+ * in the app inherits dense sizes. Color tokens stay on :root as --text-primary etc.
+ */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable',
+    'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* Replace default type scale entirely (defaults read as ~+120% in Operate) */
+  --text-*: initial;
+  --text-xs: 0.6875rem; /* 11 */
+  --text-xs--line-height: 1.25;
+  --text-sm: 0.75rem; /* 12 */
+  --text-sm--line-height: 1.25;
+  --text-base: 0.8125rem; /* 13 */
+  --text-base--line-height: 1.4;
+  --text-lg: 1rem; /* 16 */
+  --text-lg--line-height: 1.25;
+  --text-xl: 1.125rem; /* 18 */
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.25rem; /* 20 */
+  --text-2xl--line-height: 1.2;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+/* Hard guarantee — :root --text-primary colors must not win over font-size utilities */
+@layer utilities {
+  .text-xs {
+    font-size: 0.6875rem !important;
+    line-height: 1.25 !important;
+  }
+  .text-sm {
+    font-size: 0.75rem !important;
+    line-height: 1.25 !important;
+  }
+  .text-base {
+    font-size: 0.8125rem !important;
+    line-height: 1.4 !important;
+  }
+  .text-lg {
+    font-size: 1rem !important;
+    line-height: 1.25 !important;
+  }
+  .text-xl {
+    font-size: 1.125rem !important;
+    line-height: 1.25 !important;
+  }
+  .text-2xl {
+    font-size: 1.25rem !important;
+    line-height: 1.2 !important;
+  }
+}
+
 :root {
-  /* Surfaces — warm paper ops, not flat gray Inter-default */
-  --bg-canvas: #f7f7f5;
+  /* Surfaces — modern neutral zinc (no lavender/purple cast, no warm cream) */
+  --bg-canvas: #f4f4f5;
   --bg-surface: #ffffff;
-  --bg-subtle: #f0efec;
-  --bg-hover: #e8e7e3;
-  --border-hairline: rgba(24, 24, 22, 0.09);
-  --border-strong: rgba(24, 24, 22, 0.16);
-  --text-primary: #181816;
-  --text-secondary: #4a4a44;
-  --text-muted: #5c5c56;
-  --accent-bg: #181816;
-  --accent-fg: #f7f7f5;
-  --status-ok-fg: #047857;
-  --status-ok-bg: rgba(16, 185, 129, 0.1);
-  --status-ok-border: rgba(5, 150, 105, 0.28);
-  --status-warn-fg: #7a4a08;
+  --bg-subtle: #ececee;
+  --bg-hover: #e4e4e7;
+  --border-hairline: rgba(9, 9, 11, 0.08);
+  --border-strong: rgba(9, 9, 11, 0.16);
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-muted: #71717a;
+  --accent-bg: #18181b;
+  --accent-fg: #fafafa;
+  /* Clear status — green / amber / red / sky (sky, not indigo-purple) */
+  --status-ok-fg: #15803d;
+  --status-ok-bg: rgba(34, 197, 94, 0.12);
+  --status-ok-border: rgba(22, 163, 74, 0.35);
+  --status-warn-fg: #b45309;
   --status-warn-bg: rgba(245, 158, 11, 0.12);
-  --status-warn-border: rgba(180, 83, 9, 0.28);
-  --status-danger-fg: #9f1239;
-  --status-danger-bg: rgba(244, 63, 94, 0.1);
-  --status-danger-border: rgba(190, 18, 60, 0.28);
-  --status-info-fg: #0c4a6e;
+  --status-warn-border: rgba(217, 119, 6, 0.35);
+  --status-danger-fg: #dc2626;
+  --status-danger-bg: rgba(239, 68, 68, 0.1);
+  --status-danger-border: rgba(220, 38, 38, 0.35);
+  --status-info-fg: #0284c7;
   --status-info-bg: rgba(14, 165, 233, 0.1);
-  --status-info-border: rgba(3, 105, 161, 0.28);
-  --shadow-subtle: 0 1px 2px rgba(24, 24, 22, 0.05);
-  --shadow-elevated: 0 14px 36px rgba(24, 24, 22, 0.1), 0 1px 3px rgba(24, 24, 22, 0.06);
-  --chrome-blur: saturate(180%) blur(16px);
-  --chrome-bg: rgba(247, 247, 245, 0.82);
+  --status-info-border: rgba(2, 132, 199, 0.32);
+  --shadow-subtle: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-elevated: 0 12px 28px rgba(9, 9, 11, 0.07), 0 1px 2px rgba(9, 9, 11, 0.04);
+  --chrome-blur: saturate(180%) blur(18px);
+  --chrome-bg: rgba(244, 244, 245, 0.8);
+  --chrome-dock-bg: var(--bg-surface);
   --radius-control: 8px;
   --radius-panel: 12px;
   --radius-sheet: 16px;
   /* Type scale (Linear Operate) */
-  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --text-display: 1.25rem;
-  --text-title: 1.125rem;
-  --text-body: 0.875rem;
-  --text-label: 0.8125rem;
-  --text-caption: 0.75rem;
+  /* Apple SF on Apple OS; Inter Variable as SF-like fallback on Windows */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable',
+    'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
+  /* Operate dense scale (~1.125 ratio) — captions must NOT inherit body 14px */
+  --type-display: 1.125rem; /* 18px page */
+  --type-title: 1rem; /* 16px */
+  --type-body: 0.8125rem; /* 13px */
+  --type-label: 0.75rem; /* 12px */
+  --type-caption: 0.6875rem; /* 11px meta; placeholders stay ≥12 via .input-field */
   --leading-tight: 1.25;
-  --leading-body: 1.45;
+  --leading-body: 1.4;
   --tracking-tight: -0.015em;
 }
 
+/*
+ * Prefer theme `text-xs|sm|base|lg|xl` (remapped in @theme) or `text-[length:var(--text-*)]`.
+ * Never `text-[var(--type-title)]` — that is treated as COLOR.
+ */
+@utility type-caption {
+  font-size: var(--type-caption);
+  line-height: var(--leading-tight);
+}
+@utility type-label {
+  font-size: var(--type-label);
+  line-height: var(--leading-tight);
+}
+@utility type-body {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+@utility type-title {
+  font-size: var(--type-title);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+@utility type-display {
+  font-size: var(--type-display);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Dark NOC — deep canvas + saturated status (legacy MON-RED chroma, tokenized) */
 .dark {
-  --bg-canvas: #0c0c0e;
-  --bg-surface: #141416;
-  --bg-subtle: #1a1a1e;
-  --bg-hover: #242428;
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text-primary: #f4f4f0;
-  --text-secondary: #b0b0a8;
-  --text-muted: #85857c;
-  --accent-bg: #f4f4f0;
-  --accent-fg: #0c0c0e;
-  --status-ok-fg: #6ee7b7;
-  --status-ok-bg: rgba(16, 185, 129, 0.15);
-  --status-ok-border: rgba(52, 211, 153, 0.3);
-  --status-warn-fg: #fcd34d;
-  --status-warn-bg: rgba(245, 158, 11, 0.15);
-  --status-warn-border: rgba(251, 191, 36, 0.3);
-  --status-danger-fg: #fda4af;
-  --status-danger-bg: rgba(244, 63, 94, 0.15);
-  --status-danger-border: rgba(251, 113, 133, 0.3);
-  --status-info-fg: #7dd3fc;
-  --status-info-bg: rgba(14, 165, 233, 0.15);
-  --status-info-border: rgba(56, 189, 248, 0.3);
-  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-elevated: 0 20px 50px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
-  --chrome-bg: rgba(12, 12, 14, 0.78);
+  --bg-canvas: #070708;
+  --bg-surface: #111114;
+  --bg-subtle: #18181c;
+  --bg-hover: #222228;
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #f5f5f5;
+  --text-secondary: #a8a8b0;
+  --text-muted: #7a7a84;
+  --accent-bg: #f5f5f5;
+  --accent-fg: #070708;
+  --status-ok-fg: #34d399;
+  --status-ok-bg: rgba(16, 185, 129, 0.18);
+  --status-ok-border: rgba(52, 211, 153, 0.45);
+  --status-warn-fg: #fb923c;
+  --status-warn-bg: rgba(249, 115, 22, 0.18);
+  --status-warn-border: rgba(251, 146, 60, 0.45);
+  --status-danger-fg: #fb7185;
+  --status-danger-bg: rgba(244, 63, 94, 0.2);
+  --status-danger-border: rgba(251, 113, 133, 0.5);
+  --status-info-fg: #38bdf8;
+  --status-info-bg: rgba(14, 165, 233, 0.16);
+  --status-info-border: rgba(56, 189, 248, 0.42);
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-elevated: 0 22px 56px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.45);
+  --chrome-bg: rgba(7, 7, 8, 0.82);
+  --chrome-dock-bg: var(--bg-surface);
 }
 
 * {
@@ -104,11 +216,12 @@ body,
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'ss01' 1;
 }
 
 body,
 #root {
-  font-size: var(--text-body);
+  font-size: var(--type-body);
   line-height: var(--leading-body);
   letter-spacing: var(--tracking-tight);
 }
@@ -142,9 +255,9 @@ button:active:not(:disabled),
   -webkit-overflow-scrolling: touch;
 }
 
-/* Phone tab clearance — applied on scrollers; zero at md+ */
+/* Phone dock clearance — match real island (~52–58px) + pad; zero at md+ */
 :root {
-  --chrome-clearance: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  --chrome-clearance: calc(3.25rem + 0.5rem + env(safe-area-inset-bottom, 0px));
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -193,6 +306,175 @@ button:active:not(:disabled),
   font-variant-numeric: tabular-nums;
 }
 
+/* Desktop sidebar — width + label clip/fade stay correlated (no layout flip) */
+.sidebar-shell {
+  --sb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sb-dur: 300ms;
+  --sb-label-dur: 180ms;
+}
+
+.sidebar-fade {
+  max-width: 11rem;
+  opacity: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    opacity var(--sb-label-dur) ease 70ms,
+    max-width var(--sb-dur) var(--sb-ease),
+    padding var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-shell[data-collapsed] .sidebar-fade {
+  max-width: 0;
+  opacity: 0;
+  margin: 0 !important;
+  padding-inline: 0 !important;
+  flex: 0 0 0 !important;
+  min-width: 0 !important;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    max-width var(--sb-dur) var(--sb-ease),
+    padding var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-fade-flex {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 11rem;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    opacity var(--sb-label-dur) ease 70ms,
+    max-width var(--sb-dur) var(--sb-ease),
+    padding var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-shell[data-collapsed] .sidebar-fade-flex {
+  max-width: 0;
+  opacity: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex: 0 0 0 !important;
+  min-width: 0 !important;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    max-width var(--sb-dur) var(--sb-ease),
+    padding var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease);
+}
+
+/*
+ * Icon column stays put: left inset = (56px rail − 32px icon) / 2 = 12px.
+ * Collapsing only fades/clips labels — never justify-center (that felt like a mode flip).
+ */
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.75rem;
+  transition: gap var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-shell[data-collapsed] .sidebar-header {
+  gap: 0;
+}
+
+.sidebar-tools,
+.sidebar-nav,
+.sidebar-footer {
+  padding-inline: 0.75rem;
+}
+
+.sidebar-nav-item,
+.sidebar-search {
+  justify-content: flex-start;
+  transition: gap var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-shell[data-collapsed] .sidebar-nav-item,
+.sidebar-shell[data-collapsed] .sidebar-search {
+  gap: 0;
+}
+
+.sidebar-icon-slot {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border-radius: 0.375rem;
+}
+
+/* Rail-only chrome (badge dots, SSE on logo) */
+.sidebar-rail-only {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.sidebar-shell[data-collapsed] .sidebar-rail-only {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--sb-label-dur) ease 90ms;
+}
+
+/* Expanded-only blocks that soft-hide while width contracts */
+.sidebar-expanded-only {
+  opacity: 1;
+  max-height: 9rem; /* audio row + user row; 4rem clipped the name */
+  overflow: hidden;
+  transition:
+    opacity var(--sb-label-dur) ease 70ms,
+    max-height var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease),
+    padding var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-shell[data-collapsed] .sidebar-expanded-only {
+  opacity: 0;
+  max-height: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    max-height var(--sb-dur) var(--sb-ease),
+    margin var(--sb-dur) var(--sb-ease),
+    padding var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-crossfade {
+  position: relative;
+  transition: height var(--sb-dur) var(--sb-ease);
+}
+
+.sidebar-crossfade-panel {
+  transition: opacity var(--sb-label-dur) ease;
+}
+
+.sidebar-crossfade-panel[data-active='false'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar-crossfade-panel[data-active='true'] {
+  position: relative;
+  opacity: 1;
+  pointer-events: auto;
+}
+
 /* Phone chrome — Linear density (no fixed display that fights md:hidden) */
 .phone-topbar {
   background: var(--chrome-bg);
@@ -201,36 +483,60 @@ button:active:not(:disabled),
   border-bottom: 1px solid var(--border-hairline);
 }
 
+/* Floating phone dock — one clean opaque island over content (no blur/gradient veil) */
+.phone-dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 0.375rem 0.75rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
+  background: transparent;
+  pointer-events: none;
+}
+
+.phone-dock::before {
+  content: none;
+}
+
 .phone-tabbar {
-  background: var(--chrome-bg);
-  -webkit-backdrop-filter: var(--chrome-blur);
-  backdrop-filter: var(--chrome-blur);
-  border-top: 1px solid var(--border-hairline);
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  background: var(--chrome-dock-bg);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-panel);
+  min-height: 2.75rem;
+  overflow: hidden;
+  pointer-events: auto;
 }
 
 .phone-tab {
   color: var(--text-muted);
-  transition: color 120ms ease;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 
 .phone-tab[data-active='true'] {
   color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .phone-tab-label {
-  font-size: var(--text-caption);
+  font-size: var(--type-caption);
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.1;
 }
 
 .phone-icon-btn {
+  /* Fixed 44×44 hit; glyph ~18px in markup so chrome feels balanced */
   height: 2.75rem;
   width: 2.75rem;
   min-height: 44px;
   min-width: 44px;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--border-hairline);
+  padding: 0;
+  border-radius: var(--radius-control);
+  border: none;
   background: transparent;
   color: var(--text-secondary);
   display: inline-flex;
@@ -240,18 +546,25 @@ button:active:not(:disabled),
   touch-action: manipulation;
 }
 
+.phone-icon-btn:hover,
 .phone-icon-btn:active {
   background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 select.input-field,
 .select-field {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f6f68' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-color: var(--bg-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1rem;
   padding-right: 2.25rem;
+}
+.dark select.input-field,
+.dark .select-field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a8a8b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
 
 .sheet-handle {
@@ -326,7 +639,7 @@ select.input-field,
   padding: 0.75rem 1rem;
   border-radius: var(--radius-panel);
   border: 1px solid var(--border-hairline);
-  font-size: var(--text-caption);
+  font-size: var(--type-caption);
   line-height: var(--leading-body);
   color: var(--text-primary);
 }
@@ -393,6 +706,48 @@ select.input-field,
   color: var(--text-secondary);
   background: var(--bg-subtle);
   border-color: var(--border-hairline);
+}
+
+/* Operate workbench rows inside PanelShell / DataTableSurface */
+.operate-row + .operate-row {
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* Anchored menus — slide from the attached edge (below or above) */
+.select-menu-panel {
+  animation: select-menu-in-below 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.select-menu-panel[data-side='above'] {
+  animation-name: select-menu-in-above;
+  transform-origin: bottom center;
+}
+.select-menu-panel[data-side='below'] {
+  transform-origin: top center;
+}
+@keyframes select-menu-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+@keyframes select-menu-in-above {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scaleY(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .select-menu-panel {
+    animation: none;
+  }
 }
 
 /* Policy / setting switch (Activa) */
@@ -497,18 +852,48 @@ a {
   outline: none;
   font-family: var(--font-sans);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.25;
   border-radius: var(--radius-control);
+  padding-block: 0;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+  /* Kill OS accent / rainbow autofill chrome on filter toolbars */
+  accent-color: var(--text-primary);
+  color-scheme: light;
 }
-.input-field:focus {
+.dark .input-field {
+  color-scheme: dark;
+}
+.input-field:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface);
+}
+.input-field:focus,
+.input-field:focus-visible {
   border-color: var(--text-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+.input-field:-webkit-autofill,
+.input-field:-webkit-autofill:hover,
+.input-field:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  box-shadow: 0 0 0 1000px var(--bg-surface) inset;
+  transition: background-color 99999s ease-out;
 }
 .input-field::placeholder {
   color: var(--text-muted);
-  font-size: var(--text-caption);
+  font-size: 12px; /* ≥12px; caption token is denser (11) for meta only */
   line-height: 1.25;
   opacity: 0.85;
+}
+/* Native date / time — same chrome as text fields */
+input.input-field[type='date'],
+input.input-field[type='datetime-local'],
+input.input-field[type='time'] {
+  color-scheme: inherit;
+}
+input.input-field[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
 }
 
 /* Avoid iOS Safari zoom on focus; keep desktop density */
@@ -1424,7 +1809,7 @@ a {
   min-height: 44px;
   height: auto;
   border-radius: var(--radius-control);
-  font-size: var(--text-label);
+  font-size: var(--type-label);
   font-weight: 500;
   cursor: pointer;
   transition: opacity 150ms ease, transform 120ms ease, background-color 150ms ease;

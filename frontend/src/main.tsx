@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@fontsource-variable/inter/wght.css';
 import './styles/index.css';
 import './styles/apple-theme.css';
 import App from './App';

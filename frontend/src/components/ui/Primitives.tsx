@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import {
   BatteryCharging,
   Camera,
@@ -164,9 +164,14 @@ export function MetricProgressBar({
 }
 
 export function LatencySparkline({ samples }: { samples: CheckSample[] }) {
+  const uid = useId();
+  const gradId = `lat-fill-${uid.replace(/:/g, '')}`;
+  const stroke = 'var(--status-ok-fg)';
+  const danger = 'var(--status-danger-fg)';
+
   if (!samples.length) {
     return (
-      <div className="h-20 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-hairline)] rounded-lg">
+      <div className="h-20 flex items-center justify-center text-[length:var(--type-caption)] text-[var(--text-muted)] border border-dashed border-[var(--border-hairline)] rounded-[var(--radius-control)] bg-[var(--bg-subtle)]">
         Sin muestras de latencia todavía
       </div>
     );
@@ -174,23 +179,35 @@ export function LatencySparkline({ samples }: { samples: CheckSample[] }) {
 
   const width = 420;
   const height = 76;
-  const pad = 6;
+  const pad = 8;
   const validValues = samples
     .map((s) => s.latency_ms)
-    .filter((v): v is number => typeof v === 'number');
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
   const maxVal = Math.max(...validValues, 10);
-
   const stepX = samples.length > 1 ? (width - pad * 2) / (samples.length - 1) : 0;
+  const baseline = height - pad;
 
-  const points = samples
+  const solid = samples
     .map((s, idx) => {
-      if (s.latency_ms == null || s.status === 'offline') return null;
+      if (s.latency_ms == null || s.status === 'offline' || !Number.isFinite(s.latency_ms)) {
+        return null;
+      }
       const x = pad + idx * stepX;
-      const y = height - pad - (s.latency_ms / maxVal) * (height - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
+      const y = baseline - (s.latency_ms / maxVal) * (height - pad * 2);
+      return { x, y };
     })
-    .filter(Boolean)
-    .join(' ');
+    .filter((p): p is { x: number; y: number } => p != null);
+
+  const linePoints = solid.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const areaD =
+    solid.length >= 2
+      ? [
+          `M ${solid[0].x.toFixed(1)} ${baseline.toFixed(1)}`,
+          ...solid.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`),
+          `L ${solid[solid.length - 1].x.toFixed(1)} ${baseline.toFixed(1)} Z`,
+        ].join(' ')
+      : '';
+  const lastPt = solid[solid.length - 1];
 
   return (
     <div className="space-y-2">
@@ -198,46 +215,62 @@ export function LatencySparkline({ samples }: { samples: CheckSample[] }) {
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-20 overflow-visible"
         preserveAspectRatio="none"
+        role="img"
+        aria-label={`Latencia: últimas ${samples.length} sondas, máx ${maxVal.toFixed(1)} ms`}
       >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+          </linearGradient>
+        </defs>
         <line
           x1={pad}
-          y1={height - pad}
+          y1={baseline}
           x2={width - pad}
-          y2={height - pad}
+          y2={baseline}
           stroke="var(--border-hairline)"
           strokeWidth="1"
         />
-        {points && (
+        {areaD && <path d={areaD} fill={`url(#${gradId})`} stroke="none" />}
+        {linePoints && (
           <polyline
             fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
+            stroke={stroke}
+            strokeWidth="2"
             strokeLinejoin="round"
             strokeLinecap="round"
-            className="text-emerald-500"
-            points={points}
+            points={linePoints}
+          />
+        )}
+        {lastPt && (
+          <circle
+            cx={lastPt.x}
+            cy={lastPt.y}
+            r="3"
+            fill="var(--bg-surface)"
+            stroke={stroke}
+            strokeWidth="2"
           />
         )}
         {samples.map((s, idx) => {
+          if (s.status !== 'offline') return null;
           const x = pad + idx * stepX;
-          if (s.status === 'offline') {
-            return (
-              <line
-                key={s.id}
-                x1={x}
-                y1={pad}
-                x2={x}
-                y2={height - pad}
-                stroke="#ef4444"
-                strokeWidth="2"
-                opacity="0.5"
-              />
-            );
-          }
-          return null;
+          return (
+            <line
+              key={s.id}
+              x1={x}
+              y1={pad}
+              x2={x}
+              y2={baseline}
+              stroke={danger}
+              strokeWidth="2"
+              opacity="0.45"
+            />
+          );
         })}
       </svg>
-      <div className="flex items-center justify-between text-xs text-[var(--text-muted)] font-mono-num">
+      <div className="flex items-center justify-between text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num tabular-nums">
         <span>Últimas {samples.length} sondas</span>
         <span>Máx: {maxVal.toFixed(1)} ms</span>
       </div>
@@ -264,15 +297,16 @@ export function UptimeBarStrip({ stats }: { stats: DailyStatRow[] }) {
               : 0;
           const color =
             pct >= 99
-              ? 'bg-emerald-500/85'
+              ? 'var(--status-ok-fg)'
               : pct >= 90
-              ? 'bg-amber-500/85'
-              : 'bg-rose-500/85';
+              ? 'var(--status-warn-fg)'
+              : 'var(--status-danger-fg)';
           return (
             <div
               key={d.stat_date}
               title={`${d.stat_date}: ${pct.toFixed(1)}% disponible (${d.checks_total} sondas)`}
-              className={`flex-1 h-full rounded-[2px] ${color} transition-opacity hover:opacity-75`}
+              className="flex-1 h-full rounded-[2px] transition-opacity hover:opacity-75"
+              style={{ backgroundColor: color, opacity: 0.85 }}
             />
           );
         })}

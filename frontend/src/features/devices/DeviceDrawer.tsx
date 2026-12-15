@@ -20,7 +20,8 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button } from '../../components/ui/Button';
-import { Select, TextInput, TextTextarea } from '../../components/ui/Field';
+import { TextInput, TextTextarea } from '../../components/ui/Field';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import type {
   AuditLogEntry,
   DeviceDetailResponse,
@@ -373,7 +374,7 @@ export function DeviceDrawer({
                   type="button"
                   variant="secondary"
                   size="md"
-                  className="md:w-8 md:px-0"
+                  className="md:w-7 md:px-0"
                   onClick={handleToggleMaintenance}
                   title={
                     dev.status === 'maintenance'
@@ -394,7 +395,7 @@ export function DeviceDrawer({
                   type="button"
                   variant="secondary"
                   size="md"
-                  className="md:w-8 md:px-0"
+                  className="md:w-7 md:px-0"
                   onClick={() => onEdit(dev)}
                   title="Editar ficha"
                 >
@@ -405,7 +406,7 @@ export function DeviceDrawer({
                   type="button"
                   variant="danger"
                   size="md"
-                  className="md:w-8 md:px-0"
+                  className="md:w-7 md:px-0"
                   onClick={handleDelete}
                   title="Eliminar equipo"
                   aria-label="Eliminar equipo"
@@ -418,7 +419,7 @@ export function DeviceDrawer({
           </div>
 
           {diag && (
-            <pre className="text-[11px] font-mono-num whitespace-pre-wrap break-all p-3 rounded-[var(--radius-panel)] surface-card max-h-48 overflow-auto">
+            <pre className="text-xs font-mono-num whitespace-pre-wrap break-all p-3 rounded-[var(--radius-panel)] surface-card max-h-48 overflow-auto">
               {diag.timed_out ? 'Tiempo agotado\n' : ''}
               {diag.output}
             </pre>
@@ -467,7 +468,7 @@ export function DeviceDrawer({
               {canOperate && (
                 <button
                   onClick={() => setShowAddSvc((v) => !v)}
-                  className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   Agregar servicio
@@ -483,16 +484,20 @@ export function DeviceDrawer({
                     value={svcName}
                     onChange={(e) => setSvcName(e.target.value)}
                     placeholder="Nombre (ej. Portal Web HTTPS)" aria-label="Nombre (ej. Portal Web HTTPS)" />
-                  <Select
+                  <SelectMenu
+                    label="Tipo de servicio"
+                    className="w-full"
                     value={svcType}
-                    onChange={(e) => setSvcType(e.target.value as DeviceServiceRow['service_type'])} aria-label="Tipo de servicio">
-                    <option value="https">HTTPS + SSL</option>
-                    <option value="http">HTTP</option>
-                    <option value="tls">Certificado TLS/SSL</option>
-                    <option value="tcp">Puerto TCP</option>
-                    <option value="dns">Servidor DNS</option>
-                    <option value="rtsp">RTSP (cámaras / DVR)</option>
-                  </Select>
+                    onChange={(id) => setSvcType(id as DeviceServiceRow['service_type'])}
+                    options={[
+                      { id: 'https', label: 'HTTPS + SSL' },
+                      { id: 'http', label: 'HTTP' },
+                      { id: 'tls', label: 'Certificado TLS/SSL' },
+                      { id: 'tcp', label: 'Puerto TCP' },
+                      { id: 'dns', label: 'Servidor DNS' },
+                      { id: 'rtsp', label: 'RTSP (cámaras / DVR)' },
+                    ]}
+                  />
                 </div>
                 <TextInput
                   value={svcTarget}
@@ -539,11 +544,11 @@ export function DeviceDrawer({
                           }`}
                         />
                         <span className="font-medium truncate">{s.name}</span>
-                        <span className="text-[10px] uppercase font-mono-num px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                        <span className="text-xs uppercase font-mono-num px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]">
                           {s.service_type}
                         </span>
                       </div>
-                      <div className="text-[10px] font-mono-num text-[var(--text-muted)] truncate mt-0.5">
+                      <div className="text-xs font-mono-num text-[var(--text-muted)] truncate mt-0.5">
                         {s.target}
                         {s.last_latency_ms != null ? ` · ${s.last_latency_ms.toFixed(0)}ms` : ''}
                         {s.ssl_days_remaining != null && (
@@ -581,7 +586,7 @@ export function DeviceDrawer({
                 {canOperate && (
                   <button
                     onClick={handleGenerateAgentToken}
-                    className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <KeyRound className="w-3 h-3" />
                     {dev.has_agent_token ? 'Rotar token agente' : 'Generar token agente'}
@@ -595,7 +600,7 @@ export function DeviceDrawer({
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Comando mon-red-agent (copia ahora, no se vuelve a mostrar)
                   </div>
-                  <code className="block p-2 rounded bg-[var(--bg-surface)] font-mono-num text-[11px] break-all select-all">
+                  <code className="block p-2 rounded bg-[var(--bg-surface)] font-mono-num text-xs break-all select-all">
                     {agentCmd}
                   </code>
                 </div>
@@ -641,20 +646,21 @@ export function DeviceDrawer({
                 <Sparkline
                   label="CPU"
                   unit="%"
+                  tone="info"
                   empty="Sin serie de CPU. Llega con el agente o SNMP."
                   points={(detail?.metrics_history ?? []).map((m) => m.cpu_pct)}
                 />
                 <Sparkline
                   label="Memoria"
                   unit="%"
-                  strokeClass="text-violet-500"
+                  tone="neutral"
                   empty="Sin serie de memoria. Llega con el agente o SNMP."
                   points={(detail?.metrics_history ?? []).map((m) => m.mem_pct)}
                 />
                 <Sparkline
                   label="Disco"
                   unit="%"
-                  strokeClass="text-amber-500"
+                  tone="warn"
                   empty="Sin serie de disco. Llega con el agente o SNMP."
                   points={(detail?.metrics_history ?? []).map((m) => m.disk_max_pct)}
                 />
@@ -662,10 +668,10 @@ export function DeviceDrawer({
 
               {(detail?.interfaces?.length ?? 0) > 0 && (
                 <div className="rounded-[var(--radius-panel)] surface-card overflow-hidden">
-                  <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
                     Interfaces SNMP ({detail!.interfaces.length})
                   </div>
-                  <div className="divide-y divide-[var(--border-hairline)] text-[11px] max-h-48 overflow-y-auto">
+                  <div className="divide-y divide-[var(--border-hairline)] text-xs max-h-48 overflow-y-auto">
                     {detail!.interfaces.map((iface) => (
                       <div key={iface.if_index} className="px-3.5 py-2 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
@@ -676,7 +682,7 @@ export function DeviceDrawer({
                           />
                           <span className="font-mono-num truncate">{iface.name}</span>
                         </div>
-                        <div className="font-mono-num text-[10px] text-[var(--text-secondary)] shrink-0">
+                        <div className="font-mono-num text-xs text-[var(--text-secondary)] shrink-0">
                           ↓ {formatBps(iface.in_bps)} · ↑ {formatBps(iface.out_bps)}
                           {iface.in_errors + iface.out_errors > 0 && (
                             <span className="ml-1.5 text-rose-500">
@@ -698,7 +704,7 @@ export function DeviceDrawer({
                 <Terminal className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
                 <h3 className="text-xs font-semibold">Conexión Remota Auditada</h3>
               </div>
-              <span className="text-[10px] text-[var(--text-muted)]">
+              <span className="text-xs text-[var(--text-muted)]">
                 Queda registrada en bitácora
               </span>
             </div>
@@ -761,12 +767,12 @@ export function DeviceDrawer({
 
             {lastCli && (
               <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
-                <code className="text-[11px] font-mono-num truncate text-[var(--text-secondary)]">
+                <code className="text-xs font-mono-num truncate text-[var(--text-secondary)]">
                   {lastCli}
                 </code>
                 <button
                   onClick={copyCli}
-                  className="text-[11px] inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
+                  className="text-xs inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
                 >
                   {copiedCli ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                   {copiedCli ? 'Copiado' : 'Copiar'}
@@ -803,7 +809,7 @@ export function DeviceDrawer({
                   <button
                     type="button"
                     onClick={() => onOpenServices(dev.id)}
-                    className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer"
+                    className="text-xs text-[var(--accent-fg)] hover:underline cursor-pointer"
                   >
                     Ver todos
                   </button>
@@ -871,21 +877,22 @@ export function DeviceDrawer({
                   value={svcTitle}
                   onChange={(e) => setSvcTitle(e.target.value)}
                   placeholder="Título del servicio" aria-label="Título del servicio" />
-                <Select
+                <SelectMenu
+                  label="Tipo de registro"
+                  className="w-full"
                   value={recordType}
-                  onChange={(e) => setRecordType(e.target.value as ServiceType)} aria-label="Tipo de registro">
-                  {(Object.keys(SERVICE_TYPE_SHORT) as ServiceType[]).map((t) => (
-                    <option key={t} value={t}>
-                      {SERVICE_TYPE_SHORT[t]}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(id) => setRecordType(id as ServiceType)}
+                  options={(Object.keys(SERVICE_TYPE_SHORT) as ServiceType[]).map((t) => ({
+                    id: t,
+                    label: SERVICE_TYPE_SHORT[t],
+                  }))}
+                />
                 <TextTextarea
                   value={svcDesc}
                   onChange={(e) => setSvcDesc(e.target.value)}
                   rows={2}
                   placeholder="Descripción (opcional)" aria-label="Descripción (opcional)" />
-                <label className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={svcSchedule}
@@ -929,7 +936,7 @@ export function DeviceDrawer({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-medium truncate">{s.title}</div>
-                          <div className="text-[10px] text-[var(--text-muted)]">
+                          <div className="text-xs text-[var(--text-muted)]">
                             {SERVICE_TYPE_SHORT[s.service_type] ?? s.service_type}
                             {s.status === 'scheduled' ? ' · Programado' : ''} ·{' '}
                             {formatDateTime(
@@ -939,19 +946,19 @@ export function DeviceDrawer({
                             )}
                           </div>
                         </div>
-                        <span className="text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 shrink-0">
+                        <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-0.5 shrink-0">
                           <Camera className="w-3 h-3" />
                           {s.media_count}
                         </span>
                       </div>
                       {s.performed_by_name ? (
-                        <div className="text-[10px] text-[var(--text-secondary)]">
+                        <div className="text-xs text-[var(--text-secondary)]">
                           {s.performed_by_name}
                         </div>
                       ) : null}
                       {canOperate && (
                         <div className="flex items-center gap-2 pt-0.5">
-                          <label className="text-[10px] text-[var(--accent-fg)] hover:underline cursor-pointer">
+                          <label className="text-xs text-[var(--accent-fg)] hover:underline cursor-pointer">
                             <input
                               type="file"
                               accept="image/jpeg,image/png,image/webp,image/gif"
@@ -979,7 +986,7 @@ export function DeviceDrawer({
                             Adjuntar foto
                           </label>
                           {svcUploadId === s.id && (
-                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                            <span className="text-xs text-emerald-600 dark:text-emerald-400">
                               Listo para evidencias
                             </span>
                           )}
@@ -1022,13 +1029,17 @@ export function DeviceDrawer({
                   }
                 }}
               >
-                <Select
+                <SelectMenu
+                  label="Comando"
+                  className="w-full"
                   value={cmdKey}
-                  onChange={(e) => setCmdKey(e.target.value)} aria-label="Comando">
-                  <option value="system_info">system_info</option>
-                  <option value="flush_dns">flush_dns</option>
-                  <option value="service_restart">service_restart</option>
-                </Select>
+                  onChange={setCmdKey}
+                  options={[
+                    { id: 'system_info', label: 'system_info' },
+                    { id: 'flush_dns', label: 'flush_dns' },
+                    { id: 'service_restart', label: 'service_restart' },
+                  ]}
+                />
                 {cmdKey === 'service_restart' && (
                   <TextInput
                     required
@@ -1049,7 +1060,7 @@ export function DeviceDrawer({
                 </Button>
               </form>
               {remoteJobs.length > 0 && (
-                <div className="rounded-[var(--radius-panel)] surface-card divide-y divide-[var(--border-hairline)] max-h-40 overflow-auto text-[11px]">
+                <div className="rounded-[var(--radius-panel)] surface-card divide-y divide-[var(--border-hairline)] max-h-40 overflow-auto text-xs">
                   {remoteJobs.slice(0, 8).map((j) => (
                     <div key={j.id} className="px-3 py-2">
                       <div className="font-mono-num">
@@ -1058,7 +1069,7 @@ export function DeviceDrawer({
                       </div>
                       <div className="text-[var(--text-muted)] truncate">{j.reason}</div>
                       {j.stdout_text && (
-                        <pre className="mt-1 whitespace-pre-wrap break-all text-[10px] text-[var(--text-secondary)] max-h-16 overflow-auto">
+                        <pre className="mt-1 whitespace-pre-wrap break-all text-xs text-[var(--text-secondary)] max-h-16 overflow-auto">
                           {j.stdout_text}
                         </pre>
                       )}
@@ -1112,7 +1123,7 @@ export function DeviceDrawer({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{l.actor_username}</span>
-                      <span className="text-[10px] font-mono-num text-[var(--text-muted)]">
+                      <span className="text-xs font-mono-num text-[var(--text-muted)]">
                         {formatDateTime(l.created_at)}
                       </span>
                     </div>
