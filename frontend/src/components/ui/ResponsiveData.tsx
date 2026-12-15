@@ -346,7 +346,7 @@ export function FilterSheet({
   if (!open) return null;
 
   return (
-    <div className="gh-content-scope fixed inset-0 z-50 flex items-end justify-center no-print md:hidden">
+    <div className="apple-content-scope fixed inset-0 z-50 flex items-end justify-center no-print md:hidden">
       <button
         type="button"
         className="absolute inset-0 bg-black/40 backdrop-blur-[2px] cursor-default border-0 p-0"

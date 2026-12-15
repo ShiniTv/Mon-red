@@ -202,7 +202,7 @@ export function DateMenu({
             aria-labelledby={labelId}
             tabIndex={-1}
             data-side={pos.side}
-            className={`gh-content-scope select-menu-panel border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none p-1.5 box-border overflow-y-auto overscroll-contain ${
+            className={`apple-content-scope select-menu-panel border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none p-1.5 box-border overflow-y-auto overscroll-contain ${
               pos.side === 'below'
                 ? 'rounded-b-[var(--radius-panel)] rounded-t-none border-t-0'
                 : 'rounded-t-[var(--radius-panel)] rounded-b-none border-b-0'

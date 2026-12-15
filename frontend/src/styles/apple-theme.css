@@ -1,0 +1,303 @@
+/**
+ * Apple Mac visual trial — scoped ONLY to .apple-content-scope.
+ * Syncs with html.dark from the existing sidebar theme toggle.
+ * Operate UI: language of apple.com/mac (color, radius, shadow, air) — not a marketing landing.
+ */
+
+/* ─── Light tokens ─── */
+.apple-content-scope {
+  --bg-canvas: #f5f5f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f5f5f7;
+  --bg-hover: #e8e8ed;
+  --bg-muted: #f5f5f7;
+
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-muted: #6e6e73;
+
+  --border-hairline: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.12);
+
+  --accent-bg: #0071e3;
+  --accent-fg: #ffffff;
+
+  --status-ok-fg: #248a3d;
+  --status-ok-bg: rgba(52, 199, 89, 0.14);
+  --status-ok-border: rgba(52, 199, 89, 0.35);
+  --status-warn-fg: #b25000;
+  --status-warn-bg: rgba(255, 159, 10, 0.14);
+  --status-warn-border: rgba(255, 159, 10, 0.4);
+  --status-danger-fg: #d70015;
+  --status-danger-bg: rgba(255, 59, 48, 0.12);
+  --status-danger-border: rgba(255, 59, 48, 0.35);
+  --status-info-fg: #0071e3;
+  --status-info-bg: rgba(0, 113, 227, 0.1);
+  --status-info-border: rgba(0, 113, 227, 0.28);
+
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-elevated: 0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+
+  --radius-control: 12px;
+  --radius-panel: 18px;
+  --radius-sheet: 20px;
+
+  --type-display: 1.25rem;
+  --type-title: 1.125rem;
+  --type-body: 0.9375rem;
+  --type-label: 0.875rem;
+  --type-caption: 0.75rem;
+  --leading-tight: 1.2;
+  --leading-body: 1.47;
+  --tracking-tight: -0.022em;
+
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.apple-content-scope *,
+.apple-content-scope *::before,
+.apple-content-scope *::after {
+  box-sizing: border-box;
+}
+
+.apple-content-scope .font-mono-num,
+.apple-content-scope .tabular-nums,
+.apple-content-scope [data-mono],
+.apple-content-scope code,
+.apple-content-scope kbd {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ─── Dark tokens (sidebar drives html.dark) ─── */
+html.dark .apple-content-scope {
+  --bg-canvas: #000000;
+  --bg-surface: #1d1d1f;
+  --bg-subtle: #2c2c2e;
+  --bg-hover: #3a3a3c;
+  --bg-muted: #2c2c2e;
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-muted: #a1a1a6;
+
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --accent-bg: #0a84ff;
+  --accent-fg: #ffffff;
+
+  --status-ok-fg: #30d158;
+  --status-ok-bg: rgba(48, 209, 88, 0.16);
+  --status-ok-border: rgba(48, 209, 88, 0.4);
+  --status-warn-fg: #ffd60a;
+  --status-warn-bg: rgba(255, 214, 10, 0.14);
+  --status-warn-border: rgba(255, 214, 10, 0.35);
+  --status-danger-fg: #ff453a;
+  --status-danger-bg: rgba(255, 69, 58, 0.16);
+  --status-danger-border: rgba(255, 69, 58, 0.4);
+  --status-info-fg: #0a84ff;
+  --status-info-bg: rgba(10, 132, 255, 0.14);
+  --status-info-border: rgba(10, 132, 255, 0.35);
+
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-elevated: 0 2px 8px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* ─── Surfaces / cards (soft elevate, not hard GitHub border) ─── */
+.apple-content-scope .surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-subtle);
+}
+
+.apple-content-scope .surface-elevated {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Modest air on cards — not marketing whitespace */
+.apple-content-scope .surface-card.p-3,
+.apple-content-scope .surface-elevated.p-3 {
+  padding: 0.875rem;
+}
+
+/* ─── Headers / tabs ─── */
+.apple-content-scope [data-page-header],
+.apple-content-scope .page-header {
+  border-bottom: 1px solid var(--border-hairline);
+  letter-spacing: var(--tracking-tight);
+}
+
+.apple-content-scope [role='tablist'],
+.apple-content-scope .apple-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+@media (max-width: 768px) {
+  .apple-content-scope [role='tablist'],
+  .apple-content-scope .apple-tabs {
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+}
+
+/* ─── Toolbars ─── */
+.apple-content-scope .apple-toolbar,
+.apple-content-scope [data-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .apple-content-scope .apple-toolbar,
+  .apple-content-scope [data-toolbar] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .apple-content-scope .apple-toolbar > *,
+  .apple-content-scope [data-toolbar] > * {
+    width: 100%;
+  }
+}
+
+.apple-content-scope .flex.flex-wrap.items-center.gap-2,
+.apple-content-scope .flex.flex-wrap.items-end.gap-2 {
+  gap: 8px;
+}
+
+/* ─── Tables (dense rows; soft frame) ─── */
+.apple-content-scope .apple-table-frame,
+.apple-content-scope [data-table-frame] {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-panel);
+  overflow-x: auto;
+  min-width: 0;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-subtle);
+}
+
+.apple-content-scope table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-body);
+}
+
+.apple-content-scope thead th,
+.apple-content-scope [data-table-head] {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: var(--type-caption);
+  text-align: left;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.apple-content-scope tbody td,
+.apple-content-scope tbody th {
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.apple-content-scope tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.apple-content-scope .overflow-x-auto {
+  min-width: 0;
+}
+
+/* ─── Forms ─── */
+.apple-content-scope .apple-form-grid,
+.apple-content-scope [data-form-grid] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.apple-content-scope .input-field,
+.apple-content-scope select.input-field,
+.apple-content-scope textarea.input-field {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  min-height: 44px;
+}
+
+@media (min-width: 768px) {
+  .apple-content-scope .input-field,
+  .apple-content-scope select.input-field {
+    min-height: 36px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 767px) {
+  .apple-content-scope .input-field,
+  .apple-content-scope select.input-field,
+  .apple-content-scope textarea.input-field {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+
+.apple-content-scope .input-field:focus,
+.apple-content-scope .input-field:focus-visible {
+  border-color: var(--status-info-fg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-info-fg) 22%, transparent);
+  outline: none;
+}
+
+html.dark .apple-content-scope .input-field {
+  color-scheme: dark;
+}
+
+/* Buttons: Apple blue primary; keep phone ≥44 */
+@media (min-width: 768px) {
+  .apple-content-scope .btn-primary,
+  .apple-content-scope .btn-secondary {
+    min-height: 36px;
+    border-radius: var(--radius-control);
+  }
+}
+
+.apple-content-scope .btn-primary {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  border-color: transparent;
+}
+
+.apple-content-scope .btn-secondary {
+  border-color: var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+/* Danger: force light label (Tailwind dark:text-canvas would read black canvas) */
+html.dark .apple-content-scope button[class*='status-danger-fg'] {
+  color: #ffffff !important;
+}
+
+.apple-content-scope .rounded-full {
+  border-radius: 999px;
+}
+
+.apple-content-scope a:not(.btn-primary):not(.btn-secondary) {
+  color: var(--status-info-fg);
+}

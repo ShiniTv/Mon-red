@@ -84,7 +84,7 @@ export function SelectMenu<T extends string>({
             aria-labelledby={labelId}
             tabIndex={-1}
             data-side={pos.side}
-            className={`gh-content-scope select-menu-panel overflow-y-auto overscroll-contain py-1 border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none ${
+            className={`apple-content-scope select-menu-panel overflow-y-auto overscroll-contain py-1 border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-elevated)] outline-none ${
               pos.side === 'below'
                 ? 'rounded-b-[var(--radius-panel)] rounded-t-none border-t-0'
                 : 'rounded-t-[var(--radius-panel)] rounded-b-none border-b-0'

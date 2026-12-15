@@ -305,7 +305,7 @@ export function SlideDrawer({
 
   if (!open) return null;
   return (
-    <div className="gh-content-scope fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end no-print">
+    <div className="apple-content-scope fixed inset-0 z-40 flex items-end md:items-stretch md:justify-end no-print">
       <button
         type="button"
         className="fixed inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity cursor-default border-0 p-0"
@@ -380,7 +380,7 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="gh-content-scope fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 no-print">
+    <div className="apple-content-scope fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 no-print">
       <button
         type="button"
         className="fixed inset-0 bg-black/40 backdrop-blur-[3px] cursor-default border-0 p-0"

@@ -1390,7 +1390,7 @@ export function App() {
         )}
 
         <main
-          className={`gh-content-scope flex-1 min-h-0 w-full mx-auto ${
+          className={`apple-content-scope flex-1 min-h-0 w-full mx-auto ${
             tvMode
               ? 'max-w-none px-4 sm:px-6'
               : sidebarCollapsed
