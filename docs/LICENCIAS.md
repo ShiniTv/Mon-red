@@ -1,0 +1,1 @@
+Licenciamiento retirado del producto operativo.

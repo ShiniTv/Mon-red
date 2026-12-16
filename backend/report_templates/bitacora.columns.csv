@@ -1,0 +1,2 @@
+﻿actor_username,action,entity_type,entity_id,summary,metadata_json,before_json,after_json,client_ip,created_at,entry_hash,prev_hash
+alexis.delgado,report.export,report,RPT-30D-20261215,Exportación de reporte ejecutivo SLA/MTTR (30 días) - Grupo San Juan,"{""product_name"":""B.U.H.O"",""engine"":""MON-RED"",""days"":30}",{},"{""status"":""generated""}",10.10.20.45,2026-12-15T15:54:12Z,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,0000000000000000000000000000000000000000000000000000000000000000

@@ -63,12 +63,6 @@ Copy-Item -Path $agentSrc -Destination "$distDir\mon-red-agent.exe" -Force
 if (-not (Test-Path "$distDir\mon-red.toml")) {
     Copy-Item -Path "$root\config.example.toml" -Destination "$distDir\mon-red.toml"
 }
-# Licencia de desarrollo/entrega si existe en la raíz del repo
-$rootLic = Join-Path $root "license.lic"
-if (Test-Path $rootLic) {
-    Copy-Item -Path $rootLic -Destination "$distDir\license.lic" -Force
-    Write-Host "      license.lic -> dist\" -ForegroundColor DarkGray
-}
 
 $serverMb = [Math]::Round((Get-Item "$distDir\mon-red.exe").Length / 1MB, 2)
 $agentMb = [Math]::Round((Get-Item "$distDir\mon-red-agent.exe").Length / 1MB, 2)

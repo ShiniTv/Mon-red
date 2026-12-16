@@ -203,7 +203,13 @@ export function AuditPage({
           {
             id: 'pdf',
             label: 'Imprimir / PDF',
-            onSelect: () => window.print(),
+            onSelect: () => {
+              window.open(
+                `/api/reports/executive.html?days=${reportDays}`,
+                '_blank',
+                'noopener,noreferrer',
+              );
+            },
           },
         ]
       : []),
@@ -235,7 +241,13 @@ export function AuditPage({
                 Excel (.xlsx)
               </Button>
               {tab === 'report' && (
-                <Button type="button" variant="primary" size="sm" onClick={() => window.print()}>
+                <Button
+                  href={`/api/reports/executive.html?days=${reportDays}`}
+                  variant="primary"
+                  size="sm"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <Printer className="w-3.5 h-3.5" />
                   Imprimir / PDF
                 </Button>

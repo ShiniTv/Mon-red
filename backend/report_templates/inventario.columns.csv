@@ -1,0 +1,2 @@
+﻿asset_tag,display_name,hostname,device_type,ip_address,site_name,department,assigned_user,criticality,status,last_latency_ms,uptime_30d_pct
+GSJ-SRV-001,Servidor Principal B.U.H.O,srv-buho-01.gruposanjuan.local,server,10.10.1.10,Sede Principal,Tecnología / Infraestructura,Alexis Delgado,critical,online,1.8,99.98

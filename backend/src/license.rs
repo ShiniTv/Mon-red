@@ -1,4 +1,7 @@
 //! Licencias offline firmadas (Ed25519). DRM comercial best-effort, no anti-tamper.
+//! El producto operativo ya no aplica bloqueos; APIs/middleware quedan como no-op o legacy.
+
+#![allow(dead_code)]
 
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp};
@@ -10,7 +13,7 @@ use axum::{
     extract::{Multipart, State},
     http::Request,
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::Response,
     Json,
 };
 use base64::{engine::general_purpose::STANDARD as B64, Engine};

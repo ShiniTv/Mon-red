@@ -251,6 +251,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/audit-logs/verify", get(audit::verify_audit_chain))
         .route("/reports/executive", get(audit::get_executive_report))
         .route("/reports/executive.xlsx", get(audit::export_executive_xlsx))
+        .route("/reports/executive.html", get(audit::export_executive_html))
         .route("/reports/inventory.csv", get(audit::export_inventory_csv))
         .route("/reports/audit.csv", get(audit::export_audit_csv))
         .route(

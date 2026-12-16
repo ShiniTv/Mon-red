@@ -12,6 +12,7 @@ pub enum AppError {
     Unauthorized,
     #[error("Permisos insuficientes")]
     Forbidden,
+    #[allow(dead_code)]
     #[error("{0}")]
     License(String),
     #[error("Recurso no encontrado: {0}")]

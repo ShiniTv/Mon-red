@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reporte Ejecutivo B.U.H.O — {{organization_name}} (MON-RED)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Utilitarian · Technical/Ops A4 Print Template · Answer-first compact hero · Open canvas · IBM Plex Sans + IBM Plex Mono · Crisp White #FFFFFF + Emerald #047857 · 0px radius · Hero KPI strip · Inline SVG bar chart */
+    :root {
+      --paper: #ffffff;
+      --ink: #111827;
+      --ink2: #1f2937;
+      --mute: #4b5563;
+      --hair: #d1d5db;
+      --accent: #059669;
+      --accent-text: #047857;
+      --accent-2: #d97706;
+      --pad-x: clamp(24px, 8vw, 88px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 48px var(--pad-x) 72px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .col-full { grid-column: 1 / -1; }
+    .measure { max-width: 68ch; }
+
+    /* Header & Brand Row */
+    .doc-header {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 20px;
+      align-items: center;
+      padding-bottom: 20px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .logo-slot {
+      min-width: 84px;
+      height: 68px;
+      padding: 6px 10px;
+      border: 1px solid var(--hair);
+      display: grid;
+      place-items: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mute);
+      text-align: center;
+      padding: 4px;
+    }
+
+    .header-title h1 {
+      margin: 0 0 6px;
+      font-size: clamp(24px, 3vw, 36px);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      text-wrap: pretty;
+      color: var(--ink);
+    }
+
+    .header-sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--mute);
+    }
+
+    .header-meta {
+      text-align: right;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--ink2);
+    }
+
+    .sys-pill {
+      display: inline-block;
+      font-weight: 600;
+      color: var(--accent-text);
+      border-bottom: 2px solid var(--accent);
+      margin-bottom: 4px;
+    }
+
+    /* Meta strip */
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--hair);
+      font-size: 13px;
+    }
+
+    .meta-item strong {
+      display: block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mute);
+    }
+
+    .meta-item span {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    /* Sections */
+    .sec-s {
+      margin-top: 52px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      text-wrap: pretty;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--hair);
+    }
+
+    h3 {
+      margin: 24px 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink2);
+    }
+
+    p {
+      margin: 0 0 14px;
+      color: var(--ink2);
+    }
+
+    .mono {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--accent-text);
+    }
+
+    /* Open KPI Strip (0 cards, hairline dividers) */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 20px;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .kpi-cell {
+      border-top: 3px solid var(--ink);
+      padding-top: 10px;
+    }
+
+    .kpi-cell.accent {
+      border-top-color: var(--accent);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mute);
+      margin-bottom: 4px;
+    }
+
+    .kpi-num {
+      font-size: clamp(14px, 1.4vw, 20px);
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .kpi-var {
+      margin-top: 4px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--accent-text);
+    }
+
+    /* Open Multi-Column Fleet Strip */
+    .fleet-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .fleet-item {
+      border-left: 2px solid var(--hair);
+      padding-left: 10px;
+    }
+
+    .fleet-item strong {
+      display: block;
+      font-size: 12px;
+      color: var(--mute);
+    }
+
+    .fleet-item span {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Figures & SVG */
+    figure {
+      margin: 24px 0 0;
+      padding: 0;
+    }
+
+    .fig-title {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--ink);
+      margin: 0 0 12px;
+    }
+
+    figcaption {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--mute);
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .bar-group:hover rect {
+      opacity: 0.82;
+    }
+
+    /* Open Tables (max 3 tables) */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      padding: 8px 10px;
+      vertical-align: bottom;
+    }
+
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--hair);
+      color: var(--ink2);
+      vertical-align: top;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      white-space: nowrap;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+    }
+
+    /* Signatures & Footer */
+    .sig-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .sig-box {
+      padding-top: 36px;
+      border-bottom: 1px solid var(--ink);
+      padding-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .sig-box strong {
+      display: block;
+      color: var(--ink);
+    }
+
+    .sig-box span {
+      font-size: 12px;
+      color: var(--mute);
+    }
+
+    .doc-footer {
+      margin-top: 36px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hair);
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--mute);
+    }
+
+    @media screen and (max-width: 820px) {
+      .doc-header, .meta-strip, .kpi-strip, .fleet-strip, .sig-grid {
+        grid-template-columns: 1fr;
+      }
+      .header-meta {
+        text-align: left;
+      }
+    }
+
+    @media print {
+      @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+      :root { --pad-x: 4mm; }
+      html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+      *:not(.img-wrap) { overflow: visible !important; }
+      * { white-space: normal !important; }
+      section, .sec, .sec-s { margin-top: 32px !important; }
+      table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+      thead { display: table-header-group; }
+      tfoot { display: table-row-group; }
+      th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+      img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+      pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+      tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+      h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+      p { orphans: 3; widows: 3; }
+      main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+      .kpi-strip, .fleet-strip, .sig-grid { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="doc-header">
+    <div class="logo-slot">LOGO<br/>{{organization_name}}</div>
+    <div class="header-title">
+      <h1>{{organization_name}} — operación bajo monitoreo B.U.H.O y auditoría MON-RED</h1>
+      <p class="header-sub">Plantilla maestra A4 para impresión PDF (Bloques A+B+C+D+E): SLA de red, mesa de servicio, seguridad TLS y bitácora SHA-256.</p>
+    </div>
+    <div class="header-meta">
+      <div class="sys-pill">{{product_name}} · Motor MON-RED</div>
+      <div>Período: {{days}} días (7 / 30 / 90)</div>
+      <div>Generado: {{generated_at}}</div>
+      <div>Emitido por: {{generated_by}}</div>
+    </div>
+  </header>
+
+  <div class="meta-strip">
+    <div class="meta-item">
+      <strong>Razón Social / RIF</strong>
+      <span>{{legal_name}} · {{tax_id}}</span>
+    </div>
+    <div class="meta-item">
+      <strong>Sede / Área Filtrada</strong>
+      <span>{{site_name}} · {{department}}</span>
+    </div>
+    <div class="meta-item">
+      <strong>Contacto Corporativo</strong>
+      <span>{{phone}} · {{email}}</span>
+    </div>
+    <div class="meta-item">
+      <strong>Dirección / Web</strong>
+      <span>{{address}}, {{city}} · {{website}}</span>
+    </div>
+  </div>
+
+  <main>
+    <section class="sec-s">
+      <h2>La disponibilidad de flota y la resolución de tickets concentran el desempeño del período</h2>
+      <p class="measure">Este bloque superior consolida los indicadores de red (§1–§2) y mesa de servicio (§9) procesados por <strong>MON-RED</strong> para el rango de <code>{{days}}</code> días, permitiendo validar en una sola vista el cumplimiento de SLA y los focos abiertos.</p>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell accent">
+          <div class="kpi-label">Disponibilidad Flota</div>
+          <div class="kpi-num">{{fleet_sla_pct}}</div>
+          <div class="kpi-var">fleet_sla_pct</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">MTTR Red (min)</div>
+          <div class="kpi-num">{{mttr_minutes}}</div>
+          <div class="kpi-var">mttr_minutes</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Total Equipos</div>
+          <div class="kpi-num">{{total_devices}}</div>
+          <div class="kpi-var">total_devices</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Incidentes Abiertos</div>
+          <div class="kpi-num">{{open_incidents}}</div>
+          <div class="kpi-var">open_incidents</div>
+        </div>
+        <div class="kpi-cell accent">
+          <div class="kpi-label">Hallazgos Seguridad</div>
+          <div class="kpi-num">{{open_findings}}</div>
+          <div class="kpi-var">open_findings</div>
+        </div>
+      </div>
+
+      <div class="fleet-strip">
+        <div class="fleet-item"><strong>online</strong><span>{{online}}</span></div>
+        <div class="fleet-item"><strong>degraded</strong><span>{{degraded}}</span></div>
+        <div class="fleet-item"><strong>offline</strong><span>{{offline}}</span></div>
+        <div class="fleet-item"><strong>unreachable</strong><span>{{unreachable}}</span></div>
+        <div class="fleet-item"><strong>maintenance</strong><span>{{maintenance}}</span></div>
+        <div class="fleet-item"><strong>tickets_open / sla_due</strong><span>{{tickets_open}} / {{tickets_sla_overdue}}</span></div>
+      </div>
+
+      <figure>
+        <div class="fig-title">La plantilla integra indicadores de red y mesa de servicio en una escala unificada</div>
+        <svg viewBox="0 0 680 320" width="100%" role="img" aria-label="Resumen estructural de métricas integradas en el reporte A4">
+          <line x1="180" y1="30" x2="180" y2="270" stroke="#d1d5db" stroke-width="1"/>
+          <line x1="300" y1="30" x2="300" y2="270" stroke="#e5e7eb" stroke-width="1"/>
+          <line x1="420" y1="30" x2="420" y2="270" stroke="#e5e7eb" stroke-width="1"/>
+          <line x1="540" y1="30" x2="540" y2="270" stroke="#e5e7eb" stroke-width="1"/>
+          <line x1="180" y1="270" x2="620" y2="270" stroke="#111827" stroke-width="1.5"/>
+
+          <g class="bar-group"><title>Equipos en línea (online / total_devices)</title>
+            <text x="170" y="64" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">Flota en línea</text>
+            <rect x="180" y="44" width="{{svg_bar_online_w}}" height="28" fill="#059669"/>
+            <text x="570" y="63" font-family="IBM Plex Mono, monospace" font-size="13" fill="#047857">{{online}} / {{total_devices}}</text>
+          </g>
+
+          <g class="bar-group"><title>Incidentes resueltos en período</title>
+            <text x="170" y="118" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">Incidentes cerrados</text>
+            <rect x="180" y="98" width="{{svg_bar_incidents_w}}" height="28" fill="#111827"/>
+            <text x="500" y="117" font-family="IBM Plex Mono, monospace" font-size="13" fill="#111827">{{resolved_in_period}} / {{incidents_in_period}}</text>
+          </g>
+
+          <g class="bar-group"><title>Tickets cerrados dentro de SLA</title>
+            <text x="170" y="172" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">Tickets en SLA</text>
+            <rect x="180" y="152" width="{{svg_bar_tickets_w}}" height="28" fill="#059669"/>
+            <text x="530" y="171" font-family="IBM Plex Mono, monospace" font-size="13" fill="#047857">{{tickets_sla_ok_pct}}</text>
+          </g>
+
+          <g class="bar-group"><title>Certificados TLS por vencer en 45 días o menos</title>
+            <text x="170" y="226" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">TLS por vencer</text>
+            <rect x="180" y="206" width="{{svg_bar_tls_w}}" height="28" fill="#d97706"/>
+            <text x="285" y="225" font-family="IBM Plex Mono, monospace" font-size="13" fill="#92400e">{{tls_expiring_count}}</text>
+          </g>
+
+          <text x="180" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">0%</text>
+          <text x="300" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">25%</text>
+          <text x="420" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">50%</text>
+          <text x="540" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">75%</text>
+          <text x="620" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">100%</text>
+        </svg>
+        <figcaption>Representación de plantilla A4: las barras escalan dinámicamente según los valores procesados por MON-RED en el período {{days}} días.</figcaption>
+      </figure>
+    </section>
+
+    <section class="sec-s">
+      <h2>Mesa de servicio: tickets del período, SLA y evidencias adjuntas</h2>
+      <p class="measure">Mapeo directo del bloque <strong>§9 Mesa de servicio / tickets</strong> para incluir los casos de atención dentro del mismo PDF ejecutivo, con trazabilidad de solicitante, equipo ligado y vencimiento de SLA.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Clave</th>
+              <th>Asunto / Tipo</th>
+              <th>Categoría</th>
+              <th>Prioridad</th>
+              <th>Área / Sede</th>
+              <th>Equipo</th>
+              <th>Solicitante / Asignado</th>
+              <th>Venc. SLA</th>
+              <th>Estado</th>
+              <th class="num">Evid.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{TICKETS_TBODY}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec-s">
+      <h2>Inventario de red, incidentes, hallazgos de seguridad y certificados TLS</h2>
+      <p class="measure">Resumen operativo unificado de los bloques <strong>§3 Inventario</strong>, <strong>§4 Incidentes</strong>, <strong>§5 Hallazgos</strong> y <strong>§6 Certificados TLS (≤ 45 días)</strong> para revisión rápida en formato A4.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código / Equipo</th>
+              <th>Tipo / IP</th>
+              <th>Sede / Área</th>
+              <th>Criticidad</th>
+              <th>Estado</th>
+              <th class="num">Latencia ms</th>
+              <th class="num">Uptime %</th>
+              <th>TLS / Hallazgo Asociado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{DEVICES_TBODY}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec-s">
+      <h2>Bitácora inmutable SHA-256 y acciones remotas</h2>
+      <p class="measure">Registro de cumplimiento (<strong>§7 Sesiones remotas</strong> y <strong>§8 Bitácora SHA-256</strong>) con verificación criptográfica de integridad entre entradas consecutivas.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Usuario</th>
+              <th>Acción</th>
+              <th>Entidad</th>
+              <th>Resumen</th>
+              <th>IP Cliente</th>
+              <th>Hash SHA-256 (entry_hash / prev_hash)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{AUDIT_TBODY}}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sig-grid">
+        <div class="sig-box">
+          <strong>{{generated_by}}</strong>
+          <span>Emitido por · Responsable de Reporte</span>
+        </div>
+        <div class="sig-box">
+          <strong>Administración de Red / TI</strong>
+          <span>Revisión Técnica B.U.H.O</span>
+        </div>
+        <div class="sig-box">
+          <strong>Gerencia · {{organization_name}}</strong>
+          <span>Aprobación Ejecutiva y Sello</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="doc-footer">
+    <span>{{report_footer}}</span>
+    <span>Powered by MON-RED</span>
+  </footer>
+</body>
+</html>

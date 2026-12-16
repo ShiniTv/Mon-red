@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
-
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct AuditLogEntry {
     pub id: i64,
@@ -309,66 +308,42 @@ pub async fn export_inventory_csv(
 ) -> AppResult<impl IntoResponse> {
     let _ = user.require_permission("audit.view")?;
 
-    #[derive(sqlx::FromRow)]
-    struct Row {
-        asset_tag: Option<String>,
-        display_name: String,
-        hostname: String,
-        device_type: String,
-        ip_address: String,
-        mac_address: Option<String>,
-        vendor: Option<String>,
-        os_info: Option<String>,
-        site_name: Option<String>,
-        department: Option<String>,
-        location: Option<String>,
-        assigned_user: Option<String>,
-        criticality: String,
-        status: String,
-        last_latency_ms: Option<f64>,
-        last_packet_loss_pct: Option<f64>,
-        last_seen_at: Option<String>,
-        teamviewer_id: Option<String>,
-        anydesk_id: Option<String>,
-        rustdesk_id: Option<String>,
-    }
-
-    let rows = sqlx::query_as::<_, Row>(
+    let date_modifier = "-30 days";
+    let rows = sqlx::query_as::<_, ReportDeviceRow>(
         r#"
-        SELECT d.asset_tag, d.display_name, d.hostname, d.device_type, d.ip_address,
-               d.mac_address, d.vendor, d.os_info, d.site_name, d.department, d.location, d.assigned_user,
-               d.criticality, d.status, d.last_latency_ms, d.last_packet_loss_pct, d.last_seen_at,
-               r.teamviewer_id, r.anydesk_id, r.rustdesk_id
+        SELECT d.id, d.asset_tag, d.display_name, d.hostname, d.device_type,
+               d.ip_address, d.site_name, d.department, d.assigned_user, d.criticality,
+               d.status, d.last_latency_ms,
+               (
+                 SELECT CASE WHEN SUM(checks_total) > 0
+                        THEN ROUND(100.0 * SUM(checks_ok + checks_degraded) / SUM(checks_total), 2)
+                        ELSE NULL END
+                 FROM daily_uptime_stats s
+                 WHERE s.device_id = d.id
+                   AND s.stat_date >= date('now', ?1)
+               ) as uptime_30d_pct
         FROM devices d
-        LEFT JOIN device_remote_access r ON r.device_id = d.id
         ORDER BY d.device_type, d.display_name
         "#,
     )
+    .bind(date_modifier)
     .fetch_all(&state.pool)
     .await?;
 
     let mut wtr = csv::Writer::from_writer(vec![]);
     wtr.write_record([
-        "Codigo_Activo",
-        "Nombre",
-        "Hostname",
-        "Tipo",
-        "IP",
-        "MAC",
-        "Fabricante",
-        "Sistema_Operativo",
-        "Sede",
-        "Departamento",
-        "Ubicacion",
-        "Usuario_Asignado",
-        "Criticidad",
-        "Estado",
-        "Latencia_ms",
-        "Perdida_Paquetes_Pct",
-        "Ultima_Conexion",
-        "TeamViewer_ID",
-        "AnyDesk_ID",
-        "RustDesk_ID",
+        "asset_tag",
+        "display_name",
+        "hostname",
+        "device_type",
+        "ip_address",
+        "site_name",
+        "department",
+        "assigned_user",
+        "criticality",
+        "status",
+        "last_latency_ms",
+        "uptime_30d_pct",
     ])
     .map_err(|e| AppError::Internal(e.to_string()))?;
 
@@ -379,21 +354,13 @@ pub async fn export_inventory_csv(
             r.hostname,
             r.device_type,
             r.ip_address,
-            r.mac_address.unwrap_or_default(),
-            r.vendor.unwrap_or_default(),
-            r.os_info.unwrap_or_default(),
             r.site_name.unwrap_or_default(),
             r.department.unwrap_or_default(),
-            r.location.unwrap_or_default(),
             r.assigned_user.unwrap_or_default(),
             r.criticality,
             r.status,
             r.last_latency_ms.map(|v| format!("{:.1}", v)).unwrap_or_default(),
-            r.last_packet_loss_pct.map(|v| format!("{:.0}", v)).unwrap_or_default(),
-            r.last_seen_at.unwrap_or_default(),
-            r.teamviewer_id.unwrap_or_default(),
-            r.anydesk_id.unwrap_or_default(),
-            r.rustdesk_id.unwrap_or_default(),
+            r.uptime_30d_pct.map(|v| format!("{:.2}", v)).unwrap_or_default(),
         ])
         .map_err(|e| AppError::Internal(e.to_string()))?;
     }
@@ -416,7 +383,7 @@ pub async fn export_inventory_csv(
     .await?;
 
     let filename = format!(
-        "attachment; filename=\"mon-red-inventario-{}.csv\"",
+        "attachment; filename=\"buho-inventario-{}.csv\"",
         Utc::now().format("%Y%m%d-%H%M")
     );
 
@@ -451,31 +418,35 @@ pub async fn export_audit_csv(
 
     let mut wtr = csv::Writer::from_writer(vec![]);
     wtr.write_record([
-        "ID",
-        "Fecha_UTC",
-        "Usuario",
-        "Accion",
-        "Entidad",
-        "Entidad_ID",
-        "Resumen",
-        "IP_Cliente",
-        "Hash_SHA256",
-        "Detalle_JSON",
+        "actor_username",
+        "action",
+        "entity_type",
+        "entity_id",
+        "summary",
+        "metadata_json",
+        "before_json",
+        "after_json",
+        "client_ip",
+        "created_at",
+        "entry_hash",
+        "prev_hash",
     ])
     .map_err(|e| AppError::Internal(e.to_string()))?;
 
     for r in rows {
         wtr.write_record([
-            r.id.to_string(),
-            r.created_at,
             r.actor_username,
             r.action,
             r.entity_type,
             r.entity_id.unwrap_or_default(),
             r.summary,
-            r.client_ip.unwrap_or_default(),
-            r.entry_hash.unwrap_or_default(),
             r.metadata_json.unwrap_or_default(),
+            r.before_json.unwrap_or_default(),
+            r.after_json.unwrap_or_default(),
+            r.client_ip.unwrap_or_default(),
+            r.created_at,
+            r.entry_hash.unwrap_or_default(),
+            r.prev_hash.unwrap_or_default(),
         ])
         .map_err(|e| AppError::Internal(e.to_string()))?;
     }
@@ -485,7 +456,7 @@ pub async fn export_audit_csv(
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
     let filename = format!(
-        "attachment; filename=\"mon-red-auditoria-{}.csv\"",
+        "attachment; filename=\"buho-bitacora-{}.csv\"",
         Utc::now().format("%Y%m%d-%H%M")
     );
 
@@ -887,9 +858,40 @@ pub async fn export_executive_xlsx(
         let _ = cover.write_string(7, 1, &report.company.report_footer);
     }
 
-    // Hoja: Inventario y SLA
+    // KPIs
+    let kpi = wb.add_worksheet();
+    let _ = kpi.set_name("KPIs");
+    let kpi_rows: [(&str, String); 12] = [
+        ("Disponibilidad flota (%)", fmt_opt_f64(report.sla_metrics.fleet_sla_pct, 2)),
+        ("MTTR red (min)", fmt_opt_f64(report.sla_metrics.mttr_minutes, 1)),
+        ("Total equipos", report.totals.total_devices.to_string()),
+        ("Equipos online", report.totals.online.to_string()),
+        ("Equipos degradados", report.totals.degraded.to_string()),
+        ("Equipos offline", report.totals.offline.to_string()),
+        ("Incidentes abiertos", report.totals.open_incidents.to_string()),
+        ("Hallazgos seguridad abiertos", report.totals.open_findings.to_string()),
+        (
+            "Incidentes en período",
+            report.sla_metrics.incidents_in_period.to_string(),
+        ),
+        (
+            "Incidentes resueltos en período",
+            report.sla_metrics.resolved_in_period.to_string(),
+        ),
+        ("Certs TLS ≤45d", report.expiring_certs.len().to_string()),
+        ("Período (días)", report.period_days.to_string()),
+    ];
+    let _ = kpi.write_string_with_format(0, 0, "Métrica", &header_fmt);
+    let _ = kpi.write_string_with_format(0, 1, "Valor", &header_fmt);
+    for (idx, (label, value)) in kpi_rows.iter().enumerate() {
+        let r = (idx + 1) as u32;
+        let _ = kpi.write_string(r, 0, *label);
+        let _ = kpi.write_string(r, 1, value);
+    }
+
+    // Hoja: Inventario
     let ws1 = wb.add_worksheet();
-    let _ = ws1.set_name("Inventario y SLA");
+    let _ = ws1.set_name("Inventario");
     let cols1 = [
         "Código",
         "Equipo",
@@ -945,9 +947,9 @@ pub async fn export_executive_xlsx(
         let _ = ws2.write_string(r, 6, inc.resolved_at.as_deref().unwrap_or(""));
     }
 
-    // Hoja 3: Hallazgos Seguridad
+    // Hoja: Seguridad
     let ws3 = wb.add_worksheet();
-    let _ = ws3.set_name("Auditoria Seguridad");
+    let _ = ws3.set_name("Seguridad");
     let cols3 = ["Tipo", "Severidad", "IP", "MAC", "Hostname", "Resumen", "Estado", "Detectado UTC"];
     for (c, title) in cols3.iter().enumerate() {
         let _ = ws3.write_string_with_format(0, c as u16, *title, &header_fmt);
@@ -964,20 +966,50 @@ pub async fn export_executive_xlsx(
         let _ = ws3.write_string(r, 7, &f.detected_at);
     }
 
-    // Hoja 4: Accesos Remotos
+    // Hoja: Bitácora
+    let date_modifier = format!("-{} days", report.period_days);
+    let bitacora_rows = sqlx::query_as::<_, AuditLogEntry>(
+        r#"
+        SELECT id, actor_user_id, actor_username, action, entity_type, entity_id,
+               summary, metadata_json, before_json, after_json, client_ip,
+               prev_hash, entry_hash, created_at
+        FROM audit_logs
+        WHERE created_at >= datetime('now', ?1)
+        ORDER BY id DESC
+        LIMIT 200
+        "#,
+    )
+    .bind(&date_modifier)
+    .fetch_all(&state.pool)
+    .await?;
+
     let ws4 = wb.add_worksheet();
-    let _ = ws4.set_name("Accesos Remotos");
-    let cols4 = ["Fecha UTC", "Usuario", "Acción", "IP Cliente", "Detalle"];
+    let _ = ws4.set_name("Bitácora");
+    let cols4 = [
+        "Fecha UTC",
+        "Usuario",
+        "Acción",
+        "Entidad",
+        "Entidad ID",
+        "Resumen",
+        "IP Cliente",
+        "Hash entrada",
+        "Hash previo",
+    ];
     for (c, title) in cols4.iter().enumerate() {
         let _ = ws4.write_string_with_format(0, c as u16, *title, &header_fmt);
     }
-    for (idx, s) in report.recent_remote_sessions.iter().enumerate() {
+    for (idx, s) in bitacora_rows.iter().enumerate() {
         let r = (idx + 1) as u32;
         let _ = ws4.write_string(r, 0, &s.created_at);
         let _ = ws4.write_string(r, 1, &s.actor_username);
         let _ = ws4.write_string(r, 2, &s.action);
-        let _ = ws4.write_string(r, 3, s.client_ip.as_deref().unwrap_or(""));
-        let _ = ws4.write_string(r, 4, &s.summary);
+        let _ = ws4.write_string(r, 3, &s.entity_type);
+        let _ = ws4.write_string(r, 4, s.entity_id.as_deref().unwrap_or(""));
+        let _ = ws4.write_string(r, 5, &s.summary);
+        let _ = ws4.write_string(r, 6, s.client_ip.as_deref().unwrap_or(""));
+        let _ = ws4.write_string(r, 7, s.entry_hash.as_deref().unwrap_or(""));
+        let _ = ws4.write_string(r, 8, s.prev_hash.as_deref().unwrap_or(""));
     }
 
     let bytes = wb
@@ -1011,6 +1043,428 @@ pub async fn export_executive_xlsx(
             (header::CONTENT_DISPOSITION, filename),
         ],
         bytes,
+    ))
+}
+
+fn html_escape(raw: &str) -> String {
+    raw.chars()
+        .map(|c| match c {
+            '&' => "&amp;".into(),
+            '<' => "&lt;".into(),
+            '>' => "&gt;".into(),
+            '"' => "&quot;".into(),
+            '\'' => "&#39;".into(),
+            _ => c.to_string(),
+        })
+        .collect()
+}
+
+fn dash_if_empty(s: &str) -> String {
+    if s.trim().is_empty() {
+        "—".to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+fn fmt_opt_f64(v: Option<f64>, digits: usize) -> String {
+    v.map(|n| format!("{:.*}", digits, n))
+        .unwrap_or_else(|| "—".to_string())
+}
+
+fn fmt_opt_pct(v: Option<f64>) -> String {
+    v.map(|n| format!("{:.1}%", n))
+        .unwrap_or_else(|| "—".to_string())
+}
+
+fn load_executive_html_template() -> AppResult<String> {
+    // Embebida en el binario para que dist/ no dependa de carpeta externa.
+    Ok(include_str!("../../report_templates/executive-a4.html").to_string())
+}
+
+fn template_replace(mut html: String, key: &str, value: &str) -> String {
+    let needle = format!("{{{{{}}}}}", key);
+    html = html.replace(&needle, &html_escape(value));
+    html
+}
+
+fn svg_bar_width(numerator: f64, denominator: f64, max_px: f64) -> f64 {
+    if denominator <= 0.0 || numerator <= 0.0 {
+        return 8.0;
+    }
+    let ratio = (numerator / denominator).clamp(0.0, 1.0);
+    (ratio * max_px).max(8.0)
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct ReportTicketRow {
+    issue_key: String,
+    title: String,
+    service_type: String,
+    category: Option<String>,
+    priority: String,
+    department: Option<String>,
+    location_text: Option<String>,
+    device_name: String,
+    requester_name: Option<String>,
+    assigned_to_name: String,
+    sla_due_at: Option<String>,
+    status: String,
+    media_count: i64,
+}
+
+async fn ticket_metrics_for_html(
+    pool: &SqlitePool,
+    date_modifier: &str,
+) -> AppResult<(i64, i64, String)> {
+    let (tickets_open,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM service_records WHERE status IN ('open', 'in_progress', 'scheduled')",
+    )
+    .fetch_one(pool)
+    .await?;
+
+    let (tickets_sla_overdue,): (i64,) = sqlx::query_as(
+        r#"
+        SELECT COUNT(*) FROM service_records
+        WHERE status IN ('open', 'in_progress', 'scheduled')
+          AND sla_due_at IS NOT NULL AND sla_due_at < datetime('now')
+        "#,
+    )
+    .fetch_one(pool)
+    .await?;
+
+    #[derive(sqlx::FromRow)]
+    struct SlaRow {
+        closed_total: i64,
+        sla_ok: Option<i64>,
+    }
+    let sla_row = sqlx::query_as::<_, SlaRow>(
+        r#"
+        SELECT COUNT(*) AS closed_total,
+               SUM(CASE WHEN sla_due_at IS NULL OR closed_at <= sla_due_at THEN 1 ELSE 0 END) AS sla_ok
+        FROM service_records
+        WHERE status = 'closed' AND closed_at >= datetime('now', ?1)
+        "#,
+    )
+    .bind(date_modifier)
+    .fetch_one(pool)
+    .await?;
+
+    let tickets_sla_ok_pct = if sla_row.closed_total > 0 {
+        let ok = sla_row.sla_ok.unwrap_or(0);
+        let pct = 100.0 * ok as f64 / sla_row.closed_total as f64;
+        format!("{:.0}%", pct.round())
+    } else {
+        "—".to_string()
+    };
+
+    Ok((tickets_open, tickets_sla_overdue, tickets_sla_ok_pct))
+}
+
+fn render_tickets_tbody(rows: &[ReportTicketRow]) -> String {
+    if rows.is_empty() {
+        return r#"<tr><td colspan="10">— Sin tickets en el período —</td></tr>"#.to_string();
+    }
+    rows.iter()
+        .map(|t| {
+            let dept_loc = format!(
+                "{} / {}",
+                t.department.as_deref().unwrap_or("—"),
+                t.location_text.as_deref().unwrap_or("—")
+            );
+            let people = format!(
+                "{} → {}",
+                t.requester_name.as_deref().unwrap_or("—"),
+                dash_if_empty(&t.assigned_to_name)
+            );
+            format!(
+                r#"<tr>
+              <td class="mono">{}</td>
+              <td>{} ({})</td>
+              <td>{}</td>
+              <td>{}</td>
+              <td>{}</td>
+              <td>{}</td>
+              <td>{}</td>
+              <td class="num">{}</td>
+              <td>{}</td>
+              <td class="num">{}</td>
+            </tr>"#,
+                html_escape(&t.issue_key),
+                html_escape(&t.title),
+                html_escape(&t.service_type),
+                html_escape(t.category.as_deref().unwrap_or("—")),
+                html_escape(&t.priority),
+                html_escape(&dept_loc),
+                html_escape(&dash_if_empty(&t.device_name)),
+                html_escape(&people),
+                html_escape(t.sla_due_at.as_deref().unwrap_or("—")),
+                html_escape(&t.status),
+                t.media_count,
+            )
+        })
+        .collect()
+}
+
+fn render_devices_tbody(
+    devices: &[ReportDeviceRow],
+    certs: &[ExpiringCertRow],
+    findings: &[SecurityFindingRow],
+) -> String {
+    if devices.is_empty() {
+        return r#"<tr><td colspan="8">— Sin equipos —</td></tr>"#.to_string();
+    }
+    let limit = devices.len().min(40);
+    (0..limit)
+        .map(|i| {
+            let d = &devices[i];
+            let tls = certs
+                .iter()
+                .find(|c| c.device_name == d.display_name)
+                .map(|c| {
+                    format!(
+                        "TLS {} / {}d ({})",
+                        c.service_name,
+                        c.ssl_days_remaining
+                            .map(|n| n.to_string())
+                            .unwrap_or_else(|| "—".into()),
+                        c.ssl_expires_at.as_deref().unwrap_or("—")
+                    )
+                })
+                .or_else(|| {
+                    findings
+                        .iter()
+                        .find(|f| {
+                            f.hostname.as_deref() == Some(d.hostname.as_str())
+                                || f.ip_address == d.ip_address
+                        })
+                        .map(|f| format!("{} / —", f.finding_type))
+                })
+                .unwrap_or_else(|| "—".to_string());
+            format!(
+                r#"<tr>
+              <td><span class="mono">{}</span> · {}</td>
+              <td>{} · {}</td>
+              <td>{} / {}</td>
+              <td>{}</td>
+              <td>{}</td>
+              <td class="num">{}</td>
+              <td class="num">{}</td>
+              <td>{}</td>
+            </tr>"#,
+                html_escape(d.asset_tag.as_deref().unwrap_or("—")),
+                html_escape(&d.display_name),
+                html_escape(&d.device_type),
+                html_escape(&d.ip_address),
+                html_escape(d.site_name.as_deref().unwrap_or("—")),
+                html_escape(d.department.as_deref().unwrap_or("—")),
+                html_escape(&d.criticality),
+                html_escape(&d.status),
+                fmt_opt_f64(d.last_latency_ms, 1),
+                fmt_opt_f64(d.uptime_30d_pct, 2),
+                html_escape(&tls),
+            )
+        })
+        .collect()
+}
+
+fn render_audit_tbody(entries: &[AuditLogEntry]) -> String {
+    if entries.is_empty() {
+        return r#"<tr><td colspan="7">— Sin entradas —</td></tr>"#.to_string();
+    }
+    entries
+        .iter()
+        .map(|e| {
+            let entity = format!(
+                "{} · {}",
+                e.entity_type,
+                e.entity_id.as_deref().unwrap_or("—")
+            );
+            let hashes = format!(
+                "{} / {}",
+                e.entry_hash.as_deref().unwrap_or("—"),
+                e.prev_hash.as_deref().unwrap_or("—")
+            );
+            format!(
+                r#"<tr>
+              <td class="num">{}</td>
+              <td>{}</td>
+              <td class="mono">{}</td>
+              <td>{}</td>
+              <td>{}</td>
+              <td class="num">{}</td>
+              <td class="mono">{}</td>
+            </tr>"#,
+                html_escape(&e.created_at),
+                html_escape(&e.actor_username),
+                html_escape(&e.action),
+                html_escape(&entity),
+                html_escape(&e.summary),
+                html_escape(e.client_ip.as_deref().unwrap_or("—")),
+                html_escape(&hashes),
+            )
+        })
+        .collect()
+}
+
+pub async fn export_executive_html(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(q): Query<ReportQuery>,
+    crate::auth::ClientIp(ip): crate::auth::ClientIp,
+) -> AppResult<impl IntoResponse> {
+    let _ = user.require_permission("audit.view")?;
+    let days = q.days.unwrap_or(30);
+    let report = build_executive_report(
+        &state,
+        &user.full_name,
+        days,
+        q.department.as_deref(),
+        q.site_name.as_deref(),
+    )
+    .await?;
+
+    let date_modifier = format!("-{} days", report.period_days);
+
+    let tickets = sqlx::query_as::<_, ReportTicketRow>(
+        r#"
+        SELECT COALESCE(sr.issue_key, '') AS issue_key, sr.title, sr.service_type,
+               sr.category, sr.priority, sr.department, sr.location_text,
+               COALESCE(d.display_name, d.hostname, '') AS device_name,
+               sr.requester_name,
+               COALESCE(au.full_name, '') AS assigned_to_name,
+               sr.sla_due_at, sr.status,
+               (SELECT COUNT(*) FROM service_media sm WHERE sm.service_record_id = sr.id) AS media_count
+        FROM service_records sr
+        LEFT JOIN devices d ON d.id = sr.device_id
+        LEFT JOIN users au ON au.id = sr.assigned_to_user_id
+        WHERE sr.created_at >= datetime('now', ?1)
+        ORDER BY sr.created_at DESC
+        LIMIT 40
+        "#,
+    )
+    .bind(&date_modifier)
+    .fetch_all(&state.pool)
+    .await?;
+
+    let (tickets_open, tickets_sla_overdue, tickets_sla_ok_pct) =
+        ticket_metrics_for_html(&state.pool, &date_modifier).await?;
+
+    let audit_period = sqlx::query_as::<_, AuditLogEntry>(
+        r#"
+        SELECT id, actor_user_id, actor_username, action, entity_type, entity_id,
+               summary, metadata_json, before_json, after_json, client_ip,
+               prev_hash, entry_hash, created_at
+        FROM audit_logs
+        WHERE created_at >= datetime('now', ?1)
+        ORDER BY id DESC
+        LIMIT 40
+        "#,
+    )
+    .bind(&date_modifier)
+    .fetch_all(&state.pool)
+    .await?;
+
+    let mut html = load_executive_html_template()?;
+
+    let filter_site = q.site_name.as_deref().unwrap_or("—");
+    let filter_dept = q.department.as_deref().unwrap_or("—");
+
+    let tickets_tbody = render_tickets_tbody(&tickets);
+    let devices_tbody =
+        render_devices_tbody(&report.devices, &report.expiring_certs, &report.security_findings);
+    let audit_tbody = render_audit_tbody(&audit_period);
+
+    html = html.replace("{{TICKETS_TBODY}}", &tickets_tbody);
+    html = html.replace("{{DEVICES_TBODY}}", &devices_tbody);
+    html = html.replace("{{AUDIT_TBODY}}", &audit_tbody);
+
+    let bar_online = svg_bar_width(
+        report.totals.online as f64,
+        report.totals.total_devices as f64,
+        440.0,
+    );
+    let bar_incidents = svg_bar_width(
+        report.sla_metrics.resolved_in_period as f64,
+        report.sla_metrics.incidents_in_period.max(1) as f64,
+        440.0,
+    );
+    let bar_tls = svg_bar_width(report.expiring_certs.len() as f64, 10.0, 440.0);
+    let bar_tickets = if tickets_sla_ok_pct == "—" {
+        40.0
+    } else {
+        tickets_sla_ok_pct
+            .trim_end_matches('%')
+            .parse::<f64>()
+            .map(|p| svg_bar_width(p, 100.0, 440.0))
+            .unwrap_or(40.0)
+    };
+
+    let pairs: Vec<(&str, String)> = vec![
+        ("organization_name", report.organization_name.clone()),
+        ("product_name", report.company.product_name.clone()),
+        ("days", report.period_days.to_string()),
+        ("generated_at", report.generated_at.clone()),
+        ("generated_by", report.generated_by.clone()),
+        ("legal_name", dash_if_empty(&report.company.legal_name)),
+        ("tax_id", dash_if_empty(&report.company.tax_id)),
+        ("site_name", filter_site.to_string()),
+        ("department", filter_dept.to_string()),
+        ("phone", dash_if_empty(&report.company.phone)),
+        ("email", dash_if_empty(&report.company.email)),
+        ("address", dash_if_empty(&report.company.address)),
+        ("city", dash_if_empty(&report.company.city)),
+        ("website", dash_if_empty(&report.company.website)),
+        ("fleet_sla_pct", fmt_opt_pct(report.sla_metrics.fleet_sla_pct)),
+        ("mttr_minutes", fmt_opt_f64(report.sla_metrics.mttr_minutes, 1)),
+        ("total_devices", report.totals.total_devices.to_string()),
+        ("open_incidents", report.totals.open_incidents.to_string()),
+        ("open_findings", report.totals.open_findings.to_string()),
+        ("online", report.totals.online.to_string()),
+        ("degraded", report.totals.degraded.to_string()),
+        ("offline", report.totals.offline.to_string()),
+        ("unreachable", report.totals.unreachable.to_string()),
+        ("maintenance", report.totals.maintenance.to_string()),
+        ("tickets_open", tickets_open.to_string()),
+        ("tickets_sla_overdue", tickets_sla_overdue.to_string()),
+        ("resolved_in_period", report.sla_metrics.resolved_in_period.to_string()),
+        ("incidents_in_period", report.sla_metrics.incidents_in_period.to_string()),
+        ("tickets_sla_ok_pct", tickets_sla_ok_pct),
+        (
+            "tls_expiring_count",
+            report.expiring_certs.len().to_string(),
+        ),
+        (
+            "report_footer",
+            dash_if_empty(&report.company.report_footer),
+        ),
+        ("svg_bar_online_w", format!("{:.0}", bar_online)),
+        ("svg_bar_incidents_w", format!("{:.0}", bar_incidents)),
+        ("svg_bar_tickets_w", format!("{:.0}", bar_tickets)),
+        ("svg_bar_tls_w", format!("{:.0}", bar_tls)),
+    ];
+
+    for (key, value) in pairs {
+        html = template_replace(html, key, &value);
+    }
+
+    record_audit(
+        &state.pool,
+        Some(&user.id),
+        &user.username,
+        "report.export_executive_html",
+        "report",
+        None,
+        &format!("Exportó reporte ejecutivo HTML ({} días)", report.period_days),
+        Some(json!({ "days": report.period_days })),
+        ip.as_deref(),
+    )
+    .await?;
+
+    Ok((
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8".to_string())],
+        html,
     ))
 }
 

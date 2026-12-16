@@ -4,9 +4,9 @@ Documento de referencia para armar un **modelo/plantilla de reporte**.
 
 | Capa | Nombre |
 |------|--------|
-| **Motor / vendor** | **MON-RED** (binario, licencias, rutas técnicas) |
-| **Nombre del sistema (instalación)** | Configurable en **Configuración → Empresa** (ej. **B.U.H.O** para Grupo San Juan) |
-| **Cliente / empresa** | Perfil Empresa + “Licenciado a” del `.lic` |
+| **Motor / vendor** | **MON-RED** (binario, rutas técnicas) |
+| **Nombre del sistema (instalación)** | Configurable en **Configuración → Empresa** (ej. **B.U.H.O**) |
+| **Cliente / empresa** | Perfil Empresa (razón social, RIF, marca, pie de informe) |
 
 ---
 
@@ -17,7 +17,7 @@ Plataforma **on‑premise** (Windows, SQLite, puerto 8440) que une en un solo pr
 1. **Monitoreo y auditoría de red** (NOC / inventario / incidentes / SLA)  
 2. **Mesa de servicio** (tickets / portal de empleados)  
 3. **Seguridad de red básica** (escáner, hallazgos, syslog)  
-4. **Gobierno** (usuarios, roles, bitácora, respaldos, licencia, marca empresa)
+4. **Gobierno** (usuarios, roles, bitácora, respaldos, marca empresa)
 
 Despliegue típico: un PC servidor en LAN/VPN; el resto entra por navegador.
 
@@ -27,7 +27,7 @@ Despliegue típico: un PC servidor en LAN/VPN; el resto entra por navegador.
 
 | Rol práctico | Qué hace |
 |--------------|----------|
-| **Admin** | Usuarios, roles, umbrales, SNMP, subredes, Empresa, Licencia, respaldos, canales de alerta |
+| **Admin** | Usuarios, roles, umbrales, SNMP, subredes, Empresa, respaldos, canales de alerta |
 | **Operador / técnico de red** | Equipos, NOC, incidentes, escáner, syslog, diagnóstico, remoto, informes |
 | **Técnico de tickets** | Cola de mesa de servicio, asignar, evidencias, cerrar |
 | **Reportero (empleado)** | Solo portal público/PIN: abrir y comentar tickets (no ve el panel de red) |
@@ -124,7 +124,7 @@ Despliegue típico: un PC servidor en LAN/VPN; el resto entra por navegador.
 ### 4.13 Sistema (configuración)
 - Instancia: salud, preflight, respaldo cifrado, disco, prune.
 - **Empresa**: **nombre del sistema** (p. ej. B.U.H.O), nombre comercial, razón social, RIF, dirección, ciudad, teléfono, correo, web, pie de informe, **logo empresa** + **logo sistema** (reemplaza MON-RED).
-- **Licencia**: `.lic` firmada (features, seats, vencimiento).
+- ~~Licencia~~: retirada del producto operativo (sin `.lic` ni bloqueo por seats).
 - Umbrales / SLA.
 - Perfiles SNMP.
 - Subredes del escáner.
@@ -135,7 +135,7 @@ Despliegue típico: un PC servidor en LAN/VPN; el resto entra por navegador.
 
 ### 4.14 Otros modos
 - **Widget** de estado de red (ventana compacta / TV).
-- **Panel local** (`?mode=control`): arranque, migraciones, import licencia, apagar (loopback).
+- **Panel local** (`?mode=control`): arranque, migraciones, apagar (loopback).
 - **Tray** Windows: abrir panel, autostart, preflight, salir.
 
 ---
@@ -156,7 +156,7 @@ Fuente API: `GET /api/reports/executive?days=N`
 | **Certificados SSL** | device, service, target, days_remaining, expires_at, subject |
 | **Remotos** | actor, summary, created_at (desde bitácora) |
 
-Productos de salida actuales: impresión HTML, `.xlsx`, CSV inventario, CSV audit.
+Productos de salida actuales: `GET /api/reports/executive.html` (imprimir/PDF), `.xlsx`, CSV inventario BUHO, CSV bitácora BUHO.
 
 ---
 
@@ -166,7 +166,7 @@ Productos de salida actuales: impresión HTML, `.xlsx`, CSV inventario, CSV audi
 |--------|-----------|
 | CSV inventario | Flota de equipos |
 | CSV bitácora | Eventos de auditoría |
-| XLSX ejecutivo | Portada + hojas (inventario/SLA, etc.) |
+| XLSX ejecutivo | Portada, KPIs, Inventario, Incidentes, Seguridad, Bitácora |
 | ZIP incidente | Paquete forense de un incidente |
 | Reportes programados | Resumen por email/canal (ejecutivo / seguridad / remotos) |
 
@@ -185,7 +185,7 @@ Usa esto como menú al diseñar tu plantilla (puedes hacer **uno solo** o una fa
 | **E. Cumplimiento / bitácora** | Cadena SHA-256, accesos remotos, cambios críticos | Auditoría interna |
 | **F. Turno / handoff** | Quién entrega, incidentes abiertos, tickets pendientes | Operadores de turno |
 
-Hoy el PDF “Imprimir” está centrado en **A+B+C** (ejecutivo actual). Tickets (D) aún no van en ese mismo PDF.
+El PDF “Imprimir” (`executive.html`) integra **A+B+C+D+E** (KPIs, inventario/TLS, tickets del período, bitácora SHA-256).
 
 ---
 
@@ -196,7 +196,7 @@ Hoy el PDF “Imprimir” está centrado en **A+B+C** (ejecutivo actual). Ticket
 | Logo cliente | Configuración → Empresa (o mark por defecto si no hay logo) |
 | Nombre del sistema | Empresa (`product_name`, ej. B.U.H.O) |
 | Nombre en informes | Empresa (`name`) |
-| Licenciado a | Licencia `.lic` (`org_name`) — informativo |
+| ~~Licenciado a~~ | Retirado — usar solo datos de Empresa |
 | RIF / razón social / dirección / tel / mail / web / pie | Empresa |
 | Motor | MON-RED (siempre) |
 | Sistema en cabecera | `product_name` de Empresa |
