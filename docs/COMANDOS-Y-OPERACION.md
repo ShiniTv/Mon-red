@@ -41,6 +41,21 @@ Doble clic: `Iniciar-MON-RED.cmd` · `Detener-MON-RED.cmd` · `Limpiar-caches-MO
 
 **clean-install** (carpeta liviana + sistema de cero): borra `build\`, `node_modules`, `dist\data` y `archive-pre-reset-*` **sin** copiar archive. Conserva exe/toml + codigo. Luego: `ops.ps1 build` → `ops.ps1 run` → setup admin en localhost.
 
+---
+
+## Agente de telemetría (en el PC monitoreado)
+
+Guía completa: [AGENTE-TELEMETRIA.md](AGENTE-TELEMETRIA.md) · visual: [guia-telemetria.html](guia-telemetria.html).
+
+```powershell
+# 1) En el panel: equipo → Generar token agente (copia el comando)
+# 2) En el PC remoto, con dist\mon-red-agent.exe:
+cd C:\Tools
+.\mon-red-agent.exe --server http://IP-SERVIDOR:8440 --token mra_… --interval 15
+```
+
+El intervalo fino se ajusta en **editar equipo → Intervalo agente**; el agente lo toma en la siguiente telemetría.
+
 
 Equivalente binario (desde `dist\`):
 

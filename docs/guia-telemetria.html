@@ -766,7 +766,7 @@
               <div class="ui-mock-body">
                 Se creará un secreto para que el agente envíe métricas de este equipo.
                 <div class="token-box">
-                  mon-red-agent.exe --server http://10.10.1.10:8440 --token mra_8f3c…a91
+                  mon-red-agent.exe --server http://10.10.1.10:8440 --token mra_8f3c…a91 --interval 15
                 </div>
               </div>
             </div>
@@ -785,7 +785,8 @@
           <ul class="bullets">
             <li><span class="dot"></span>Usa la IP del servidor MON-RED (no localhost si es otro PC)</li>
             <li><span class="dot"></span>Puerto por defecto: <strong>8440</strong></li>
-            <li><span class="dot"></span>Cada ~30 s envía CPU, RAM y disco</li>
+            <li><span class="dot"></span>Opcional <code style="color:var(--accent)">--interval 15</code>; luego manda el valor del panel (editar equipo)</li>
+            <li><span class="dot"></span>Detalle copy-paste: <code style="color:var(--muted)">docs/AGENTE-TELEMETRIA.md</code></li>
           </ul>
         </div>
         <div class="visual">
@@ -797,9 +798,9 @@
               </div>
               <div class="terminal-body">
                 <div class="type-line dim">PS C:\Tools&gt;</div>
-                <div class="type-line"><span class="cmd">.\mon-red-agent.exe --server http://10.10.1.10:8440 --token mra_…</span></div>
+                <div class="type-line"><span class="cmd">.\mon-red-agent.exe --server http://10.10.1.10:8440 --token mra_… --interval 15</span></div>
                 <div class="type-line ok">[ok] telemetría enviada · cpu 12% · mem 48% · disk 61%</div>
-                <div class="type-line dim">siguiente envío en 30s… <span class="cursor"></span></div>
+                <div class="type-line dim">siguiente envío en 15s… <span class="cursor"></span></div>
               </div>
             </div>
           </div>
@@ -881,7 +882,7 @@
           <h2>De la máquina al panel</h2>
           <p class="lead">Agente empuja (push). SNMP es preguntado (pull). Ambos alimentan el mismo drawer.</p>
           <ul class="bullets">
-            <li><span class="dot"></span>Agente → POST /api/agent/telemetry cada 30s</li>
+            <li><span class="dot"></span>Agente → POST /api/agent/telemetry (intervalo por equipo, tip. 15–30s)</li>
             <li><span class="dot snmp"></span>SNMP → MON-RED consulta cada ~120s</li>
             <li><span class="dot"></span>Resultado: gráficas + alertas por umbrales</li>
           </ul>

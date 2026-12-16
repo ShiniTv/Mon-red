@@ -14,6 +14,7 @@ Documentación **segmentada** por tema. Empieza por la fila que necesites; no ha
 | **Limpiar basura / liberar GB** | [LIMPIEZA-DISCO.md](LIMPIEZA-DISCO.md) |
 | **Entrar a la base de datos y ver tablas** | [BASE-DE-DATOS.md](BASE-DE-DATOS.md) |
 | Portal PIN + usuarios | [PORTAL-PUBLICO-Y-USUARIOS.md](PORTAL-PUBLICO-Y-USUARIOS.md) |
+| **Agente CPU/RAM (PowerShell)** | [AGENTE-TELEMETRIA.md](AGENTE-TELEMETRIA.md) · [guia-telemetria.html](guia-telemetria.html) |
 | URLs (`/report`, `/app/…`) | [URLS.md](URLS.md) |
 | Mapa de carpetas del repo | [ESTRUCTURA.md](ESTRUCTURA.md) |
 | Disaster recovery / backups | [DR-RUNBOOK.md](DR-RUNBOOK.md) |
