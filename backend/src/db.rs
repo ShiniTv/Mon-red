@@ -4,8 +4,8 @@ use sqlx::PgPool;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Última migración en `migrations_pg/` (0001–0003).
-pub const EXPECTED_MIGRATION_VERSION: i64 = 3;
+/// Última migración en `migrations_pg/` (0001–0004).
+pub const EXPECTED_MIGRATION_VERSION: i64 = 4;
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct PreflightCheck {

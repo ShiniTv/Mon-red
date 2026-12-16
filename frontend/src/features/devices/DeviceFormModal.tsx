@@ -57,6 +57,7 @@ export function DeviceFormModal({
   const [tcpPortsStr, setTcpPortsStr] = useState('3389, 445, 22');
   const [expectedPortsStr, setExpectedPortsStr] = useState('');
   const [intervalSec, setIntervalSec] = useState(30);
+  const [agentIntervalSec, setAgentIntervalSec] = useState(30);
   const [failThreshold, setFailThreshold] = useState(3);
   const [degradedLatencyMs, setDegradedLatencyMs] = useState(150);
   const [packetLossThreshold, setPacketLossThreshold] = useState(20);
@@ -119,6 +120,7 @@ export function DeviceFormModal({
       setTcpPortsStr(editingDevice.tcp_ports.join(', '));
       setExpectedPortsStr((editingDevice.expected_ports ?? []).join(', '));
       setIntervalSec(editingDevice.check_interval_sec);
+      setAgentIntervalSec(editingDevice.agent_interval_sec ?? 30);
       setFailThreshold(editingDevice.fail_threshold);
       setDegradedLatencyMs(editingDevice.degraded_latency_ms ?? 150);
       setPacketLossThreshold(editingDevice.packet_loss_threshold_pct ?? 20);
@@ -172,6 +174,7 @@ export function DeviceFormModal({
       );
       setExpectedPortsStr(prefill?.tcp_ports?.length ? prefill.tcp_ports.join(', ') : '');
       setIntervalSec(isCore ? 20 : 45);
+      setAgentIntervalSec(t === 'server' ? 15 : 30);
       setFailThreshold(3);
       setDegradedLatencyMs(150);
       setPacketLossThreshold(20);
@@ -230,6 +233,7 @@ export function DeviceFormModal({
         tcp_ports: parsePorts(tcpPortsStr),
         expected_ports: parsePorts(expectedPortsStr),
         check_interval_sec: Number(intervalSec) || 30,
+        agent_interval_sec: Math.min(600, Math.max(10, Number(agentIntervalSec) || 30)),
         fail_threshold: Number(failThreshold) || 3,
         degraded_latency_ms: Number(degradedLatencyMs) || 150,
         packet_loss_threshold_pct: Number(packetLossThreshold) || 20,
@@ -473,7 +477,7 @@ export function DeviceFormModal({
                 className="font-mono-num"
               />
             </Field>
-            <Field label="Intervalo (seg)">
+            <Field label="Intervalo ping (seg)">
               <TextInput
                 type="number"
                 min={10}
@@ -481,6 +485,17 @@ export function DeviceFormModal({
                 value={intervalSec}
                 onChange={(e) => setIntervalSec(Number(e.target.value))}
                 className="font-mono-num"
+              />
+            </Field>
+            <Field label="Intervalo agente (seg)">
+              <TextInput
+                type="number"
+                min={10}
+                max={600}
+                value={agentIntervalSec}
+                onChange={(e) => setAgentIntervalSec(Number(e.target.value))}
+                className="font-mono-num"
+                title="CPU/RAM vía mon-red-agent. El agente toma este valor en cada telemetría."
               />
             </Field>
             <Field label="Fallos p/ alerta">

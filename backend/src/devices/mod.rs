@@ -68,6 +68,8 @@ pub struct DeviceDto {
     pub tcp_ports: Vec<u16>,
     pub expected_ports: Option<Vec<u16>>,
     pub check_interval_sec: i64,
+    /// Segundos entre telemetrías del mon-red-agent (10–600).
+    pub agent_interval_sec: i64,
     pub fail_threshold: i64,
     pub degraded_latency_ms: Option<f64>,
     pub packet_loss_threshold_pct: f64,
@@ -116,6 +118,7 @@ struct DeviceJoinRow {
     tcp_ports_json: String,
     expected_ports_json: Option<String>,
     check_interval_sec: i64,
+    agent_interval_sec: i64,
     fail_threshold: i64,
     degraded_latency_ms: Option<f64>,
     packet_loss_threshold_pct: f64,
@@ -184,6 +187,7 @@ impl From<DeviceJoinRow> for DeviceDto {
             tcp_ports,
             expected_ports,
             check_interval_sec: r.check_interval_sec,
+            agent_interval_sec: r.agent_interval_sec.clamp(10, 600),
             fail_threshold: r.fail_threshold,
             degraded_latency_ms: r.degraded_latency_ms,
             packet_loss_threshold_pct: r.packet_loss_threshold_pct,
@@ -259,7 +263,8 @@ SELECT
     d.id, d.asset_tag, d.hostname, d.display_name, d.device_type, d.ip_address,
     d.mac_address, d.vendor, d.os_info, d.department, d.location, d.site_name, d.assigned_user,
     d.criticality, d.status, d.check_method, d.tcp_ports_json, d.expected_ports_json,
-    d.check_interval_sec, d.fail_threshold, d.degraded_latency_ms, d.packet_loss_threshold_pct,
+    d.check_interval_sec, COALESCE(d.agent_interval_sec, 30) AS agent_interval_sec,
+    d.fail_threshold, d.degraded_latency_ms, d.packet_loss_threshold_pct,
     d.consecutive_failures, d.flapping_count, d.last_seen_at, d.last_checked_at,
     d.last_latency_ms, d.last_jitter_ms, d.last_packet_loss_pct, d.last_method_used,
     d.parent_device_id, d.tags_json, d.maintenance_until, d.snmp_enabled, d.snmp_profile_id,
@@ -587,6 +592,8 @@ pub struct UpsertDeviceRequest {
     pub tcp_ports: Option<Vec<u16>>,
     pub expected_ports: Option<Vec<u16>>,
     pub check_interval_sec: Option<i64>,
+    /// Intervalo telemetría agente (s). Servidores críticos: 10–15.
+    pub agent_interval_sec: Option<i64>,
     pub fail_threshold: Option<i64>,
     pub degraded_latency_ms: Option<f64>,
     pub packet_loss_threshold_pct: Option<f64>,
@@ -683,6 +690,10 @@ pub async fn create_device(
         .check_interval_sec
         .unwrap_or(if is_infra { 20 } else { 45 })
         .clamp(10, 3600);
+    let agent_interval = payload
+        .agent_interval_sec
+        .unwrap_or(if payload.device_type == "server" { 15 } else { 30 })
+        .clamp(10, 600);
     let fail_threshold = payload.fail_threshold.unwrap_or(3).clamp(1, 10);
     let pkt_loss_thr = payload.packet_loss_threshold_pct.unwrap_or(25.0).clamp(5.0, 100.0);
     let status = if payload.maintenance_mode.unwrap_or(false) {
@@ -699,10 +710,10 @@ pub async fn create_device(
             id, asset_tag, hostname, display_name, device_type, ip_address,
             mac_address, vendor, os_info, department, location, site_name, assigned_user,
             criticality, status, check_method, tcp_ports_json, expected_ports_json,
-            check_interval_sec, fail_threshold, degraded_latency_ms, packet_loss_threshold_pct,
+            check_interval_sec, agent_interval_sec, fail_threshold, degraded_latency_ms, packet_loss_threshold_pct,
             parent_device_id, tags_json, maintenance_until, snmp_enabled, snmp_profile_id,
             notes, is_enabled, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)
         "#,
     )
     .bind(&id)
@@ -724,6 +735,7 @@ pub async fn create_device(
     .bind(&tcp_ports_json)
     .bind(&expected_ports_json)
     .bind(interval)
+    .bind(agent_interval)
     .bind(fail_threshold)
     .bind(payload.degraded_latency_ms)
     .bind(pkt_loss_thr)
@@ -880,6 +892,10 @@ pub async fn update_device(
         .check_interval_sec
         .unwrap_or(existing.check_interval_sec)
         .clamp(10, 3600);
+    let agent_interval = payload
+        .agent_interval_sec
+        .unwrap_or(existing.agent_interval_sec)
+        .clamp(10, 600);
     let fail_threshold = payload
         .fail_threshold
         .unwrap_or(existing.fail_threshold)
@@ -913,11 +929,11 @@ pub async fn update_device(
         SET asset_tag = $1, hostname = $2, display_name = $3, device_type = $4, ip_address = $5,
             mac_address = $6, vendor = $7, os_info = $8, department = $9, location = $10, site_name = $11,
             assigned_user = $12, criticality = $13, status = $14, check_method = $15, tcp_ports_json = $16,
-            expected_ports_json = $17, check_interval_sec = $18, fail_threshold = $19,
-            degraded_latency_ms = $20, packet_loss_threshold_pct = $21, parent_device_id = $22,
-            tags_json = $23, maintenance_until = $24, snmp_enabled = $25, snmp_profile_id = $26,
-            notes = $27, is_enabled = $28, updated_at = $29
-        WHERE id = $30
+            expected_ports_json = $17, check_interval_sec = $18, agent_interval_sec = $19, fail_threshold = $20,
+            degraded_latency_ms = $21, packet_loss_threshold_pct = $22, parent_device_id = $23,
+            tags_json = $24, maintenance_until = $25, snmp_enabled = $26, snmp_profile_id = $27,
+            notes = $28, is_enabled = $29, updated_at = $30
+        WHERE id = $31
         "#,
     )
     .bind(clean_opt(payload.asset_tag))
@@ -938,6 +954,7 @@ pub async fn update_device(
     .bind(&tcp_ports_json)
     .bind(&expected_ports_json)
     .bind(interval)
+    .bind(agent_interval)
     .bind(fail_threshold)
     .bind(degraded_lat)
     .bind(pkt_loss_thr)
@@ -1321,8 +1338,10 @@ pub async fn generate_agent_token(
         "token_ttl_days": ttl_days,
         "bind_client_ip": state.config.agent.bind_client_ip,
         "install_cmd_windows": format!(
-            "mon-red-agent.exe --server http://<IP-SERVIDOR>:{} --token {}",
-            state.config.server.port, raw_token
+            "mon-red-agent.exe --server http://<IP-SERVIDOR>:{} --token {} --interval {}",
+            state.config.server.port,
+            raw_token,
+            dev.agent_interval_sec.clamp(10, 600)
         )
     })))
 }

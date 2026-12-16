@@ -151,6 +151,8 @@ export interface DeviceDto {
   tcp_ports: number[];
   expected_ports?: number[] | null;
   check_interval_sec: number;
+  /** Segundos entre telemetrías del mon-red-agent (10–600). */
+  agent_interval_sec: number;
   fail_threshold: number;
   degraded_latency_ms?: number | null;
   packet_loss_threshold_pct: number;
@@ -1166,6 +1168,7 @@ export interface UpsertDevicePayload {
   tcp_ports?: number[];
   expected_ports?: number[] | null;
   check_interval_sec?: number;
+  agent_interval_sec?: number;
   fail_threshold?: number;
   degraded_latency_ms?: number | null;
   packet_loss_threshold_pct?: number;

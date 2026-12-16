@@ -63,21 +63,28 @@ function Ensure-Config {
 }
 
 function Resolve-MonRedExe {
+    # Preferir el más reciente entre dist/ y el release de cargo (evita arrancar un dist SQLite viejo).
     $candidates = @(
         (Join-Path $Root "dist\mon-red.exe"),
         (Join-Path $Root "dist\mon-red-server.exe"),
-        (Join-Path $Root "backend\build\cargo\release\mon-red-server.exe")
-    )
-    foreach ($c in $candidates) {
-        if (Test-Path $c) { return $c }
-    }
-    throw @"
+        (Join-Path $Root "backend\build\cargo\release\mon-red-server.exe"),
+        (Join-Path $Root "target\release\mon-red-server.exe")
+    ) | Where-Object { Test-Path $_ }
+
+    if (-not $candidates -or $candidates.Count -eq 0) {
+        throw @"
 No hay binario MON-RED.
 Compila primero:
   powershell -ExecutionPolicy Bypass -File .\ops.ps1 build
 o lab:
   cargo build -p mon-red-server --release
 "@
+    }
+
+    return $candidates |
+        ForEach-Object { Get-Item $_ } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
 }
 
 Write-Host "=== MON-RED — arranque del sistema ===" -ForegroundColor Cyan
@@ -118,14 +125,32 @@ if (-not $NoStopExisting) {
 
 New-Item -ItemType Directory -Force -Path (Join-Path $Root "data\backups"), (Join-Path $Root "data\media") | Out-Null
 
-# Sin RedirectStandard*: hijos docker/pg_dump pueden matar el proceso.
-$workDir = if ($exe -like "*\dist\*") { Split-Path $exe } else { $Root }
-$p = Start-Process -FilePath $exe -WorkingDirectory $workDir -PassThru -WindowStyle Hidden
-Write-Ok "mon-red pid=$($p.Id)"
+# Siempre raíz del repo + mon-red.toml con Postgres. No usar dist/ como CWD:
+# dist\mon-red.toml viejo (SQLite) hacía caer el proceso al instante → ERR_CONNECTION_REFUSED.
+$env:MON_RED_CONFIG = Join-Path $Root "mon-red.toml"
+$p = Start-Process -FilePath $exe -WorkingDirectory $Root -PassThru -WindowStyle Hidden
+Write-Ok "mon-red pid=$($p.Id)  config=$env:MON_RED_CONFIG"
+
+Start-Sleep -Seconds 3
+$still = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+if (-not $still) {
+    throw @"
+mon-red se cerró al arrancar (pid $($p.Id)).
+Revisa mon-red.toml [database].url y que Postgres esté healthy.
+Recompila si dist\mon-red.exe es antiguo: ops.ps1 build
+"@
+}
+
+$listening = netstat -ano | Select-String ":8440\s+.*LISTENING"
+if (-not $listening) {
+    Write-Warn "Proceso vivo pero aún no escucha :8440 — espera 2–3 s y abre el panel."
+} else {
+    Write-Ok "Escuchando en :8440"
+}
+
 Write-Host "Panel: http://127.0.0.1:8440" -ForegroundColor Green
 
 if (-not $NoBrowser) {
-    Start-Sleep -Seconds 2
     Start-Process "http://127.0.0.1:8440"
 }
 

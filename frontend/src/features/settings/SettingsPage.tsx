@@ -1669,7 +1669,8 @@ export function SettingsPage({
         <div>
           <h2 className="text-[length:var(--type-body)] font-semibold">Umbrales de telemetría</h2>
           <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
-            CPU, RAM, disco, temperatura, tóner y batería. Un aviso abre incidente; el crítico sube la severidad.
+            CPU, RAM, disco, temperatura, tóner y batería (agente y SNMP). Un aviso abre incidente; el crítico
+            sube la severidad. El intervalo de envío del agente se configura por equipo (editar dispositivo).
           </p>
         </div>
         <div className="space-y-2">

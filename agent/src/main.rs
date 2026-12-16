@@ -35,6 +35,8 @@ struct TelemetryPayload {
 #[derive(Debug, Deserialize)]
 struct TelemetryResponse {
     #[serde(default)]
+    interval_sec: Option<u64>,
+    #[serde(default)]
     jobs: Vec<AgentJob>,
 }
 
@@ -275,7 +277,9 @@ async fn main() {
 
     let mut sys = System::new_all();
     let mut disks = Disks::new_with_refreshed_list();
-    let mut interval = tokio::time::interval(Duration::from_secs(cfg.interval_sec));
+    let mut current_interval_sec = cfg.interval_sec;
+    let mut interval = tokio::time::interval(Duration::from_secs(current_interval_sec));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     loop {
         interval.tick().await;
@@ -355,6 +359,23 @@ async fn main() {
         {
             Ok(resp) if resp.status().is_success() => {
                 if let Ok(body) = resp.json::<TelemetryResponse>().await {
+                    if let Some(next) = body.interval_sec {
+                        let next = next.clamp(10, 600);
+                        if next != current_interval_sec {
+                            println!(
+                                "[MON-RED Agent] Intervalo actualizado: {}s → {}s (servidor)",
+                                current_interval_sec, next
+                            );
+                            current_interval_sec = next;
+                            interval =
+                                tokio::time::interval(Duration::from_secs(current_interval_sec));
+                            interval.set_missed_tick_behavior(
+                                tokio::time::MissedTickBehavior::Delay,
+                            );
+                            // Evita un tick inmediato al recrear el intervalo.
+                            interval.tick().await;
+                        }
+                    }
                     for job in body.jobs {
                         println!(
                             "[MON-RED Agent] Ejecutando trabajo {} ({})",

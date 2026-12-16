@@ -23,8 +23,15 @@ struct AgentDeviceRow {
     department: Option<String>,
     ip_address: String,
     criticality: String,
+    agent_interval_sec: i64,
     agent_token_expires_at: Option<String>,
     agent_token_bound_ip: Option<String>,
+}
+
+fn effective_agent_interval_sec(configured: i64, min_interval_ms: u64) -> i64 {
+    let configured = configured.clamp(10, 600);
+    let min_sec = ((min_interval_ms.max(500) + 999) / 1000) as i64;
+    configured.max(min_sec).clamp(10, 600)
 }
 
 /// Valida Bearer `mra_…`: hash, expiry, IP pin opcional y (si `rate_limit`) anti-flood.
@@ -48,6 +55,7 @@ async fn authenticate_agent(
     let mut dev = sqlx::query_as::<_, AgentDeviceRow>(
         r#"
         SELECT id, display_name, device_type, department, ip_address, criticality,
+               COALESCE(agent_interval_sec, 30) AS agent_interval_sec,
                agent_token_expires_at, agent_token_bound_ip
         FROM devices
         WHERE agent_token_hash = $1 AND is_enabled = 1
@@ -317,9 +325,14 @@ pub async fn ingest_agent_telemetry(
     });
 
     let jobs = pending_jobs_for_device(&state.pool, &dev.id).await.unwrap_or_default();
+    let interval_sec = effective_agent_interval_sec(
+        dev.agent_interval_sec,
+        state.config.agent.telemetry_min_interval_ms,
+    );
     Ok(Json(json!({
         "ok": true,
         "server_time": now_str,
+        "interval_sec": interval_sec,
         "jobs": jobs
     })))
 }

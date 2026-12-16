@@ -268,6 +268,7 @@ export function DeviceDrawer({
         tcp_ports: dev.tcp_ports,
         expected_ports: dev.expected_ports,
         check_interval_sec: dev.check_interval_sec,
+        agent_interval_sec: dev.agent_interval_sec,
         fail_threshold: dev.fail_threshold,
         degraded_latency_ms: dev.degraded_latency_ms,
         packet_loss_threshold_pct: dev.packet_loss_threshold_pct,
@@ -580,15 +581,20 @@ export function DeviceDrawer({
 
           {/* Deep Telemetry (SNMP / Agent) */}
           <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                  Telemetría Interna (SNMP / Agente)
-                </h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    Telemetría Interna (SNMP / Agente)
+                  </h3>
+                  <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                    Agente cada {dev.agent_interval_sec ?? 30}s · umbrales CPU/RAM en Ajustes → Umbrales
+                  </p>
+                </div>
                 {canOperate && (
                   <button
                     onClick={handleGenerateAgentToken}
-                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer shrink-0 min-h-[44px]"
                   >
                     <KeyRound className="w-3 h-3" />
                     {dev.has_agent_token ? 'Rotar token agente' : 'Generar token agente'}

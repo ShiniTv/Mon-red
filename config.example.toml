@@ -68,7 +68,8 @@ enabled = false
 [agent]
 # Validez del Bearer mra_… al generar/rotar (días)
 token_ttl_days = 90
-# Mínimo entre telemetrías por equipo (ms)
+# Mínimo entre telemetrías por equipo (ms). El intervalo real se configura por dispositivo
+# (devices.agent_interval_sec, 10–600) y el servidor lo devuelve en /api/agent/telemetry.
 telemetry_min_interval_ms = 5000
 # Fijar token a la primera IP cliente; regenerar token para cambiar de IP
 bind_client_ip = true
