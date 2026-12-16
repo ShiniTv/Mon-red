@@ -1,5 +1,6 @@
-use crate::alerts::{dispatch_incident_notifications, render_alert_message};
+﻿use crate::alerts::{dispatch_incident_notifications, render_alert_message};
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 use crate::audit::record_audit;
 use crate::auth::{hash_token, AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
@@ -13,6 +14,96 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
+
+#[derive(Debug, sqlx::FromRow)]
+struct AgentDeviceRow {
+    id: String,
+    display_name: String,
+    device_type: String,
+    department: Option<String>,
+    ip_address: String,
+    criticality: String,
+    agent_token_expires_at: Option<String>,
+    agent_token_bound_ip: Option<String>,
+}
+
+/// Valida Bearer `mra_…`: hash, expiry, IP pin opcional y (si `rate_limit`) anti-flood.
+async fn authenticate_agent(
+    state: &AppState,
+    headers: &HeaderMap,
+    client_ip: Option<&str>,
+    rate_limit: bool,
+) -> AppResult<AgentDeviceRow> {
+    let auth_header = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .ok_or(AppError::Unauthorized)?;
+    let raw_token = auth_header
+        .strip_prefix("Bearer ")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .ok_or(AppError::Unauthorized)?;
+    let token_hash = hash_token(raw_token);
+
+    let mut dev = sqlx::query_as::<_, AgentDeviceRow>(
+        r#"
+        SELECT id, display_name, device_type, department, ip_address, criticality,
+               agent_token_expires_at, agent_token_bound_ip
+        FROM devices
+        WHERE agent_token_hash = $1 AND is_enabled = 1
+        "#,
+    )
+    .bind(&token_hash)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(AppError::Unauthorized)?;
+
+    if let Some(exp) = dev.agent_token_expires_at.as_deref() {
+        if let Ok(exp_dt) = chrono::DateTime::parse_from_rfc3339(exp) {
+            if exp_dt < Utc::now() {
+                return Err(AppError::Unauthorized);
+            }
+        }
+    }
+
+    if state.config.agent.bind_client_ip {
+        if let Some(ip) = client_ip.map(str::trim).filter(|s| !s.is_empty()) {
+            match dev.agent_token_bound_ip.as_deref() {
+                Some(bound) if bound != ip => {
+                    return Err(AppError::Unauthorized);
+                }
+                None => {
+                    let _ = sqlx::query(
+                        "UPDATE devices SET agent_token_bound_ip = $1, updated_at = $2 WHERE id = $3",
+                    )
+                    .bind(ip)
+                    .bind(Utc::now().to_rfc3339())
+                    .bind(&dev.id)
+                    .execute(&state.pool)
+                    .await;
+                    dev.agent_token_bound_ip = Some(ip.to_string());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if rate_limit {
+        let min_ms = state.config.agent.telemetry_min_interval_ms.max(500);
+        let mut guard = state.agent_telemetry_limiter.lock().await;
+        let now = Instant::now();
+        if let Some(prev) = guard.get(&dev.id) {
+            if now.duration_since(*prev) < Duration::from_millis(min_ms) {
+                return Err(AppError::TooManyRequests(
+                    "Telemetría demasiado frecuente; espera al intervalo mínimo".into(),
+                ));
+            }
+        }
+        guard.insert(dev.id.clone(), now);
+    }
+
+    Ok(dev)
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct DiskSample {
@@ -48,37 +139,10 @@ pub struct AgentTelemetryPayload {
 pub async fn ingest_agent_telemetry(
     State(state): State<AppState>,
     headers: HeaderMap,
+    ClientIp(client_ip): ClientIp,
     Json(payload): Json<AgentTelemetryPayload>,
 ) -> AppResult<Json<Value>> {
-    let auth_header = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(AppError::Unauthorized)?;
-    let raw_token = auth_header
-        .strip_prefix("Bearer ")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .ok_or(AppError::Unauthorized)?;
-
-    let token_hash = hash_token(raw_token);
-
-    #[derive(sqlx::FromRow)]
-    struct DevRow {
-        id: String,
-        display_name: String,
-        device_type: String,
-        department: Option<String>,
-        ip_address: String,
-        criticality: String,
-    }
-
-    let dev = sqlx::query_as::<_, DevRow>(
-        "SELECT id, display_name, device_type, department, ip_address, criticality FROM devices WHERE agent_token_hash = ? AND is_enabled = 1",
-    )
-    .bind(&token_hash)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or(AppError::Unauthorized)?;
+    let dev = authenticate_agent(&state, &headers, client_ip.as_deref(), true).await?;
 
     let now_str = Utc::now().to_rfc3339();
     let disk_max_pct = payload
@@ -102,7 +166,7 @@ pub async fn ingest_agent_telemetry(
         INSERT INTO device_metrics (
             device_id, source, collected_at, cpu_pct, mem_pct, disk_max_pct,
             uptime_sec, temp_c, payload_json
-        ) VALUES (?, 'agent', ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, 'agent', $2, $3, $4, $5, $6, $7, $8)
         "#,
     )
     .bind(&dev.id)
@@ -119,11 +183,11 @@ pub async fn ingest_agent_telemetry(
     let _ = sqlx::query(
         r#"
         UPDATE devices
-        SET agent_last_seen_at = ?,
-            agent_version = COALESCE(?, agent_version),
-            os_info = COALESCE(?, os_info),
-            updated_at = ?
-        WHERE id = ?
+        SET agent_last_seen_at = $1,
+            agent_version = COALESCE($2, agent_version),
+            os_info = COALESCE($3, os_info),
+            updated_at = $4
+        WHERE id = $5
         "#,
     )
     .bind(&now_str)
@@ -159,7 +223,7 @@ pub async fn ingest_agent_telemetry(
             let title_prefix = format!("Servicio SO '{}' en {}", s.name, dev.display_name);
             if !s.running {
                 let existing: Option<(String,)> = sqlx::query_as(
-                    "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'agent_service_down' AND title LIKE ? AND status != 'resolved' LIMIT 1",
+                    "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'agent_service_down' AND title LIKE $2 AND status != 'resolved' LIMIT 1",
                 )
                 .bind(&dev.id)
                 .bind(format!("{}%", title_prefix))
@@ -173,7 +237,7 @@ pub async fn ingest_agent_telemetry(
                     let _ = sqlx::query(
                         r#"
                         INSERT INTO incidents (id, device_id, incident_type, severity, status, title, escalation_level, last_notified_at, started_at)
-                        VALUES (?, ?, 'agent_service_down', ?, 'open', ?, 1, ?, ?)
+                        VALUES ($1, $2, 'agent_service_down', $3, 'open', $4, 1, $5, $6)
                         "#,
                     )
                     .bind(&inc_id)
@@ -218,7 +282,7 @@ pub async fn ingest_agent_telemetry(
                 }
             } else {
                 let open_inc: Vec<(String,)> = sqlx::query_as(
-                    "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'agent_service_down' AND title LIKE ? AND status != 'resolved'",
+                    "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'agent_service_down' AND title LIKE $2 AND status != 'resolved'",
                 )
                 .bind(&dev.id)
                 .bind(format!("{}%", title_prefix))
@@ -228,7 +292,7 @@ pub async fn ingest_agent_telemetry(
 
                 for (inc_id,) in open_inc {
                     let _ = sqlx::query(
-                        "UPDATE incidents SET status = 'resolved', resolved_at = ?, resolution_note = 'Servicio reiniciado (reportado por agente)' WHERE id = ?",
+                        "UPDATE incidents SET status = 'resolved', resolved_at = $1, resolution_note = 'Servicio reiniciado (reportado por agente)' WHERE id = $2",
                     )
                     .bind(&now_str)
                     .bind(&inc_id)
@@ -285,14 +349,14 @@ struct AgentJobPayload {
 }
 
 async fn pending_jobs_for_device(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     device_id: &str,
 ) -> AppResult<Vec<AgentJobPayload>> {
     let jobs = sqlx::query_as::<_, AgentJobPayload>(
         r#"
         SELECT id, command_key, args_json
         FROM remote_command_jobs
-        WHERE device_id = ? AND status = 'pending'
+        WHERE device_id = $1 AND status = 'pending'
         ORDER BY created_at ASC
         LIMIT 5
         "#,
@@ -305,7 +369,7 @@ async fn pending_jobs_for_device(
         let now = Utc::now().to_rfc3339();
         for id in ids {
             let _ = sqlx::query(
-                "UPDATE remote_command_jobs SET status = 'running', started_at = ? WHERE id = ? AND status = 'pending'",
+                "UPDATE remote_command_jobs SET status = 'running', started_at = $1 WHERE id = $2 AND status = 'pending'",
             )
             .bind(&now)
             .bind(id)
@@ -377,7 +441,7 @@ pub async fn create_remote_command(
     }
 
     let has_agent: Option<(String,)> = sqlx::query_as(
-        "SELECT id FROM devices WHERE id = ? AND agent_token_hash IS NOT NULL AND is_enabled = 1",
+        "SELECT id FROM devices WHERE id = $1 AND agent_token_hash IS NOT NULL AND is_enabled = 1",
     )
     .bind(&device_id)
     .fetch_optional(&state.pool)
@@ -396,7 +460,7 @@ pub async fn create_remote_command(
         INSERT INTO remote_command_jobs (
             id, device_id, requested_by, requested_by_name, command_key, args_json,
             reason, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8)
         "#,
     )
     .bind(&id)
@@ -427,7 +491,7 @@ pub async fn create_remote_command(
         r#"
         SELECT id, device_id, requested_by, requested_by_name, command_key, args_json, reason,
                status, stdout_text, exit_code, created_at, started_at, completed_at
-        FROM remote_command_jobs WHERE id = ?
+        FROM remote_command_jobs WHERE id = $1
         "#,
     )
     .bind(&id)
@@ -447,7 +511,7 @@ pub async fn list_remote_commands(
         SELECT id, device_id, requested_by, requested_by_name, command_key, args_json, reason,
                status, stdout_text, exit_code, created_at, started_at, completed_at
         FROM remote_command_jobs
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY created_at DESC
         LIMIT 40
         "#,
@@ -467,44 +531,30 @@ pub struct CompleteRemoteCommandRequest {
 pub async fn complete_remote_command(
     State(state): State<AppState>,
     headers: HeaderMap,
+    ClientIp(client_ip): ClientIp,
     Path(job_id): Path<String>,
     Json(payload): Json<CompleteRemoteCommandRequest>,
 ) -> AppResult<Json<Value>> {
-    let auth_header = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(AppError::Unauthorized)?;
-    let raw_token = auth_header
-        .strip_prefix("Bearer ")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .ok_or(AppError::Unauthorized)?;
-    let token_hash = hash_token(raw_token);
+    let agent = authenticate_agent(&state, &headers, client_ip.as_deref(), false).await?;
 
     #[derive(sqlx::FromRow)]
     struct JobDev {
         device_id: String,
         command_key: String,
-        agent_device_id: Option<String>,
     }
 
     let job = sqlx::query_as::<_, JobDev>(
         r#"
-        SELECT j.device_id, j.command_key, d.id AS agent_device_id
+        SELECT j.device_id, j.command_key
         FROM remote_command_jobs j
-        LEFT JOIN devices d ON d.id = j.device_id AND d.agent_token_hash = ?
-        WHERE j.id = ?
+        WHERE j.id = $1 AND j.device_id = $2
         "#,
     )
-    .bind(&token_hash)
     .bind(&job_id)
+    .bind(&agent.id)
     .fetch_optional(&state.pool)
     .await?
     .ok_or(AppError::NotFound("Trabajo no encontrado".into()))?;
-
-    if job.agent_device_id.is_none() {
-        return Err(AppError::Forbidden);
-    }
 
     let now = Utc::now().to_rfc3339();
     let stdout = payload
@@ -521,8 +571,8 @@ pub async fn complete_remote_command(
     sqlx::query(
         r#"
         UPDATE remote_command_jobs
-        SET status = ?, exit_code = ?, stdout_text = ?, completed_at = ?
-        WHERE id = ?
+        SET status = $1, exit_code = $2, stdout_text = $3, completed_at = $4
+        WHERE id = $5
         "#,
     )
     .bind(status)
@@ -596,7 +646,7 @@ pub async fn update_metric_threshold(
 ) -> AppResult<Json<MetricThresholdRow>> {
     actor.require_permission("settings.manage")?;
     let existing = sqlx::query_as::<_, MetricThresholdRow>(
-        "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE id = ?",
+        "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -634,7 +684,7 @@ pub async fn update_metric_threshold(
 
     let enabled = if payload.is_enabled { 1 } else { 0 };
     sqlx::query(
-        "UPDATE metric_thresholds SET warn_value = ?, crit_value = ?, is_enabled = ? WHERE id = ?",
+        "UPDATE metric_thresholds SET warn_value = $1, crit_value = $2, is_enabled = $3 WHERE id = $4",
     )
     .bind(payload.warn_value)
     .bind(payload.crit_value)
@@ -663,7 +713,7 @@ pub async fn update_metric_threshold(
     .await?;
 
     let row = sqlx::query_as::<_, MetricThresholdRow>(
-        "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE id = ?",
+        "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -689,7 +739,7 @@ pub async fn evaluate_metric_thresholds(
     power_status: Option<&str>,
 ) {
     let thresholds = sqlx::query_as::<_, MetricThresholdRow>(
-        "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE is_enabled = 1 AND (device_id IS NULL OR device_id = ?)",
+        "SELECT id, device_id, metric_key, warn_value, crit_value, comparison, is_enabled FROM metric_thresholds WHERE is_enabled = 1 AND (device_id IS NULL OR device_id = $1)",
     )
     .bind(device_id)
     .fetch_all(&state.pool)
@@ -735,7 +785,7 @@ pub async fn evaluate_metric_thresholds(
         let title_prefix = format!("Umbral {} en {}", label, device_name);
         if breached {
             let existing: Option<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'metric_threshold' AND title LIKE ? AND status != 'resolved' LIMIT 1",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'metric_threshold' AND title LIKE $2 AND status != 'resolved' LIMIT 1",
             )
             .bind(device_id)
             .bind(format!("{}%", title_prefix))
@@ -749,7 +799,7 @@ pub async fn evaluate_metric_thresholds(
                 let _ = sqlx::query(
                     r#"
                     INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-                    VALUES (?, ?, 'metric_threshold', ?, 'open', ?, ?, 1, ?, ?)
+                    VALUES ($1, $2, 'metric_threshold', $3, 'open', $4, $5, 1, $6, $7)
                     "#,
                 )
                 .bind(&inc_id)
@@ -795,7 +845,7 @@ pub async fn evaluate_metric_thresholds(
             }
         } else {
             let open_inc: Vec<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'metric_threshold' AND title LIKE ? AND status != 'resolved'",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'metric_threshold' AND title LIKE $2 AND status != 'resolved'",
             )
             .bind(device_id)
             .bind(format!("{}%", title_prefix))
@@ -805,7 +855,7 @@ pub async fn evaluate_metric_thresholds(
 
             for (inc_id,) in open_inc {
                 let _ = sqlx::query(
-                    "UPDATE incidents SET status = 'resolved', resolved_at = ?, resolution_note = 'Métrica volvió a rango normal' WHERE id = ?",
+                    "UPDATE incidents SET status = 'resolved', resolved_at = $1, resolution_note = 'Métrica volvió a rango normal' WHERE id = $2",
                 )
                 .bind(&now_str)
                 .bind(&inc_id)
@@ -824,7 +874,7 @@ pub async fn evaluate_metric_thresholds(
     if power_status == Some("on_battery") {
         let title = format!("UPS en modo BATERÍA (corte eléctrico): {}", device_name);
         let existing: Option<(String,)> = sqlx::query_as(
-            "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'snmp_alert' AND status != 'resolved' LIMIT 1",
+            "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'snmp_alert' AND status != 'resolved' LIMIT 1",
         )
         .bind(device_id)
         .fetch_optional(&state.pool)
@@ -836,7 +886,7 @@ pub async fn evaluate_metric_thresholds(
             let _ = sqlx::query(
                 r#"
                 INSERT INTO incidents (id, device_id, incident_type, severity, status, title, escalation_level, last_notified_at, started_at)
-                VALUES (?, ?, 'snmp_alert', 'critical', 'open', ?, 1, ?, ?)
+                VALUES ($1, $2, 'snmp_alert', 'critical', 'open', $3, 1, $4, $5)
                 "#,
             )
             .bind(&inc_id)

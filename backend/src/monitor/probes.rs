@@ -331,6 +331,17 @@ pub async fn probe_service(
             } else {
                 format!("{}://{}{}", service_type, device_ip, if target.starts_with('/') { target.to_string() } else { format!(":{}", target) })
             };
+            if let Err(msg) = crate::ssrf::validate_http_probe_url(&url) {
+                return ServiceProbeOutcome {
+                    status: "offline".into(),
+                    latency_ms: None,
+                    error_detail: Some(format!("URL de servicio bloqueada: {msg}")),
+                    ssl_days_remaining: None,
+                    ssl_expires_at: None,
+                    ssl_subject: None,
+                };
+            }
+            // Equipos de red suelen usar certs autofirmados; la URL ya pasó validación SSRF.
             let client = match reqwest::Client::builder()
                 .timeout(Duration::from_millis(timeout_ms.max(2500)))
                 .danger_accept_invalid_certs(true)

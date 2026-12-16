@@ -34,7 +34,15 @@ function loadEnv() {
 loadEnv();
 
 const PORT = Number(process.env.PORT || 3001);
+/** Solo localhost por defecto (C4). Override: BIND_HOST=0.0.0.0 solo si hay firewall. */
+const BIND_HOST = (process.env.BIND_HOST || '127.0.0.1').trim() || '127.0.0.1';
 const API_KEY = (process.env.AUTHENTICATION_API_KEY || '').trim();
+if (!API_KEY) {
+  console.error(
+    '[wwebjs] AUTHENTICATION_API_KEY es obligatoria. Define la clave en .env y la misma en el canal WhatsApp de MON-RED.'
+  );
+  process.exit(1);
+}
 const authDir = path.join(__dirname, '.wwebjs_auth');
 const hasSession = fs.existsSync(authDir);
 // Tras primera vinculación conviene headless; la primera vez muestra ventana para QR.
@@ -180,12 +188,11 @@ client.on('disconnected', (reason) => {
 });
 
 function checkApiKey(req, res, next) {
-  if (!API_KEY) return next();
   const hdr =
     req.header('apikey') ||
     (req.header('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  if (hdr !== API_KEY) {
-    return res.status(401).json({ error: 'API key inválida' });
+  if (!hdr || hdr !== API_KEY) {
+    return res.status(401).json({ error: 'API key inválida o ausente' });
   }
   next();
 }
@@ -256,7 +263,7 @@ async function sendText(number, text) {
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
-app.get('/status', (_req, res) => {
+app.get('/status', checkApiKey, (req, res) => {
   res.json({
     ready,
     starting,
@@ -294,11 +301,10 @@ async function handleSend(req, res) {
 app.post('/message/sendText/:instance', checkApiKey, handleSend);
 app.post('/send', checkApiKey, handleSend);
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[wwebjs] Escuchando http://127.0.0.1:${PORT}`);
+const server = app.listen(PORT, BIND_HOST, () => {
+  console.log(`[wwebjs] Escuchando http://${BIND_HOST}:${PORT} (solo local por defecto)`);
   console.log(`[wwebjs] URL para MON-RED: http://127.0.0.1:${PORT}/message/sendText/monred`);
-  if (API_KEY) console.log('[wwebjs] API key requerida (apikey / Bearer)');
-  else console.warn('[wwebjs] Sin AUTHENTICATION_API_KEY — endpoint abierto en LAN');
+  console.log('[wwebjs] API key obligatoria (header apikey o Authorization: Bearer)');
   starting = true;
   client.initialize().catch((e) => {
     starting = false;

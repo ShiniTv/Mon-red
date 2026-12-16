@@ -30,6 +30,7 @@ mod local_control;
 mod public_report;
 mod permissions;
 mod roles;
+mod ssrf;
 
 use crate::config::AppConfig;
 use crate::crypto::SecretBox;
@@ -80,26 +81,52 @@ async fn main() -> anyhow::Result<()> {
             "--preflight" | "--verify" | "-preflight" | "/preflight"
         )
     });
+    let force_start = args.iter().any(|a| {
+        matches!(a.as_str(), "--force" | "-force" | "/force")
+    }) || std::env::var_os("MON_RED_FORCE_START").is_some();
     let reset_admin_only = args.iter().any(|a| {
         matches!(
             a.as_str(),
             "--reset-admin" | "-reset-admin" | "/reset-admin"
         )
     });
+    let restore_dump = args.iter().position(|a| {
+        matches!(a.as_str(), "--restore-dump" | "-restore-dump" | "/restore-dump")
+    });
 
     let config = AppConfig::load()?;
 
-    if reset_admin_only {
-        local_control::reset_admin(&config.database.path).await?;
+    let database_url = config.database.effective_url()?;
+
+    if let Some(idx) = restore_dump {
+        let path = args
+            .get(idx + 1)
+            .ok_or_else(|| anyhow::anyhow!("Uso: mon-red --restore-dump <archivo.dump>"))?;
+        db::restore_pg_dump(&database_url, std::path::Path::new(path))?;
+        tracing::info!("Restore OK desde {path}");
         return Ok(());
     }
 
-    match local_control::apply_pending_factory_reset(&config.database.path) {
-        Ok(true) => tracing::warn!("Se aplicó factory reset pendiente antes de abrir la DB"),
-        Ok(false) => {}
-        Err(err) => tracing::error!("No se pudo aplicar factory reset pendiente: {err}"),
+    if reset_admin_only {
+        local_control::reset_admin(&database_url, &config.database.path).await?;
+        return Ok(());
     }
-    let pool = db::init_pool(&config.database.path).await?;
+
+    let factory_wiped = match local_control::apply_pending_factory_reset(&config.database.path) {
+        Ok(true) => {
+            tracing::warn!("Se aplicó factory reset pendiente (archivos locales)");
+            true
+        }
+        Ok(false) => false,
+        Err(err) => {
+            tracing::error!("No se pudo aplicar factory reset pendiente: {err}");
+            false
+        }
+    };
+    if factory_wiped {
+        db::wipe_public_schema(&database_url).await?;
+    }
+    let pool = db::init_pool(&database_url).await?;
 
     let report = db::run_preflight(&pool, &config.database.path).await;
     match db::write_preflight_report(&report, &config.database.path) {
@@ -130,8 +157,36 @@ async fn main() -> anyhow::Result<()> {
         );
     }
     if !report.ok {
-        tracing::error!(
-            "El sistema arranca con preflight en fallo. Repara el esquema antes de confiar en producción."
+        if force_start {
+            tracing::error!(
+                "Preflight FALLÓ — arranque forzado (--force / MON_RED_FORCE_START). No usar en producción estable."
+            );
+        } else {
+            pool.close().await;
+            anyhow::bail!(
+                "Preflight FALLÓ — revisa data/preflight-last.json (migración {:?}, se espera {}). Arranque bloqueado. Emergencia: --force o MON_RED_FORCE_START=1",
+                report.migration_version,
+                report.expected_migration_version
+            );
+        }
+    }
+
+    if !config.effective_secure_cookies() {
+        tracing::warn!(
+            "Cookies de sesión sin Secure: en multi-sede preferir TLS (tls_*) o behind_https=true detrás de proxy HTTPS"
+        );
+    }
+    if config.server.trust_proxy {
+        tracing::warn!(
+            "trust_proxy=true: X-Forwarded-For afecta ClientIp (login/auditoría). /api/local y setup usan PeerIp (TCP real)."
+        );
+    }
+    if config.server.allow_insecure_smtp {
+        tracing::warn!("allow_insecure_smtp=true: SMTP sin TLS permitido (solo lab)");
+    }
+    if config.syslog.enabled && config.syslog.allowed_sources.is_empty() {
+        tracing::warn!(
+            "syslog.allowed_sources vacío: se acepta UDP desde cualquier origen. Define CIDR/IPs de tus MikroTik."
         );
     }
 
@@ -148,11 +203,13 @@ async fn main() -> anyhow::Result<()> {
 
     let state = AppState {
         pool,
+        database_url: database_url.clone(),
         config: config.clone(),
         secret_box,
         events_tx,
         monitor_tx,
         login_limiter: Arc::new(Mutex::new(HashMap::new())),
+        agent_telemetry_limiter: Arc::new(Mutex::new(HashMap::new())),
         shutdown_tx: shutdown_tx.clone(),
         license,
     };

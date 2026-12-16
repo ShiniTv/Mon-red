@@ -1,4 +1,4 @@
-use crate::auth::{AuthUser, ClientIp};
+﻿use crate::auth::{AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use axum::{extract::State, Json};
@@ -93,8 +93,8 @@ fn validate(targets: &SlaTargets) -> AppResult<()> {
     Ok(())
 }
 
-pub async fn load_targets(pool: &sqlx::SqlitePool) -> SlaTargets {
-    let raw: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn load_targets(pool: &sqlx::PgPool) -> SlaTargets {
+    let raw: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = $1")
         .bind(SLA_SETTING_KEY)
         .fetch_optional(pool)
         .await
@@ -122,7 +122,7 @@ pub async fn update_sla(
     sqlx::query(
         r#"
         INSERT INTO app_settings (key, value, updated_at)
-        VALUES (?, ?, ?)
+        VALUES ($1, $2, $3)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
         "#,
     )
@@ -167,8 +167,8 @@ fn validate_service(targets: &ServiceSlaTargets) -> AppResult<()> {
     Ok(())
 }
 
-pub async fn load_service_targets(pool: &sqlx::SqlitePool) -> ServiceSlaTargets {
-    let raw: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+pub async fn load_service_targets(pool: &sqlx::PgPool) -> ServiceSlaTargets {
+    let raw: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = $1")
         .bind(SERVICE_SLA_SETTING_KEY)
         .fetch_optional(pool)
         .await
@@ -199,7 +199,7 @@ pub async fn update_service_sla(
     sqlx::query(
         r#"
         INSERT INTO app_settings (key, value, updated_at)
-        VALUES (?, ?, ?)
+        VALUES ($1, $2, $3)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
         "#,
     )

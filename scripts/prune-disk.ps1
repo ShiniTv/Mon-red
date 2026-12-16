@@ -84,6 +84,10 @@ if ($BuildArtifacts) {
     $total += Remove-DirSafe (Join-Path $root "backend\target") "backend\target (legado)"
     $total += Remove-DirSafe (Join-Path $root "agent\target") "agent\target (legado)"
     $total += Remove-DirSafe (Join-Path $root "frontend\dist") "frontend\dist (intermedio Vite)"
+    # Lab CARGO_TARGET_DIR=backend\build\cargo — borra debug (suelen ser varios GB).
+    # No toca release\ para no romper un mon-red-server.exe en marcha.
+    $dbg = Join-Path $root "backend\build\cargo\debug"
+    $total += Remove-DirSafe $dbg "backend\build\cargo\debug (cache lab)"
 }
 
 if ($NodeModules) {

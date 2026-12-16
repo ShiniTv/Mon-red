@@ -230,7 +230,7 @@ pub async fn create_snmp_profile(
             id, name, version, community, v3_username, v3_auth_protocol, v3_auth_password,
             v3_priv_protocol, v3_priv_password,
             port, timeout_ms, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         "#,
     )
     .bind(&id)
@@ -263,7 +263,7 @@ pub async fn create_snmp_profile(
     .await?;
 
     let mut row = sqlx::query_as::<_, SnmpProfileRow>(
-        "SELECT id, name, version, community, v3_username, v3_auth_protocol, v3_priv_protocol, port, timeout_ms, created_at, updated_at FROM snmp_profiles WHERE id = ?",
+        "SELECT id, name, version, community, v3_username, v3_auth_protocol, v3_priv_protocol, port, timeout_ms, created_at, updated_at FROM snmp_profiles WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -280,7 +280,7 @@ pub async fn delete_snmp_profile(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("settings.manage")?;
-    sqlx::query("DELETE FROM snmp_profiles WHERE id = ?")
+    sqlx::query("DELETE FROM snmp_profiles WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -350,7 +350,7 @@ pub async fn poll_device_snmp(state: &AppState, device_id: &str) {
                p.port, p.timeout_ms
         FROM devices d
         JOIN snmp_profiles p ON p.id = d.snmp_profile_id
-        WHERE d.id = ? AND d.snmp_enabled = 1
+        WHERE d.id = $1 AND d.snmp_enabled = 1
         "#,
     )
     .bind(device_id)
@@ -513,7 +513,7 @@ pub async fn poll_device_snmp(state: &AppState, device_id: &str) {
         INSERT INTO device_metrics (
             device_id, source, collected_at, cpu_pct, mem_pct, disk_max_pct, uptime_sec, temp_c,
             toner_pct, battery_pct, power_status, payload_json
-        ) VALUES (?, 'snmp', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, 'snmp', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         "#,
     )
     .bind(&target.id)
@@ -534,7 +534,7 @@ pub async fn poll_device_snmp(state: &AppState, device_id: &str) {
     if let Some(ref descr) = sys_descr {
         let short_descr: String = descr.chars().take(120).collect();
         let _ = sqlx::query(
-            "UPDATE devices SET os_info = COALESCE(os_info, ?) WHERE id = ?",
+            "UPDATE devices SET os_info = COALESCE(os_info, $1) WHERE id = $2",
         )
         .bind(&short_descr)
         .bind(&target.id)
@@ -767,7 +767,7 @@ async fn poll_interfaces_snmp(
             updated_at: String,
         }
         let prev = sqlx::query_as::<_, PrevIf>(
-            "SELECT last_in_octets, last_out_octets, oper_status, updated_at FROM device_interfaces WHERE device_id = ? AND if_index = ?",
+            "SELECT last_in_octets, last_out_octets, oper_status, updated_at FROM device_interfaces WHERE device_id = $1 AND if_index = $2",
         )
         .bind(device_id)
         .bind(if_index)
@@ -800,7 +800,7 @@ async fn poll_interfaces_snmp(
             INSERT INTO device_interfaces (
                 device_id, if_index, name, descr, admin_status, oper_status, speed_bps,
                 in_bps, out_bps, in_errors, out_errors, last_in_octets, last_out_octets, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
             ON CONFLICT(device_id, if_index) DO UPDATE SET
                 name = excluded.name,
                 admin_status = excluded.admin_status,
@@ -856,7 +856,7 @@ async fn sync_interface_incident(
     match change {
         LinkChange::Down => {
             let existing: Option<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'interface_down' AND status != 'resolved' AND title LIKE ? LIMIT 1",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'interface_down' AND status != 'resolved' AND title LIKE $2 LIMIT 1",
             )
             .bind(&target.id)
             .bind(&like)
@@ -888,7 +888,7 @@ async fn sync_interface_incident(
             let inserted = sqlx::query(
                 r#"
                 INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-                VALUES (?, ?, 'interface_down', ?, 'open', ?, ?, 1, ?, ?)
+                VALUES ($1, $2, 'interface_down', $3, 'open', $4, $5, 1, $6, $7)
                 "#,
             )
             .bind(&inc_id)
@@ -948,7 +948,7 @@ async fn sync_interface_incident(
         }
         LinkChange::Recovered => {
             let open: Vec<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'interface_down' AND status != 'resolved' AND title LIKE ?",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'interface_down' AND status != 'resolved' AND title LIKE $2",
             )
             .bind(&target.id)
             .bind(&like)
@@ -957,7 +957,7 @@ async fn sync_interface_incident(
             .unwrap_or_default();
             for (inc_id,) in open {
                 let _ = sqlx::query(
-                    "UPDATE incidents SET status = 'resolved', resolved_at = ?, resolution_note = 'El enlace volvió a estar operativo' WHERE id = ?",
+                    "UPDATE incidents SET status = 'resolved', resolved_at = $1, resolution_note = 'El enlace volvió a estar operativo' WHERE id = $2",
                 )
                 .bind(now_str)
                 .bind(&inc_id)

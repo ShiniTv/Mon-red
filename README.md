@@ -4,14 +4,18 @@ Sistema **Windows portable**: un PC servidor corre `mon-red.exe`; el resto abre 
 
 **Puerta única de operación → [`ops.ps1`](ops.ps1)** (no hace falta leer todo el repo).
 
+**Índice documentado y segmentado → [`docs/README.md`](docs/README.md)**
+
 | Doc | Para qué |
 |-----|----------|
+| [docs/README.md](docs/README.md) | **Mapa de toda la documentación** |
 | [docs/GUIA-INSTALACION.md](docs/GUIA-INSTALACION.md) | Instalar sin ser desarrollador |
-| [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md) | Cheatsheet: reset, poda, servicio, WhatsApp |
+| [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md) | Cheatsheet: reset, poda, servicio |
+| [docs/LIMPIEZA-DISCO.md](docs/LIMPIEZA-DISCO.md) | Borrar basura / liberar GB |
+| [docs/BASE-DE-DATOS.md](docs/BASE-DE-DATOS.md) | Entrar a Postgres y ver tablas |
 | [docs/manual-operativo/index.html](docs/manual-operativo/index.html) | Manual de uso día a día |
-| [docs/ESTRUCTURA.md](docs/ESTRUCTURA.md) | Qué va a Git vs build local |
 
-> **Data distinta:** `dist\data` (portable) ≠ `backend\data` (`cargo run`) ≠ `C:\ProgramData\MON-RED\data` (servicio).
+> **Postgres** es la base; `data/` es media + clave + backups. Caches Rust ≠ datos.
 
 ---
 

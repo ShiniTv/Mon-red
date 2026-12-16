@@ -57,7 +57,7 @@ pub async fn list_articles(
                created_by, created_at, updated_at
         FROM knowledge_articles
         WHERE is_enabled = 1
-          AND (?1 IS NULL OR title LIKE ?1 OR body LIKE ?1 OR vendor LIKE ?1 OR tags_json LIKE ?1)
+          AND ($1 IS NULL OR title LIKE $1 OR body LIKE $1 OR vendor LIKE $1 OR tags_json LIKE $1)
         ORDER BY updated_at DESC
         LIMIT 300
         "#,
@@ -67,7 +67,7 @@ pub async fn list_articles(
     .await?;
 
     if let Some(device_id) = q.device_id.as_deref() {
-        let dtype: Option<String> = sqlx::query_scalar("SELECT device_type FROM devices WHERE id = ?")
+        let dtype: Option<String> = sqlx::query_scalar("SELECT device_type FROM devices WHERE id = $1")
             .bind(device_id)
             .fetch_optional(&state.pool)
             .await?;
@@ -107,7 +107,7 @@ pub async fn create_article(
         INSERT INTO knowledge_articles (
             id, title, body, device_id, device_type, vendor, tags_json, is_enabled,
             created_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         "#,
     )
     .bind(&id)
@@ -138,7 +138,7 @@ pub async fn create_article(
     .await?;
 
     let row = sqlx::query_as::<_, KnowledgeArticle>(
-        "SELECT id, title, body, device_id, device_type, vendor, tags_json, is_enabled, created_by, created_at, updated_at FROM knowledge_articles WHERE id = ?",
+        "SELECT id, title, body, device_id, device_type, vendor, tags_json, is_enabled, created_by, created_at, updated_at FROM knowledge_articles WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -164,9 +164,9 @@ pub async fn update_article(
     let res = sqlx::query(
         r#"
         UPDATE knowledge_articles
-        SET title = ?, body = ?, device_id = ?, device_type = ?, vendor = ?, tags_json = ?,
-            is_enabled = ?, updated_at = ?
-        WHERE id = ?
+        SET title = $1, body = $2, device_id = $3, device_type = $4, vendor = $5, tags_json = $6,
+            is_enabled = $7, updated_at = $8
+        WHERE id = $9
         "#,
     )
     .bind(&title)
@@ -196,7 +196,7 @@ pub async fn update_article(
     )
     .await?;
     let row = sqlx::query_as::<_, KnowledgeArticle>(
-        "SELECT id, title, body, device_id, device_type, vendor, tags_json, is_enabled, created_by, created_at, updated_at FROM knowledge_articles WHERE id = ?",
+        "SELECT id, title, body, device_id, device_type, vendor, tags_json, is_enabled, created_by, created_at, updated_at FROM knowledge_articles WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -211,14 +211,14 @@ pub async fn delete_article(
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
     actor.require_permission("knowledge.manage")?;
-    let title: Option<String> = sqlx::query_scalar("SELECT title FROM knowledge_articles WHERE id = ?")
+    let title: Option<String> = sqlx::query_scalar("SELECT title FROM knowledge_articles WHERE id = $1")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?;
     let Some(title) = title else {
         return Err(AppError::NotFound("Artículo no encontrado".into()));
     };
-    sqlx::query("DELETE FROM knowledge_articles WHERE id = ?")
+    sqlx::query("DELETE FROM knowledge_articles WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;

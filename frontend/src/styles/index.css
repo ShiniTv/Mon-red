@@ -25,8 +25,8 @@
  * in the app inherits dense sizes. Color tokens stay on :root as --text-primary etc.
  */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable',
-    'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI',
+    system-ui, sans-serif;
   --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
 
   /* Replace default type scale entirely (defaults read as ~+120% in Operate) */
@@ -113,9 +113,9 @@
   --radius-panel: 12px;
   --radius-sheet: 16px;
   /* Type scale (Linear Operate) */
-  /* Apple SF on Apple OS; Inter Variable as SF-like fallback on Windows */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable',
-    'Inter', 'Segoe UI', system-ui, sans-serif;
+  /* Apple SF on Apple OS; Segoe UI / system-ui on Windows */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI',
+    system-ui, sans-serif;
   --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace;
   /* Operate dense scale (~1.125 ratio) — captions must NOT inherit body 14px */
   --type-display: 1.125rem; /* 18px page */

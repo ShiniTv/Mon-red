@@ -1,4 +1,4 @@
-//! Portal público de reportes con PIN (sin cuenta de usuario).
+﻿//! Portal público de reportes con PIN (sin cuenta de usuario).
 
 use crate::auth::{hash_password, verify_password, AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
@@ -14,9 +14,6 @@ use axum::{
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const KEY_ENABLED: &str = "public_report_enabled";
@@ -25,37 +22,89 @@ const KEY_IP_LIMIT: &str = "public_report_critical_ip_limit";
 const KEY_MAC_LIMIT: &str = "public_report_critical_mac_limit";
 const KEY_WINDOW_HOURS: &str = "public_report_critical_window_hours";
 
-async fn setting_i64(pool: &sqlx::SqlitePool, key: &str, default: i64) -> i64 {
+async fn setting_i64(pool: &sqlx::PgPool, key: &str, default: i64) -> i64 {
     setting_get(pool, key)
         .await
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(default)
 }
 
-fn rate_map() -> &'static Mutex<HashMap<String, (u32, Instant)>> {
-    static MAP: OnceLock<Mutex<HashMap<String, (u32, Instant)>>> = OnceLock::new();
-    MAP.get_or_init(|| Mutex::new(HashMap::new()))
-}
+/// Rate limit persistente (`login_rate_limits`, clave `pubreport:{ip}`).
+/// Máx. 20 envíos / hora; no se pierde al reiniciar el proceso.
+async fn check_rate(pool: &sqlx::PgPool, ip: &str) -> AppResult<()> {
+    let rate_key = format!("pubreport:{}", ip);
+    let now = Utc::now();
+    let row: Option<(i64, String, Option<String>)> = sqlx::query_as(
+        "SELECT failures, window_start, locked_until FROM login_rate_limits WHERE rate_key = $1",
+    )
+    .bind(&rate_key)
+    .fetch_optional(pool)
+    .await?;
 
-fn check_rate(ip: &str) -> AppResult<()> {
-    let mut map = rate_map().lock().unwrap_or_else(|e| e.into_inner());
-    let now = Instant::now();
-    map.retain(|_, (_, t)| now.duration_since(*t) < Duration::from_secs(3600));
-    let entry = map.entry(ip.to_string()).or_insert((0, now));
-    if now.duration_since(entry.1) > Duration::from_secs(3600) {
-        *entry = (0, now);
+    if let Some((_, _, Some(locked))) = &row {
+        if let Ok(until) = chrono::DateTime::parse_from_rfc3339(locked) {
+            if until.with_timezone(&Utc) > now {
+                return Err(AppError::TooManyRequests(
+                    "Demasiados reportes desde esta IP. Intenta más tarde.".into(),
+                ));
+            }
+        }
     }
-    if entry.0 >= 20 {
-        return Err(AppError::TooManyRequests(
-            "Demasiados reportes desde esta IP. Intenta más tarde.".into(),
-        ));
-    }
-    entry.0 += 1;
+
+    let (count, window_start) = if let Some((f, w, _)) = row {
+        let start = chrono::DateTime::parse_from_rfc3339(&w)
+            .map(|t| t.with_timezone(&Utc))
+            .unwrap_or(now);
+        if now - start > chrono::Duration::hours(1) {
+            (1i64, now)
+        } else if f >= 20 {
+            let locked = (now + chrono::Duration::hours(1)).to_rfc3339();
+            sqlx::query(
+                r#"
+                INSERT INTO login_rate_limits (rate_key, failures, window_start, locked_until)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT(rate_key) DO UPDATE SET
+                    failures = excluded.failures,
+                    window_start = excluded.window_start,
+                    locked_until = excluded.locked_until
+                "#,
+            )
+            .bind(&rate_key)
+            .bind(f)
+            .bind(start.to_rfc3339())
+            .bind(&locked)
+            .execute(pool)
+            .await?;
+            return Err(AppError::TooManyRequests(
+                "Demasiados reportes desde esta IP. Intenta más tarde.".into(),
+            ));
+        } else {
+            (f + 1, start)
+        }
+    } else {
+        (1i64, now)
+    };
+
+    sqlx::query(
+        r#"
+        INSERT INTO login_rate_limits (rate_key, failures, window_start, locked_until)
+        VALUES ($1, $2, $3, NULL)
+        ON CONFLICT(rate_key) DO UPDATE SET
+            failures = excluded.failures,
+            window_start = excluded.window_start,
+            locked_until = NULL
+        "#,
+    )
+    .bind(&rate_key)
+    .bind(count)
+    .bind(window_start.to_rfc3339())
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
-async fn setting_get(pool: &sqlx::SqlitePool, key: &str) -> Option<String> {
-    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = ?")
+async fn setting_get(pool: &sqlx::PgPool, key: &str) -> Option<String> {
+    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = $1")
         .bind(key)
         .fetch_optional(pool)
         .await
@@ -63,11 +112,11 @@ async fn setting_get(pool: &sqlx::SqlitePool, key: &str) -> Option<String> {
         .flatten()
 }
 
-async fn setting_set(pool: &sqlx::SqlitePool, key: &str, value: &str) -> AppResult<()> {
+async fn setting_set(pool: &sqlx::PgPool, key: &str, value: &str) -> AppResult<()> {
     let now = Utc::now().to_rfc3339();
     sqlx::query(
         r#"
-        INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+        INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, $3)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
         "#,
     )
@@ -104,7 +153,7 @@ pub struct SetPublicReportAdmin {
     pub critical_window_hours: Option<i64>,
 }
 
-async fn admin_config(pool: &sqlx::SqlitePool, enabled: bool) -> PublicReportAdminConfig {
+async fn admin_config(pool: &sqlx::PgPool, enabled: bool) -> PublicReportAdminConfig {
     let pin_configured = setting_get(pool, KEY_PIN_HASH)
         .await
         .map(|h| !h.is_empty())
@@ -112,7 +161,7 @@ async fn admin_config(pool: &sqlx::SqlitePool, enabled: bool) -> PublicReportAdm
     PublicReportAdminConfig {
         enabled,
         pin_configured,
-        report_path: "/?mode=report".into(),
+        report_path: "/report".into(),
         critical_ip_limit: setting_i64(pool, KEY_IP_LIMIT, 3).await,
         critical_mac_limit: setting_i64(pool, KEY_MAC_LIMIT, 3).await,
         critical_window_hours: setting_i64(pool, KEY_WINDOW_HOURS, 24).await,
@@ -366,7 +415,7 @@ pub async fn create_public_ticket(
     }
 
     let peer = ip.as_deref().unwrap_or("unknown");
-    check_rate(peer)?;
+    check_rate(&state.pool, peer).await?;
 
     if let Some(ref bytes) = payload.file_bytes {
         if bytes.len() as u64 > state.config.media.max_upload_bytes {
@@ -436,7 +485,7 @@ pub async fn create_public_ticket(
             r#"
             SELECT id, display_name, mac_address
             FROM devices
-            WHERE ip_address = ? AND is_enabled = 1
+            WHERE ip_address = $1 AND is_enabled = 1
             LIMIT 1
             "#,
         )
@@ -459,7 +508,7 @@ pub async fn create_public_ticket(
         let ip_limit = setting_i64(&state.pool, KEY_IP_LIMIT, 3).await;
         if ip_limit > 0 {
             let used: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM service_records WHERE priority = 'critical' AND client_ip = ? AND created_at >= ?",
+                "SELECT COUNT(*) FROM service_records WHERE priority = 'critical' AND client_ip = $1 AND created_at >= $2",
             )
             .bind(peer)
             .bind(&since)
@@ -476,7 +525,7 @@ pub async fn create_public_ticket(
         if mac_limit > 0 {
             if let Some(mac) = matched_mac.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
                 let used: i64 = sqlx::query_scalar(
-                    "SELECT COUNT(*) FROM service_records WHERE priority = 'critical' AND client_mac = ? AND created_at >= ?",
+                    "SELECT COUNT(*) FROM service_records WHERE priority = 'critical' AND client_mac = $1 AND created_at >= $2",
                 )
                 .bind(mac)
                 .bind(&since)
@@ -526,7 +575,7 @@ pub async fn create_public_ticket(
             performed_at, scheduled_at, performed_by_user_id, performed_by_name,
             created_by, created_at, updated_at, closed_at, sla_due_at,
             issue_key, client_ip, client_mac
-        ) VALUES (?, ?, ?, ?, 'other', 'open', ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, ?, NULL, ?, ?, NULL, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, 'other', 'open', $5, $6, $7, $8, $9, NULL, NULL, $10, NULL, NULL, $11, NULL, $12, $13, NULL, $14, $15, $16, $17)
         "#,
     )
     .bind(&id)

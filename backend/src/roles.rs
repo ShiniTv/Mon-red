@@ -1,4 +1,4 @@
-//! Roles editables y excepciones de permisos por usuario.
+﻿//! Roles editables y excepciones de permisos por usuario.
 
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp};
@@ -63,8 +63,8 @@ pub struct SetOverridesPayload {
     pub overrides: Vec<PermissionOverride>,
 }
 
-pub async fn role_exists(pool: &sqlx::SqlitePool, key: &str) -> bool {
-    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM roles WHERE key = ?")
+pub async fn role_exists(pool: &sqlx::PgPool, key: &str) -> bool {
+    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM roles WHERE key = $1")
         .bind(key)
         .fetch_one(pool)
         .await
@@ -72,8 +72,8 @@ pub async fn role_exists(pool: &sqlx::SqlitePool, key: &str) -> bool {
         > 0
 }
 
-async fn to_dto(pool: &sqlx::SqlitePool, row: RoleRow) -> AppResult<RoleDto> {
-    let user_count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE role = ?")
+async fn to_dto(pool: &sqlx::PgPool, row: RoleRow) -> AppResult<RoleDto> {
+    let user_count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE role = $1")
         .bind(&row.key)
         .fetch_one(pool)
         .await?;
@@ -192,7 +192,7 @@ pub async fn create_role(
         .collect::<String>();
 
     sqlx::query(
-        "INSERT INTO roles (id, key, name, description, is_system, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
+        "INSERT INTO roles (id, key, name, description, is_system, created_at, updated_at) VALUES ($1, $2, $3, $4, 0, $5, $6)",
     )
     .bind(&id)
     .bind(&key)
@@ -204,7 +204,7 @@ pub async fn create_role(
     .await?;
 
     for permission in &perms {
-        sqlx::query("INSERT INTO role_permissions (role_key, permission) VALUES (?, ?)")
+        sqlx::query("INSERT INTO role_permissions (role_key, permission) VALUES ($1, $2)")
             .bind(&key)
             .bind(permission)
             .execute(&state.pool)
@@ -225,7 +225,7 @@ pub async fn create_role(
     .await?;
 
     let row = sqlx::query_as::<_, RoleRow>(
-        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = ?",
+        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = $1",
     )
     .bind(&key)
     .fetch_one(&state.pool)
@@ -233,7 +233,7 @@ pub async fn create_role(
     Ok(Json(to_dto(&state.pool, row).await?))
 }
 
-async fn count_active_with_roles_manage(pool: &sqlx::SqlitePool) -> AppResult<i64> {
+async fn count_active_with_roles_manage(pool: &sqlx::PgPool) -> AppResult<i64> {
     let users: Vec<(String, String)> =
         sqlx::query_as("SELECT id, role FROM users WHERE is_active = 1")
             .fetch_all(pool)
@@ -257,7 +257,7 @@ pub async fn update_role(
 ) -> AppResult<Json<RoleDto>> {
     actor.require_permission("roles.manage")?;
     let existing = sqlx::query_as::<_, RoleRow>(
-        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = ?",
+        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = $1",
     )
     .bind(&key)
     .fetch_optional(&state.pool)
@@ -294,19 +294,19 @@ pub async fn update_role(
         .take(200)
         .collect::<String>();
 
-    sqlx::query("UPDATE roles SET name = ?, description = ?, updated_at = ? WHERE key = ?")
+    sqlx::query("UPDATE roles SET name = $1, description = $2, updated_at = $3 WHERE key = $4")
         .bind(&name)
         .bind(&description)
         .bind(&now)
         .bind(&key)
         .execute(&state.pool)
         .await?;
-    sqlx::query("DELETE FROM role_permissions WHERE role_key = ?")
+    sqlx::query("DELETE FROM role_permissions WHERE role_key = $1")
         .bind(&key)
         .execute(&state.pool)
         .await?;
     for permission in &perms {
-        sqlx::query("INSERT INTO role_permissions (role_key, permission) VALUES (?, ?)")
+        sqlx::query("INSERT INTO role_permissions (role_key, permission) VALUES ($1, $2)")
             .bind(&key)
             .bind(permission)
             .execute(&state.pool)
@@ -314,12 +314,12 @@ pub async fn update_role(
     }
 
     if count_active_with_roles_manage(&state.pool).await? == 0 {
-        sqlx::query("DELETE FROM role_permissions WHERE role_key = ?")
+        sqlx::query("DELETE FROM role_permissions WHERE role_key = $1")
             .bind(&key)
             .execute(&state.pool)
             .await?;
         for permission in &previous {
-            sqlx::query("INSERT INTO role_permissions (role_key, permission) VALUES (?, ?)")
+            sqlx::query("INSERT INTO role_permissions (role_key, permission) VALUES ($1, $2)")
                 .bind(&key)
                 .bind(permission)
                 .execute(&state.pool)
@@ -344,7 +344,7 @@ pub async fn update_role(
     .await?;
 
     let row = sqlx::query_as::<_, RoleRow>(
-        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = ?",
+        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = $1",
     )
     .bind(&key)
     .fetch_one(&state.pool)
@@ -360,7 +360,7 @@ pub async fn delete_role(
 ) -> AppResult<Json<serde_json::Value>> {
     actor.require_permission("roles.manage")?;
     let existing = sqlx::query_as::<_, RoleRow>(
-        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = ?",
+        "SELECT id, key, name, description, is_system, created_at, updated_at FROM roles WHERE key = $1",
     )
     .bind(&key)
     .fetch_optional(&state.pool)
@@ -371,7 +371,7 @@ pub async fn delete_role(
             "Los roles de sistema no se pueden eliminar".into(),
         ));
     }
-    let used = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE role = ?")
+    let used = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE role = $1")
         .bind(&key)
         .fetch_one(&state.pool)
         .await?;
@@ -380,11 +380,11 @@ pub async fn delete_role(
             "No se puede eliminar un rol que todavía tiene usuarios".into(),
         ));
     }
-    sqlx::query("DELETE FROM role_permissions WHERE role_key = ?")
+    sqlx::query("DELETE FROM role_permissions WHERE role_key = $1")
         .bind(&key)
         .execute(&state.pool)
         .await?;
-    sqlx::query("DELETE FROM roles WHERE key = ?")
+    sqlx::query("DELETE FROM roles WHERE key = $1")
         .bind(&key)
         .execute(&state.pool)
         .await?;
@@ -409,14 +409,14 @@ pub async fn get_user_permissions(
     Path(id): Path<String>,
 ) -> AppResult<Json<UserPermissionState>> {
     actor.require_permission("users.manage")?;
-    let role: String = sqlx::query_scalar("SELECT role FROM users WHERE id = ?")
+    let role: String = sqlx::query_scalar("SELECT role FROM users WHERE id = $1")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
         .ok_or_else(|| AppError::NotFound("Usuario no encontrado".into()))?;
     let role_permissions = permissions::role_permissions(&state.pool, &role).await?;
     let overrides = sqlx::query_as::<_, PermissionOverride>(
-        "SELECT permission, effect FROM user_permission_overrides WHERE user_id = ? ORDER BY permission",
+        "SELECT permission, effect FROM user_permission_overrides WHERE user_id = $1 ORDER BY permission",
     )
     .bind(&id)
     .fetch_all(&state.pool)
@@ -440,7 +440,7 @@ pub async fn set_user_permissions(
 ) -> AppResult<Json<UserPermissionState>> {
     actor.require_permission("users.manage")?;
     actor.require_permission("roles.manage")?;
-    let _role: String = sqlx::query_scalar("SELECT role FROM users WHERE id = ?")
+    let _role: String = sqlx::query_scalar("SELECT role FROM users WHERE id = $1")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -481,13 +481,13 @@ pub async fn set_user_permissions(
         ));
     }
 
-    sqlx::query("DELETE FROM user_permission_overrides WHERE user_id = ?")
+    sqlx::query("DELETE FROM user_permission_overrides WHERE user_id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
     for item in &cleaned {
         sqlx::query(
-            "INSERT INTO user_permission_overrides (user_id, permission, effect) VALUES (?, ?, ?)",
+            "INSERT INTO user_permission_overrides (user_id, permission, effect) VALUES ($1, $2, $3)",
         )
         .bind(&id)
         .bind(&item.permission)
@@ -497,7 +497,7 @@ pub async fn set_user_permissions(
     }
 
     if count_active_with_roles_manage(&state.pool).await? == 0 {
-        sqlx::query("DELETE FROM user_permission_overrides WHERE user_id = ?")
+        sqlx::query("DELETE FROM user_permission_overrides WHERE user_id = $1")
             .bind(&id)
             .execute(&state.pool)
             .await?;

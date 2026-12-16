@@ -1,10 +1,10 @@
-//! Licencias offline firmadas (Ed25519). DRM comercial best-effort, no anti-tamper.
+﻿//! Licencias offline firmadas (Ed25519). DRM comercial best-effort, no anti-tamper.
 //! El producto operativo ya no aplica bloqueos; APIs/middleware quedan como no-op o legacy.
 
 #![allow(dead_code)]
 
 use crate::audit::record_audit;
-use crate::auth::{AuthUser, ClientIp};
+use crate::auth::{AuthUser, ClientIp, PeerIp};
 use crate::company;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -207,8 +207,8 @@ fn evaluate_status(payload: &LicensePayload, last_seen: Option<&str>) -> (Licens
     )
 }
 
-async fn load_last_seen(pool: &sqlx::SqlitePool) -> Option<String> {
-    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = ?")
+async fn load_last_seen(pool: &sqlx::PgPool) -> Option<String> {
+    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = $1")
         .bind(LAST_SEEN_KEY)
         .fetch_optional(pool)
         .await
@@ -216,11 +216,11 @@ async fn load_last_seen(pool: &sqlx::SqlitePool) -> Option<String> {
         .flatten()
 }
 
-async fn store_last_seen(pool: &sqlx::SqlitePool) -> AppResult<()> {
+async fn store_last_seen(pool: &sqlx::PgPool) -> AppResult<()> {
     let now = Utc::now().to_rfc3339();
     sqlx::query(
         r#"
-        INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+        INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, $3)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
         "#,
     )
@@ -234,7 +234,7 @@ async fn store_last_seen(pool: &sqlx::SqlitePool) -> AppResult<()> {
 
 pub async fn load_into(
     handle: &LicenseHandle,
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     path: &Path,
 ) -> LicenseRuntime {
     let runtime = if !path.is_file() {
@@ -359,7 +359,7 @@ pub async fn maybe_seed_company_from_license(state: &AppState) -> AppResult<()> 
         let now = Utc::now().to_rfc3339();
         sqlx::query(
             r#"
-            INSERT INTO app_settings (key, value, updated_at) VALUES ('company_profile', ?, ?)
+            INSERT INTO app_settings (key, value, updated_at) VALUES ('company_profile', $1, $2)
             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
             "#,
         )
@@ -520,7 +520,7 @@ pub async fn import_license(
 /// Importación loopback sin sesión (bootstrap / panel control).
 pub async fn import_license_local(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
     body: Bytes,
 ) -> AppResult<Json<LicensePublicView>> {
     crate::local_control::require_loopback_ip(ip.as_deref())?;
@@ -587,7 +587,7 @@ async fn install_license_bytes(
 
 pub async fn get_license_local(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<LicensePublicView>> {
     crate::local_control::require_loopback_ip(ip.as_deref())?;
     Ok(Json(public_view(&state).await))

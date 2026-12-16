@@ -4,7 +4,7 @@ Source of truth for staff UI density, chrome, and primitives. Prefer these token
 
 **Authority:** This file wins over Impeccable, Taste Skill, or any other design skill output. Skills are audit-only — they must not invent a second palette, typography, or breakpoint contract.
 
-**Apple theme trial (`ui/apple-theme-trial`):** visual chrome follows Apple HIG + Design Resources, implemented in `src/styles/apple-theme.css`. Density/layout contracts below still apply.
+**Apple chrome only (`ui/apple-theme-trial`):** colors / sidebar / phone dock via `apple-theme.css`. Staff content uses `.operate-workbench` (Linear density). Do not inflate NOC/lists with App Store padding or `rounded-2xl`.
 
 | Surface | Source |
 | --- | --- |
@@ -182,8 +182,8 @@ Use shared components instead of copy-pasting `min-h-11 md:h-8`:
 | --- | --- |
 | Staff app + Auth | Full Linear Operate kit + tokens |
 | Portal (staff-facing helpdesk chrome) | Kit; no extra `portal-shell` gradient |
-| Public report (`?mode=report`) | Named secondary surface — still ≥44px targets, ≥16px inputs, `--status-*` (no private hex for status) |
-| Widget / Control (`?mode=widget\|control`) | Same kit tokens; inventory in migrations |
+| Public report (`/report`) | Named secondary surface — still ≥44px targets, ≥16px inputs, `--status-*` (no private hex for status) |
+| Widget / Control (`/widget`, `/control`) | Same kit tokens; inventory in migrations |
 
 ## Chrome rules
 

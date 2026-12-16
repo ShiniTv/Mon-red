@@ -1,7 +1,7 @@
 //! Endpoints y helpers locales (solo loopback) para el panel de control del tray.
 //! Autostart, preflight y apagado sin requerir sesión admin en el navegador.
 
-use crate::auth::ClientIp;
+use crate::auth::PeerIp;
 use crate::db::{self, PreflightReport};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -115,7 +115,7 @@ pub struct LocalStatus {
     pub control_url: String,
     pub license_status: String,
     pub licensed_to: Option<String>,
-    /// Nombre visible del sistema (p. ej. B.U.H.O). Motor: MON-RED.
+    /// Nombre visible del sistema en esta instalación. Motor: MON-RED.
     pub product_name: String,
     pub engine_name: String,
     pub has_system_logo: bool,
@@ -133,7 +133,7 @@ pub struct AutostartBody {
 
 pub async fn local_status(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<LocalStatus>> {
     require_loopback(&ip)?;
     let port = state.config.server.port;
@@ -153,9 +153,9 @@ pub async fn local_status(
         migration_version: last.as_ref().and_then(|r| r.migration_version),
         expected_migration_version: db::EXPECTED_MIGRATION_VERSION,
         panel_url: format!("http://localhost:{port}/"),
-        widget_url: format!("http://localhost:{port}/?mode=widget"),
-        noc_url: format!("http://localhost:{port}/#section=noc"),
-        control_url: format!("http://localhost:{port}/?mode=control"),
+        widget_url: format!("http://localhost:{port}/widget"),
+        noc_url: format!("http://localhost:{port}/app/noc"),
+        control_url: format!("http://localhost:{port}/control"),
         license_status: match lic.status {
             crate::license::LicenseStatus::Valid => "valid".into(),
             crate::license::LicenseStatus::Grace => "grace".into(),
@@ -173,7 +173,7 @@ pub async fn local_status(
 
 pub async fn get_autostart(
     State(_state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<AutostartStatus>> {
     require_loopback(&ip)?;
     Ok(Json(AutostartStatus {
@@ -183,7 +183,7 @@ pub async fn get_autostart(
 
 pub async fn set_autostart_handler(
     State(_state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
     Json(body): Json<AutostartBody>,
 ) -> AppResult<Json<AutostartStatus>> {
     require_loopback(&ip)?;
@@ -195,7 +195,7 @@ pub async fn set_autostart_handler(
 
 pub async fn get_preflight(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<PreflightReport>> {
     require_loopback(&ip)?;
     if let Some(report) = db::read_preflight_report(&state.config.database.path) {
@@ -208,7 +208,7 @@ pub async fn get_preflight(
 
 pub async fn run_preflight(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<PreflightReport>> {
     require_loopback(&ip)?;
     let report = db::run_preflight(&state.pool, &state.config.database.path).await;
@@ -218,7 +218,7 @@ pub async fn run_preflight(
 
 pub async fn shutdown(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<serde_json::Value>> {
     require_loopback(&ip)?;
     let _ = state.shutdown_tx.send(true);
@@ -236,7 +236,7 @@ fn data_dir(db_path: &str) -> std::path::PathBuf {
 /// Escribe flag + apaga. Al rearrancar, `apply_pending_factory_reset` aplica el wipe.
 pub async fn factory_reset(
     State(state): State<AppState>,
-    ClientIp(ip): ClientIp,
+    PeerIp(ip): PeerIp,
 ) -> AppResult<Json<serde_json::Value>> {
     require_loopback(&ip)?;
     let dir = data_dir(&state.config.database.path);
@@ -249,7 +249,7 @@ pub async fn factory_reset(
     Ok(Json(serde_json::json!({
         "ok": true,
         "stopping": true,
-        "message": "Flag escrito. Detén el proceso/servicio si no se apaga solo y rearranca mon-red: el wipe (nivel B) corre al arrancar. Luego edita organization_name en mon-red.toml y completa el setup admin en localhost.",
+        "message": "Flag escrito. Detén el proceso/servicio si no se apaga solo y rearranca mon-red: el wipe (nivel B) borra data/ local y el esquema PostgreSQL al arrancar. Luego edita organization_name en mon-red.toml y completa el setup admin en localhost.",
         "flag_path": flag.display().to_string(),
     })))
 }
@@ -287,46 +287,27 @@ fn prune_manual_backups(dir: &std::path::Path, keep: usize) {
 }
 
 /// Nivel A: borra acceso (users/sessions/rate limits/overrides/shifts). Conserva inventario.
-/// Backup en `data/backups-manual`. Requiere acceso exclusivo a la DB.
-pub async fn reset_admin(db_path: &str) -> anyhow::Result<()> {
-    use sqlx::sqlite::{
-        SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous,
-    };
-    use std::str::FromStr;
-
-    if factory_reset_pending(db_path) {
+/// Opcionalmente deja un `pg_dump` en `data/backups-manual` si `pg_dump` está en PATH.
+pub async fn reset_admin(database_url: &str, data_dir_path: &str) -> anyhow::Result<()> {
+    if factory_reset_pending(data_dir_path) {
         anyhow::bail!(
             "Hay un factory reset pendiente (.factory-reset-pending). Arranca mon-red una vez para aplicarlo, o bórralo a mano antes de reset-admin."
         );
     }
-    let path = std::path::Path::new(db_path);
-    if !path.exists() {
-        anyhow::bail!("No existe la base {db_path}. Arranca mon-red una vez para crearla.");
-    }
 
-    let dir = data_dir(db_path);
+    let dir = data_dir(data_dir_path);
     let manual = dir.join("backups-manual");
     std::fs::create_dir_all(&manual)?;
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
-    let bak = manual.join(format!("mon-red-before-admin-reset-{stamp}.db"));
-    std::fs::copy(path, &bak)?;
-    prune_manual_backups(&manual, 3);
+    let bak = manual.join(format!("mon-red-before-admin-reset-{stamp}.dump"));
+    match crate::db::create_hot_backup(database_url, &bak).await {
+        Ok(()) => prune_manual_backups(&manual, 3),
+        Err(err) => tracing::warn!("No se pudo pg_dump antes de reset-admin: {err}"),
+    }
 
-    let opts = SqliteConnectOptions::from_str(&format!("sqlite://{}", db_path))?
-        .create_if_missing(false)
-        .journal_mode(SqliteJournalMode::Wal)
-        .synchronous(SqliteSynchronous::Normal)
-        .foreign_keys(true)
-        .busy_timeout(std::time::Duration::from_secs(3));
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(opts)
-        .await
-        .map_err(|e| {
-            anyhow::anyhow!(
-                "No se pudo abrir la DB en exclusivo (¿mon-red sigue corriendo?): {e}"
-            )
-        })?;
+    let pool = crate::db::init_pool(database_url).await.map_err(|e| {
+        anyhow::anyhow!("No se pudo conectar a PostgreSQL (¿servicio caído / URL mala?): {e}")
+    })?;
 
     let mut tx = pool.begin().await?;
     for sql in [
@@ -336,19 +317,13 @@ pub async fn reset_admin(db_path: &str) -> anyhow::Result<()> {
         "DELETE FROM duty_shifts",
         "DELETE FROM users",
     ] {
-        if let Err(err) = sqlx::query(sql).execute(&mut *tx).await {
-            let msg = err.to_string();
-            if !msg.contains("no such table") {
-                pool.close().await;
-                return Err(err.into());
-            }
-        }
+        sqlx::query(sql).execute(&mut *tx).await?;
     }
     tx.commit().await?;
     pool.close().await;
 
     tracing::warn!(
-        "reset-admin OK. Backup: {}. Arranca mon-red y crea el admin en http://127.0.0.1:8440",
+        "reset-admin OK. Backup (si hubo): {}. Arranca mon-red y crea el admin en http://127.0.0.1:8440",
         bak.display()
     );
     Ok(())
@@ -457,39 +432,89 @@ mod tests {
     use super::*;
     use crate::db::init_pool;
 
+    /// `MON_RED_DATABASE_URL` o `DATABASE_URL` — solo para pruebas ignoradas contra Postgres.
+    fn pg_integration_database_url() -> Option<String> {
+        std::env::var("MON_RED_DATABASE_URL")
+            .ok()
+            .or_else(|| std::env::var("DATABASE_URL").ok())
+            .filter(|u| !u.trim().is_empty())
+    }
+
+    #[test]
+    fn loopback_allows_only_local_peers() {
+        assert!(require_loopback_ip(Some("127.0.0.1")).is_ok());
+        assert!(require_loopback_ip(Some("::1")).is_ok());
+        assert!(require_loopback_ip(Some("localhost")).is_ok());
+        assert!(require_loopback_ip(Some("192.168.1.10")).is_err());
+        assert!(require_loopback_ip(Some("10.0.0.1")).is_err());
+        assert!(require_loopback_ip(None).is_err());
+        assert!(require_loopback_ip(Some("")).is_err());
+    }
+
+    /// Integración real contra PostgreSQL (`migrations_pg`). No corre en CI por defecto.
+    ///
+    /// ```text
+    /// set MON_RED_DATABASE_URL=postgres://...
+    /// cargo test -p mon-red reset_admin_clears_auth_keeps_devices -- --ignored
+    /// ```
+    ///
+    /// Usa una base dedicada de prueba: `reset-admin` borra **todos** los usuarios/sesiones.
     #[tokio::test]
+    #[ignore = "requires Postgres (MON_RED_DATABASE_URL or DATABASE_URL); run with cargo test -- --ignored"]
     async fn reset_admin_clears_auth_keeps_devices() {
+        let database_url = pg_integration_database_url().unwrap_or_else(|| {
+            panic!(
+                "Define MON_RED_DATABASE_URL o DATABASE_URL para ejecutar pruebas Postgres ignoradas"
+            )
+        });
+
+        let suffix = uuid::Uuid::new_v4().to_string();
+        let user_id = format!("u-reset-admin-{suffix}");
+        let device_id = format!("d-reset-admin-{suffix}");
+        let shift_id = format!("s-reset-admin-{suffix}");
+        let username = format!("reset_admin_test_{suffix}");
+
         let tmp =
-            std::env::temp_dir().join(format!("mon_red_reset_admin_{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("mon_red_reset_admin_data_{suffix}"));
         std::fs::create_dir_all(&tmp).unwrap();
-        let db = tmp.join("mon-red.db");
-        let db_str = db.to_string_lossy().to_string();
-        let pool = init_pool(&db_str).await.expect("init");
+        // Ruta legacy tipo data/mon-red.db: solo define el directorio de backups para reset_admin.
+        let data_db_path = tmp.join("mon-red.db");
+        let data_dir_path = data_db_path.to_string_lossy().to_string();
+
+        let pool = init_pool(&database_url).await.expect("init_pool");
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query(
-            "INSERT INTO users (id, username, full_name, password_hash, role, is_active, created_at, updated_at) VALUES ('u1', 'admin', 'Admin', 'x', 'admin', 1, ?, ?)",
+            "INSERT INTO users (id, username, full_name, password_hash, role, is_active, created_at, updated_at) VALUES ($1, $2, 'Admin', 'x', 'admin', 1, $3, $4)",
         )
+        .bind(&user_id)
+        .bind(&username)
         .bind(&now)
         .bind(&now)
         .execute(&pool)
         .await
         .expect("user");
-        let _ = sqlx::query(
-            "INSERT INTO user_permission_overrides (user_id, permission, effect) VALUES ('u1', 'devices.view', 'grant')",
-        )
-        .execute(&pool)
-        .await;
-        let _ = sqlx::query(
-            "INSERT INTO duty_shifts (id, label, user_id, start_at, end_at, recurrence, is_enabled, created_at) VALUES ('s1', 'Noche', 'u1', ?, ?, 'once', 1, ?)",
-        )
-        .bind(&now)
-        .bind(&now)
-        .bind(&now)
-        .execute(&pool)
-        .await;
         sqlx::query(
-            "INSERT INTO devices (id, hostname, display_name, device_type, ip_address, status, criticality, created_at, updated_at) VALUES ('d1', 'sw1', 'SW1', 'switch', '10.0.0.1', 'online', 'high', ?, ?)",
+            "INSERT INTO user_permission_overrides (user_id, permission, effect) VALUES ($1, 'devices.view', 'grant')",
         )
+        .bind(&user_id)
+        .execute(&pool)
+        .await
+        .expect("override");
+        sqlx::query(
+            "INSERT INTO duty_shifts (id, label, user_id, start_at, end_at, recurrence, is_enabled, created_at) VALUES ($1, 'Noche', $2, $3, $4, 'once', 1, $5)",
+        )
+        .bind(&shift_id)
+        .bind(&user_id)
+        .bind(&now)
+        .bind(&now)
+        .bind(&now)
+        .execute(&pool)
+        .await
+        .expect("shift");
+        sqlx::query(
+            "INSERT INTO devices (id, hostname, display_name, device_type, ip_address, status, criticality, created_at, updated_at) VALUES ($1, 'sw1', 'SW1', 'switch', '10.0.0.1', 'online', 'high', $2, $3)",
+        )
+        .bind(&device_id)
         .bind(&now)
         .bind(&now)
         .execute(&pool)
@@ -497,30 +522,41 @@ mod tests {
         .expect("device");
         pool.close().await;
 
-        reset_admin(&db_str).await.expect("reset_admin");
+        reset_admin(&database_url, &data_dir_path)
+            .await
+            .expect("reset_admin");
 
-        let pool = init_pool(&db_str).await.expect("reopen");
-        let users: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        let pool = init_pool(&database_url).await.expect("reopen");
+        let user_rows: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE id = $1")
+                .bind(&user_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let device_rows: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM devices WHERE id = $1")
+                .bind(&device_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let override_rows: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM user_permission_overrides WHERE user_id = $1",
+        )
+        .bind(&user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let shift_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM duty_shifts WHERE id = $1")
+            .bind(&shift_id)
             .fetch_one(&pool)
             .await
             .unwrap();
-        let devices: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM devices")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        let overrides: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_permission_overrides")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        let shifts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM duty_shifts")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(users, 0);
-        assert_eq!(overrides, 0);
-        assert_eq!(shifts, 0);
-        assert_eq!(devices, 1);
-        let report = crate::db::run_preflight(&pool, &db_str).await;
+        assert_eq!(user_rows, 0);
+        assert_eq!(override_rows, 0);
+        assert_eq!(shift_rows, 0);
+        assert_eq!(device_rows, 1);
+
+        let report = crate::db::run_preflight(&pool, &data_dir_path).await;
         assert!(
             report.ok,
             "preflight after reset-admin: {:?}",

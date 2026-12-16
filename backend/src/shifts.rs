@@ -1,4 +1,4 @@
-use crate::audit::record_audit;
+﻿use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -96,7 +96,7 @@ pub async fn create_duty_shift(
         return Err(AppError::BadRequest("Recurrencia inválida".into()));
     }
     let user_ok: Option<(String,)> = sqlx::query_as(
-        "SELECT id FROM users WHERE id = ? AND is_active = 1 AND role IN ('admin','technician')",
+        "SELECT id FROM users WHERE id = $1 AND is_active = 1 AND role IN ('admin','technician')",
     )
     .bind(payload.user_id.trim())
     .fetch_optional(&state.pool)
@@ -121,7 +121,7 @@ pub async fn create_duty_shift(
         INSERT INTO duty_shifts (
             id, label, user_id, start_at, end_at, recurrence, weekday,
             start_time, end_time, site_scope, is_enabled, created_by, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11, $12)
         "#,
     )
     .bind(&id)
@@ -152,7 +152,7 @@ pub async fn create_duty_shift(
     )
     .await?;
 
-    let row = sqlx::query_as::<_, DutyShiftRow>(&format!("{SHIFT_SELECT} WHERE s.id = ?"))
+    let row = sqlx::query_as::<_, DutyShiftRow>(&format!("{SHIFT_SELECT} WHERE s.id = $1"))
         .bind(&id)
         .fetch_one(&state.pool)
         .await?;
@@ -166,14 +166,14 @@ pub async fn delete_duty_shift(
     Path(id): Path<String>,
 ) -> AppResult<Json<serde_json::Value>> {
     actor.require_permission("settings.manage")?;
-    let label: Option<String> = sqlx::query_scalar("SELECT label FROM duty_shifts WHERE id = ?")
+    let label: Option<String> = sqlx::query_scalar("SELECT label FROM duty_shifts WHERE id = $1")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?;
     let Some(label) = label else {
         return Err(AppError::NotFound("Turno no encontrado".into()));
     };
-    sqlx::query("DELETE FROM duty_shifts WHERE id = ?")
+    sqlx::query("DELETE FROM duty_shifts WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -192,7 +192,7 @@ pub async fn delete_duty_shift(
     Ok(Json(json!({ "ok": true })))
 }
 
-pub async fn current_on_duty(pool: &sqlx::SqlitePool) -> AppResult<Vec<OnDutyOperator>> {
+pub async fn current_on_duty(pool: &sqlx::PgPool) -> AppResult<Vec<OnDutyOperator>> {
     let rows = sqlx::query_as::<_, DutyShiftRow>(&format!(
         "{SHIFT_SELECT} WHERE s.is_enabled = 1 AND u.is_active = 1"
     ))

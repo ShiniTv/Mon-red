@@ -1,30 +1,33 @@
-# PostgreSQL (SKU hosted — futuro)
+# PostgreSQL
 
-## Decisión de producto
+> **2026-03-16:** cutover on‑prem a PostgreSQL **cableado en código**. Operativa: [`POSTGRES-CUTOVER.md`](POSTGRES-CUTOVER.md). Hallazgos: [`AUDITORIA-SISTEMA.md`](AUDITORIA-SISTEMA.md).
 
-| SKU | Base de datos | Notas |
+## SKUs
+
+| SKU | Base de datos | Estado |
 |-----|---------------|--------|
-| **Appliance on‑prem (actual)** | SQLite (`data/mon-red.db`) | Binario portable, tray, factory reset por archivos, backups `VACUUM INTO` / `.db.enc` |
-| **Hosted (futuro)** | PostgreSQL | Despliegue gestionado / HA; no es el default del producto vendido hoy |
+| **Appliance on‑prem (central multi-sede)** | PostgreSQL (`[database].url`) | Código listo; soak/ETL en sitio |
+| **Legacy SQLite** | `data/mon-red.db` | Solo ETL / rollback durante soak 7d |
+| **Hosted (futuro)** | PostgreSQL gestionado / HA | Mismo motor; despliegue distinto |
 
-No se mantiene un “dual backend eterno” en el mismo modo de deploy. Postgres es un **SKU distinto** cuando el producto licenciable on‑prem ya esté estable.
+Sin dual permanente. Un solo motor: Postgres.
 
-## Cuándo abordarlo
+## Ya hecho (Fase 2 código)
 
-Después de:
+- `sqlx` feature `postgres`; `PgPool`
+- `backend/migrations_pg/0001_baseline.sql` al arranque
+- Backups `pg_dump -Fc` + cifrado AES
+- Restore: `mon-red.exe --restore-dump <archivo.dump>`
+- Runbook ETL: `scripts/etl-sqlite-to-pg.md`
 
-1. Perfil Empresa + defaults neutros
-2. Licencias `.lic` en producción interna
-3. Operación estable del appliance SQLite
+## Pendiente en sitio
 
-## Trabajo estimado (orden de magnitud L)
+1. Instalar Postgres 14+ y crear DB/rol
+2. Configurar `url` / `MON_RED_DATABASE_URL`
+3. ETL desde SQLite si hay datos
+4. Restore drill + escrow `mon-red.key`
+5. Soak 7 días
 
-- Reescribir migraciones / baseline PG
-- Sustituir `SqlitePool` y placeholders `?` → `$1`
-- Backups `pg_dump` / managed
-- Preflight y factory reset sin modelo de archivo único
-- ETL opcional `sqlite → postgres` para clientes que migren
+## Hosted (futuro)
 
-## Licencias
-
-Cuando exista el SKU hosted, el emisor podrá usar `edition: hosted` (o feature flag equivalente). Hasta entonces no emitir ediciones que asuman Postgres.
+Misma app; `edition: hosted` / flags de despliegue cuando exista el SKU. No emitir licencias que asuman otro motor.

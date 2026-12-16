@@ -27,7 +27,7 @@ pub struct SecretBox {
 }
 
 impl SecretBox {
-    /// Carga o genera una clave local de 32 bytes junto a la base de datos SQLite.
+    /// Carga o genera una clave local de 32 bytes en el directorio de datos (`database.path`).
     /// Si existe `MON_RED_SECRET_KEY`, deriva la clave desde esa variable.
     pub fn load_or_create(db_path: &str) -> anyhow::Result<Self> {
         if let Ok(env_key) = std::env::var("MON_RED_SECRET_KEY") {
@@ -82,7 +82,7 @@ impl SecretBox {
         Ok(format!("{}{}", ENC_PREFIX, B64.encode(combined)))
     }
 
-    /// Cifra un archivo completo (respaldo SQLite). Formato: `MRB1` + nonce de 12 bytes + AES-GCM.
+    /// Cifra un archivo completo (respaldo `pg_dump`). Formato: `MRB1` + nonce de 12 bytes + AES-GCM.
     pub fn encrypt_bytes(&self, plaintext: &[u8]) -> anyhow::Result<Vec<u8>> {
         let cipher = Aes256Gcm::new_from_slice(&self.key)
             .map_err(|_| anyhow::anyhow!("Clave AES inválida"))?;

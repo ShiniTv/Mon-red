@@ -1,8 +1,8 @@
-//! Catálogo de permisos y cálculo de permisos efectivos.
+﻿//! Catálogo de permisos y cálculo de permisos efectivos.
 
 use crate::error::AppResult;
 use serde::Serialize;
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, Serialize)]
@@ -51,12 +51,12 @@ pub fn is_known(permission: &str) -> bool {
 }
 
 pub async fn effective_permissions(
-    pool: &SqlitePool,
+    pool: &PgPool,
     user_id: &str,
     role: &str,
 ) -> AppResult<Vec<String>> {
     let rows: Vec<String> =
-        sqlx::query_scalar("SELECT permission FROM role_permissions WHERE role_key = ?")
+        sqlx::query_scalar("SELECT permission FROM role_permissions WHERE role_key = $1")
             .bind(role)
             .fetch_all(pool)
             .await
@@ -64,7 +64,7 @@ pub async fn effective_permissions(
     let mut set: BTreeSet<String> = rows.into_iter().collect();
 
     let overrides: Vec<(String, String)> = sqlx::query_as(
-        "SELECT permission, effect FROM user_permission_overrides WHERE user_id = ?",
+        "SELECT permission, effect FROM user_permission_overrides WHERE user_id = $1",
     )
     .bind(user_id)
     .fetch_all(pool)
@@ -84,9 +84,9 @@ pub async fn effective_permissions(
     Ok(set.into_iter().collect())
 }
 
-pub async fn role_permissions(pool: &SqlitePool, role: &str) -> AppResult<Vec<String>> {
+pub async fn role_permissions(pool: &PgPool, role: &str) -> AppResult<Vec<String>> {
     let rows: Vec<String> =
-        sqlx::query_scalar("SELECT permission FROM role_permissions WHERE role_key = ? ORDER BY permission")
+        sqlx::query_scalar("SELECT permission FROM role_permissions WHERE role_key = $1 ORDER BY permission")
             .bind(role)
             .fetch_all(pool)
             .await?;

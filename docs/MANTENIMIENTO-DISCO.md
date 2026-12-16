@@ -1,7 +1,8 @@
 # Mantenimiento de disco
 
-Este documento se unificó en el cheatsheet operativo.
+Este documento se unificó en la guía detallada:
 
-**Lee y usa:** [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) (sección *Mantenimiento de disco* y `ops.ps1 prune`).
+**→ [LIMPIEZA-DISCO.md](LIMPIEZA-DISCO.md)**
 
-Instalación: [GUIA-INSTALACION.md](GUIA-INSTALACION.md). Orquestador: [`ops.ps1`](../ops.ps1).
+Cheatsheet corto: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) (`ops.ps1 prune`).  
+Índice: [README.md](README.md).

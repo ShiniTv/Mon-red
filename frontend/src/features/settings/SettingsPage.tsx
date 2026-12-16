@@ -163,9 +163,9 @@ export function SettingsPage({
   const [subnets, setSubnets] = useState<string[]>([]);
   const [subnetMode, setSubnetMode] = useState<'cidr' | 'range'>('cidr');
   const [cidrBase, setCidrBase] = useState('10.10.0.0');
-  const [cidrMask, setCidrMask] = useState('20');
-  const [rangeStart, setRangeStart] = useState('10.10.0.0');
-  const [rangeEnd, setRangeEnd] = useState('10.10.10.255');
+  const [cidrMask, setCidrMask] = useState('22');
+  const [rangeStart, setRangeStart] = useState('10.10.1.0');
+  const [rangeEnd, setRangeEnd] = useState('10.10.4.255');
   const [savingSubnets, setSavingSubnets] = useState(false);
 
   type SettingsTab =
@@ -281,7 +281,7 @@ export function SettingsPage({
       preset === 'compact'
         ? 'width=400,height=560'
         : 'width=1280,height=800';
-    const qs = preset === 'secondary' ? '/?mode=widget&fs=1' : '/?mode=widget';
+    const qs = preset === 'secondary' ? '/widget?fs=1' : '/widget';
     window.open(
       qs,
       'mon-red-widget',
@@ -612,7 +612,21 @@ export function SettingsPage({
       }
     } else {
       if (!isValidIpv4(rangeStart) || !isValidIpv4(rangeEnd)) {
-        onToast('IP inicial o final inválida. Ejemplo: 10.10.0.0 → 10.10.10.255', 'error');
+        onToast('IP inicial o final inválida. Ejemplo: 10.10.1.0 → 10.10.4.255', 'error');
+        return;
+      }
+      const toInt = (ip: string) =>
+        ip.split('.').reduce((acc, o) => (acc << 8) + Number(o), 0) >>> 0;
+      const count = toInt(rangeEnd.trim()) - toInt(rangeStart.trim()) + 1;
+      if (count < 1) {
+        onToast('La IP final debe ser mayor o igual a la inicial', 'error');
+        return;
+      }
+      if (count > 1024) {
+        onToast(
+          `Máximo 1024 IPs por destino (${count} en este rango). Parte p. ej. 10.10.1.0-10.10.4.255 y 10.10.5.0-10.10.8.255.`,
+          'error'
+        );
         return;
       }
     }
@@ -695,7 +709,7 @@ export function SettingsPage({
       <div className="hidden md:block shrink-0">
         <PageHeader
           title="Configuración del Sistema"
-          subtitle="Motor MON-RED 2.0, perfiles SNMP cifrados, respaldo en caliente SQLite (`VACUUM INTO`), RBAC y seguridad de cuenta."
+          subtitle="Motor MON-RED 2.0, PostgreSQL, respaldos cifrados (pg_dump), perfiles SNMP cifrados, RBAC y seguridad de cuenta."
         />
       </div>
 
@@ -817,7 +831,7 @@ export function SettingsPage({
                   Preflight
                 </div>
                 <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
-                  Migraciones e integridad SQLite · <span className="font-mono-num">mon-red.exe --preflight</span>
+                  Migraciones e integridad PostgreSQL · <span className="font-mono-num">mon-red.exe --preflight</span>
                 </p>
               </div>
               <Button
@@ -1023,10 +1037,11 @@ export function SettingsPage({
                 Subredes CIDR o rangos IP para el escáner.
               </p>
               <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
-                Configura subredes CIDR (hasta /19) o rangos exactos. Para tu LAN usa{' '}
-                <code className="font-mono-num">10.10.0.0</code> →{' '}
-                <code className="font-mono-num">10.10.10.255</code> (modo rango) o máscara{' '}
-                <code className="font-mono-num">/20</code>.
+                Máximo <strong>1024 IPs por destino</strong> (anti-saturación de red/CPU). CIDR hasta{' '}
+                <code className="font-mono-num">/22</code>. LAN grande: varios rangos, p. ej.{' '}
+                <code className="font-mono-num">10.10.1.0-10.10.4.255</code>,{' '}
+                <code className="font-mono-num">10.10.5.0-10.10.8.255</code>,{' '}
+                <code className="font-mono-num">10.10.9.0-10.10.10.255</code>.
               </p>
             </div>
           </div>
@@ -1098,10 +1113,7 @@ export function SettingsPage({
                     options={[
                       { id: '24', label: '/24 · 254 IPs' },
                       { id: '23', label: '/23 · 510 IPs' },
-                      { id: '22', label: '/22 · 1.022 IPs' },
-                      { id: '21', label: '/21 · 2.046 IPs' },
-                      { id: '20', label: '/20 · 4.094 IPs' },
-                      { id: '19', label: '/19 · 8.190 IPs' },
+                      { id: '22', label: '/22 · 1.022 IPs (máx.)' },
                     ]}
                   />
                 </Field>
@@ -1222,7 +1234,7 @@ export function SettingsPage({
                 </h2>
                 <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
                   Motor: MON-RED. Aquí defines la empresa cliente y el nombre del sistema
-                  en esta instalación (p. ej. B.U.H.O para Grupo San Juan).
+                  en esta instalación (nombre comercial; el motor sigue siendo MON-RED).
                 </p>
               </div>
             </div>
@@ -1429,7 +1441,7 @@ export function SettingsPage({
               <Field
                 label="Nombre del sistema"
                 className="md:col-span-2"
-                hint="Cómo se llama esta instalación en pantalla e informes. Motor siempre MON-RED. Ejemplo San Juan: B.U.H.O. Vacío = MON-RED."
+                hint="Nombre visible en pantalla e informes. Motor siempre MON-RED. Vacío = MON-RED."
               >
                 <TextInput
                   value={companyDraft.product_name}
@@ -1437,7 +1449,7 @@ export function SettingsPage({
                   onChange={(e) =>
                     setCompanyDraft((d) => ({ ...d, product_name: e.target.value }))
                   }
-                  placeholder="B.U.H.O"
+                  placeholder="Nombre de la instalación"
                 />
               </Field>
               <Field label="Nombre de la empresa (informes)" className="md:col-span-2">
@@ -1972,26 +1984,27 @@ export function SettingsPage({
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <div className="min-w-0 leading-none">
-              <h2 className="text-[length:var(--type-body)] font-semibold">Reportes</h2>
+              <h2 className="text-[length:var(--type-body)] font-semibold">Portal público de tickets</h2>
               <p className="text-[length:var(--type-caption)] text-[var(--text-muted)] mt-0.5">
-                Portal público, PIN y límites por IP / equipo.
+                URL con PIN para que el personal abra tickets (no es el menú Reportes / SLA).
               </p>
             </div>
           </div>
-          <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
-            URL del personal:{' '}
-            <span className="font-mono-num">
+          <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+            Comparte solo esta URL canónica:{' '}
+            <span className="font-mono-num break-all text-[var(--text-primary)]">
               {typeof window !== 'undefined'
-                ? `${window.location.origin}/?mode=report`
-                : 'http://IP:8440/?mode=report'}
+                ? `${window.location.origin}/report`
+                : 'http://IP:8440/report'}
             </span>
-            . El límite por MAC aplica cuando la IP coincide con un equipo del inventario que tiene MAC.
-            Un valor 0 deja ese límite sin tope. El máximo de 20 reportes por hora e IP se mantiene.
+            . Debe abrir la pantalla de PIN + formulario de ticket. Si ves el panel de administración,
+            la URL es incorrecta (p. ej. legacy <span className="font-mono-num">/?mode=report</span> sin
+            redirección) o estás en la misma pestaña de sesión staff: ábrela en ventana privada o
+            «Abrir portal».
           </p>
-          <p className="md:hidden text-[length:var(--type-caption)] text-[var(--text-muted)] font-mono-num truncate">
-            {typeof window !== 'undefined'
-              ? `${window.location.origin}/?mode=report`
-              : '/?mode=report'}
+          <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
+            Límite por MAC: cuando la IP coincide con un equipo del inventario con MAC. Valor 0 = sin
+            tope. Sigue aplicando el máximo de 20 reportes por hora e IP.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -2099,16 +2112,26 @@ export function SettingsPage({
               variant="secondary"
               size="sm"
               onClick={async () => {
-                const url = `${window.location.origin}/?mode=report`;
+                const url = `${window.location.origin}/report`;
                 try {
                   await navigator.clipboard.writeText(url);
-                  onToast('URL copiada', 'success');
+                  onToast('URL del portal copiada (/report)', 'success');
                 } catch {
                   onToast(url, 'info');
                 }
               }}
             >
               Copiar URL
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                window.open(`${window.location.origin}/report`, 'mon-red-public-report', 'noopener,noreferrer');
+              }}
+            >
+              Abrir portal
             </Button>
           </div>
         </div>
@@ -2376,31 +2399,59 @@ export function SettingsPage({
 
       {/* Modal: New User */}
       <Modal open={newUserModal} onClose={() => setNewUserModal(false)} title="Crear usuario" maxWidth="max-w-md">
-        <form onSubmit={handleCreateUser} className="space-y-4">
+        <form
+          onSubmit={handleCreateUser}
+          className="space-y-4"
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
+          data-form-type="other"
+        >
+          {/* Honeypot: desvía autofill / «correo oculto» del navegador fuera de los campos reales */}
+          <div className="sr-only" aria-hidden="true">
+            <label>
+              email
+              <input type="email" name="email" tabIndex={-1} autoComplete="email" />
+            </label>
+          </div>
           <Field label="Usuario">
             <TextInput
               required
               minLength={3}
+              name="mon_red_new_username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="ej. jperez"
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              inputMode="text"
+              data-1p-ignore
+              data-lpignore="true"
             />
           </Field>
           <Field label="Nombre completo">
             <TextInput
               required
+              name="mon_red_new_fullname"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              autoComplete="name"
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
             />
           </Field>
           <Field label="Correo" optional>
             <TextInput
-              type="email"
+              type="text"
+              name="mon_red_new_email"
+              inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
             />
           </Field>
           <Field label="Rol">
@@ -2425,10 +2476,13 @@ export function SettingsPage({
               required
               minLength={8}
               type="password"
+              name="mon_red_new_password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Mín. 8 caracteres"
               autoComplete="new-password"
+              data-1p-ignore
+              data-lpignore="true"
             />
           </Field>
           <div className="flex justify-end gap-2 pt-2">

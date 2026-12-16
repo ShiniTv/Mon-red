@@ -95,18 +95,22 @@ pub struct NetworkFindingRow {
     pub resolved_at: Option<String>,
 }
 
-/// Expande un destino de escaneo: IP única, CIDR (hasta /19, máx. 8192 hosts)
-/// o rango explícito `IP_INICIO-IP_FIN` (por ejemplo `10.10.0.0-10.10.10.255`).
+/// Expande un destino de escaneo: IP única, CIDR (máx. /22 ≈ 1022 hosts) o rango
+/// `IP_INICIO-IP_FIN`. Tope duro: **1024** direcciones por destino (protege LAN/CPU).
 pub fn expand_scan_target(spec: &str) -> AppResult<Vec<String>> {
-    const MAX_HOSTS: u32 = 8192;
+    const MAX_HOSTS: u32 = 1024;
     let trimmed = spec.trim();
 
     if let Some((start_s, end_s)) = trimmed.split_once('-') {
         let start_ip: std::net::Ipv4Addr = start_s.trim().parse().map_err(|_| {
-            AppError::BadRequest("IP inicial inválida en rango (ejemplo: 10.10.0.0-10.10.10.255)".into())
+            AppError::BadRequest(
+                "IP inicial inválida en rango (ejemplo: 10.10.1.0-10.10.4.255)".into(),
+            )
         })?;
         let end_ip: std::net::Ipv4Addr = end_s.trim().parse().map_err(|_| {
-            AppError::BadRequest("IP final inválida en rango (ejemplo: 10.10.0.0-10.10.10.255)".into())
+            AppError::BadRequest(
+                "IP final inválida en rango (ejemplo: 10.10.1.0-10.10.4.255)".into(),
+            )
         })?;
         let s = u32::from(start_ip);
         let e = u32::from(end_ip);
@@ -118,8 +122,8 @@ pub fn expand_scan_target(spec: &str) -> AppResult<Vec<String>> {
         let count = e - s + 1;
         if count > MAX_HOSTS {
             return Err(AppError::BadRequest(format!(
-                "El rango supera el máximo permitido de {} direcciones IP por escaneo",
-                MAX_HOSTS
+                "El rango supera el máximo de {} IPs por destino (medida anti-saturación). Parte la LAN en varios rangos ≤{} (ej. 10.10.1.0-10.10.4.255, luego 10.10.5.0-10.10.8.255).",
+                MAX_HOSTS, MAX_HOSTS
             )));
         }
         return Ok((s..=e).map(|n| std::net::Ipv4Addr::from(n).to_string()).collect());
@@ -134,17 +138,25 @@ pub fn expand_scan_target(spec: &str) -> AppResult<Vec<String>> {
 
     let net: Ipv4Net = trimmed.parse().map_err(|_| {
         AppError::BadRequest(
-            "Destino inválido (ejemplos: 192.168.1.50, 192.168.1.50/32, 10.10.0.0/20 o 10.10.0.0-10.10.10.255)".into(),
+            "Destino inválido (ejemplos: 192.168.1.50, 192.168.1.0/24, 10.10.0.0/22 o 10.10.1.0-10.10.4.255)".into(),
         )
     })?;
 
-    if net.prefix_len() < 19 {
+    // /22 ≈ 1022 hosts; prefijos más anchos (/21…) exceden el tope de 1024.
+    if net.prefix_len() < 22 {
         return Err(AppError::BadRequest(
-            "El rango CIDR máximo permitido por escaneo es /19 (8190 hosts). Para rangos exactos usa IP_INICIO-IP_FIN.".into(),
+            "CIDR máximo por destino: /22 (~1022 hosts). Para redes más grandes agrega varios /22 o rangos ≤1024 IPs.".into(),
         ));
     }
 
-    Ok(net.hosts().map(|ip| ip.to_string()).collect())
+    let hosts: Vec<String> = net.hosts().map(|ip| ip.to_string()).collect();
+    if hosts.len() as u32 > MAX_HOSTS {
+        return Err(AppError::BadRequest(format!(
+            "El destino supera el máximo de {} IPs por escaneo",
+            MAX_HOSTS
+        )));
+    }
+    Ok(hosts)
 }
 
 pub async fn run_subnet_scan(
@@ -402,7 +414,7 @@ pub async fn execute_scan(
     let _ = sqlx::query(
         r#"
         INSERT INTO scan_snapshots (id, cidr, scanned_hosts, active_hosts_count, rogue_count, changes_count, duration_ms, hosts_json, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         "#,
     )
     .bind(&snap_id)
@@ -441,7 +453,7 @@ async fn record_finding(
 ) {
     // Evitar duplicados si ya hay un hallazgo abierto igual para esa IP y tipo
     let existing: Option<(String,)> = sqlx::query_as(
-        "SELECT id FROM network_findings WHERE finding_type = ? AND ip_address = ? AND status IN ('open', 'acknowledged', 'ignored') LIMIT 1",
+        "SELECT id FROM network_findings WHERE finding_type = $1 AND ip_address = $2 AND status IN ('open', 'acknowledged', 'ignored') LIMIT 1",
     )
     .bind(finding_type)
     .bind(ip)
@@ -459,7 +471,7 @@ async fn record_finding(
     let _ = sqlx::query(
         r#"
         INSERT INTO network_findings (id, finding_type, severity, ip_address, mac_address, hostname, device_id, summary, details_json, status, detected_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10)
         "#,
     )
     .bind(&id)
@@ -528,7 +540,7 @@ pub fn spawn_scheduled_scanner(state: AppState) {
                 if !due {
                     continue;
                 }
-                let _ = sqlx::query("UPDATE scan_schedules SET last_run_at = ? WHERE id = ?")
+                let _ = sqlx::query("UPDATE scan_schedules SET last_run_at = $1 WHERE id = $2")
                     .bind(now.to_rfc3339())
                     .bind(&sched.id)
                     .execute(&state.pool)
@@ -595,7 +607,7 @@ pub async fn create_scan_schedule(
     sqlx::query(
         r#"
         INSERT INTO scan_schedules (id, name, cidr, interval_min, alert_on_rogue, alert_on_mac_change, alert_on_port_drift, is_enabled, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8)
         "#,
     )
     .bind(&id)
@@ -623,7 +635,7 @@ pub async fn create_scan_schedule(
     .await?;
 
     let row = sqlx::query_as::<_, ScanScheduleRow>(
-        "SELECT id, name, cidr, ports_json, interval_min, alert_on_rogue, alert_on_mac_change, alert_on_port_drift, is_enabled, last_run_at, created_at FROM scan_schedules WHERE id = ?",
+        "SELECT id, name, cidr, ports_json, interval_min, alert_on_rogue, alert_on_mac_change, alert_on_port_drift, is_enabled, last_run_at, created_at FROM scan_schedules WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -637,7 +649,7 @@ pub async fn delete_scan_schedule(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("scanner.operate")?;
-    sqlx::query("DELETE FROM scan_schedules WHERE id = ?")
+    sqlx::query("DELETE FROM scan_schedules WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -717,12 +729,12 @@ pub async fn diff_scan_snapshots(
     }
 
     let left_json: Option<String> =
-        sqlx::query_scalar("SELECT hosts_json FROM scan_snapshots WHERE id = ?")
+        sqlx::query_scalar("SELECT hosts_json FROM scan_snapshots WHERE id = $1")
             .bind(&id)
             .fetch_optional(&state.pool)
             .await?;
     let right_json: Option<String> =
-        sqlx::query_scalar("SELECT hosts_json FROM scan_snapshots WHERE id = ?")
+        sqlx::query_scalar("SELECT hosts_json FROM scan_snapshots WHERE id = $1")
             .bind(&other_id)
             .fetch_optional(&state.pool)
             .await?;
@@ -812,7 +824,7 @@ pub async fn list_network_findings(
         SELECT id, finding_type, severity, ip_address, mac_address, hostname, device_id,
                summary, details_json, status, detected_at, resolved_at
         FROM network_findings
-        WHERE (?1 IS NULL OR status = ?1)
+        WHERE ($1 IS NULL OR status = $1)
         ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'acknowledged' THEN 1 ELSE 2 END,
                  detected_at DESC
         LIMIT 150
@@ -849,7 +861,7 @@ pub async fn update_network_finding(
         None
     };
 
-    sqlx::query("UPDATE network_findings SET status = ?, resolved_at = COALESCE(?, resolved_at) WHERE id = ?")
+    sqlx::query("UPDATE network_findings SET status = $1, resolved_at = COALESCE($2, resolved_at) WHERE id = $3")
         .bind(&payload.status)
         .bind(&resolved_at)
         .bind(&id)

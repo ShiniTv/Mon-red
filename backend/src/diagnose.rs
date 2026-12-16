@@ -104,6 +104,9 @@ pub struct DiagnoseRequest {
     pub tool: String,
     pub port: Option<u16>,
     pub url: Option<String>,
+    /// Solo si el equipo usa certificado autofirmado. Por defecto se valida TLS.
+    #[serde(default)]
+    pub accept_invalid_certs: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -199,11 +202,14 @@ async fn probe_tcp(ip: &str, port: u16, timeout_ms: u64) -> (bool, String, u128)
     }
 }
 
-async fn probe_http(url: &str, timeout_ms: u64) -> (bool, String, u128) {
+async fn probe_http(url: &str, timeout_ms: u64, accept_invalid_certs: bool) -> (bool, String, u128) {
     let started = Instant::now();
+    if let Err(msg) = crate::ssrf::validate_http_probe_url(url) {
+        return (false, format!("URL bloqueada: {msg}"), 0);
+    }
     let client = match reqwest::Client::builder()
         .timeout(Duration::from_millis(timeout_ms))
-        .danger_accept_invalid_certs(true)
+        .danger_accept_invalid_certs(accept_invalid_certs)
         .redirect(reqwest::redirect::Policy::limited(3))
         .build()
     {
@@ -296,7 +302,7 @@ async fn compare_neighbors(state: &AppState, device_id: &str, ip: &str) -> (bool
     }
 
     let parent_id: Option<String> =
-        sqlx::query_scalar("SELECT parent_device_id FROM devices WHERE id = ?")
+        sqlx::query_scalar("SELECT parent_device_id FROM devices WHERE id = $1")
             .bind(device_id)
             .fetch_optional(&state.pool)
             .await
@@ -309,7 +315,7 @@ async fn compare_neighbors(state: &AppState, device_id: &str, ip: &str) -> (bool
             r#"
             SELECT display_name, ip_address, status, last_latency_ms
             FROM devices
-            WHERE parent_device_id = ? AND id != ? AND is_enabled = 1
+            WHERE parent_device_id = $1 AND id != $2 AND is_enabled = 1
             ORDER BY display_name ASC
             LIMIT 12
             "#,
@@ -324,8 +330,8 @@ async fn compare_neighbors(state: &AppState, device_id: &str, ip: &str) -> (bool
             r#"
             SELECT display_name, ip_address, status, last_latency_ms
             FROM devices
-            WHERE id != ? AND is_enabled = 1
-              AND (ip_address LIKE ? OR parent_device_id IS NULL)
+            WHERE id != $1 AND is_enabled = 1
+              AND (ip_address LIKE $2 OR parent_device_id IS NULL)
             ORDER BY display_name ASC
             LIMIT 8
             "#,
@@ -432,7 +438,7 @@ pub async fn diagnose_device(
         hostname: String,
     }
     let device = sqlx::query_as::<_, Row>(
-        "SELECT ip_address, display_name, hostname FROM devices WHERE id = ?",
+        "SELECT ip_address, display_name, hostname FROM devices WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -468,7 +474,7 @@ pub async fn diagnose_device(
                 let svc_port: Option<String> = sqlx::query_scalar(
                     r#"
                     SELECT target FROM device_services
-                    WHERE device_id = ? AND service_type = 'tcp' AND status IN ('offline', 'degraded')
+                    WHERE device_id = $1 AND service_type = 'tcp' AND status IN ('offline', 'degraded')
                     ORDER BY is_critical DESC, name ASC LIMIT 1
                     "#,
                 )
@@ -493,7 +499,7 @@ pub async fn diagnose_device(
                 let svc_target: Option<(String, String)> = sqlx::query_as(
                     r#"
                     SELECT service_type, target FROM device_services
-                    WHERE device_id = ? AND service_type IN ('http', 'https', 'tls')
+                    WHERE device_id = $1 AND service_type IN ('http', 'https', 'tls')
                     ORDER BY
                       CASE WHEN status IN ('offline', 'degraded') THEN 0 ELSE 1 END,
                       is_critical DESC
@@ -518,7 +524,11 @@ pub async fn diagnose_device(
                     None => format!("http://{}/", device.ip_address),
                 }
             };
-            let (ok, text, ms) = probe_http(&url, 4000).await;
+            if let Err(msg) = crate::ssrf::validate_http_probe_url(&url) {
+                return Err(AppError::BadRequest(msg));
+            }
+            let (ok, text, ms) =
+                probe_http(&url, 4000, payload.accept_invalid_certs).await;
             (Some(if ok { 0 } else { 1 }), text, false, ms)
         }
         DiagnoseTool::CompareNeighbors => {

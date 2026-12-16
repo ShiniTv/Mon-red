@@ -166,7 +166,7 @@ mod win_tray {
     }
 
     fn open_control(port: u16) {
-        open_url(&format!("http://localhost:{}/?mode=control", port));
+        open_url(&format!("http://localhost:{}/control", port));
     }
 
     fn open_panel(port: u16) {
@@ -275,7 +275,7 @@ mod win_tray {
                         IDM_OPEN_CONTROL => open_control(ctx.port),
                         IDM_OPEN_PANEL => open_panel(ctx.port),
                         IDM_OPEN_WIDGET => {
-                            open_url(&format!("http://localhost:{}/?mode=widget", ctx.port))
+                            open_url(&format!("http://localhost:{}/widget", ctx.port))
                         }
                         IDM_PREFLIGHT => run_preflight_cli(),
                         IDM_AUTOSTART => {

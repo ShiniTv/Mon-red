@@ -1,7 +1,7 @@
-use crate::config::AppConfig;
+﻿use crate::config::AppConfig;
 use crate::crypto::SecretBox;
 use serde::Serialize;
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -84,13 +84,17 @@ pub enum MonitorCommand {
 
 #[derive(Clone)]
 pub struct AppState {
-    pub pool: SqlitePool,
+    pub pool: PgPool,
+    /// URL Postgres para `pg_dump` / restore.
+    pub database_url: String,
     pub config: AppConfig,
     pub secret_box: SecretBox,
     pub events_tx: broadcast::Sender<RealtimeEvent>,
     pub monitor_tx: mpsc::Sender<MonitorCommand>,
-    /// Claves con rate-limit reciente (detalle en SQLite `login_rate_limits`).
+    /// Claves con rate-limit reciente (tabla `login_rate_limits`).
     pub login_limiter: Arc<Mutex<HashMap<String, Instant>>>,
+    /// Última telemetría aceptada por `device_id` (rate-limit agente).
+    pub agent_telemetry_limiter: Arc<Mutex<HashMap<String, Instant>>>,
     pub shutdown_tx: watch::Sender<bool>,
     pub license: crate::license::LicenseHandle,
 }

@@ -2,7 +2,8 @@
 
 Para alguien que **no conoce** Rust, Node ni Git. Solo Windows, una carpeta y un navegador.
 
-**Orquestador:** desde la raíz del proyecto usa siempre [`ops.ps1`](../ops.ps1). Cheatsheet: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
+**Orquestador:** desde la raíz del proyecto usa siempre [`ops.ps1`](../ops.ps1).  
+**Índice de toda la documentación:** [README.md](README.md). Cheatsheet: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
 
 ## 1. Qué es MON-RED (en una frase)
 
@@ -25,6 +26,8 @@ MON-RED es un sistema interno de monitoreo, tickets e incidentes de red. Corre e
 - IP conocida (fija o reserva DHCP).
 - Navegador actualizado.
 - Administrador solo para firewall o servicio 24/7.
+- **PostgreSQL 14+** (obligatorio): lab con Docker (`docker-compose.pg.yml`) o instancia nativa. Ver [BASE-DE-DATOS.md](BASE-DE-DATOS.md) y [POSTGRES-CUTOVER.md](POSTGRES-CUTOVER.md).
+- Copiar `config.example.toml` → `mon-red.toml` y poner la URL real en `[database].url` (**nunca** subas `mon-red.toml` a Git).
 
 ## 4. Archivos que importan
 
@@ -109,14 +112,25 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows-service.ps1 -
 Quitar: `.\scripts\uninstall-service.ps1` (Administrador).  
 Data del servicio: suele ser `C:\ProgramData\MON-RED\data` — usa `-DataDir` en resets.
 
-## 7. Camino C: compilar desde el código
+## 7. Camino C: compilar desde el código (otro equipo / desde Git)
 
-Necesitas [Node.js LTS](https://nodejs.org/) y [Rust](https://rustup.rs/).
+Necesitas [Node.js LTS](https://nodejs.org/), [Rust](https://rustup.rs/), Docker **o** PostgreSQL, y clonar el repo (sin `data/`, sin `.key`, sin `mon-red.toml` — se crean en el equipo).
 
 ```powershell
+# 1) Postgres lab
+docker compose -f docker-compose.pg.yml up -d
+
+# 2) Config local (no versionada)
+Copy-Item config.example.toml mon-red.toml
+# Edita [database].url (lab: ver docker-compose.pg.yml)
+
+# 3) Build + run
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 build
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 run
+# Lab completo: .\scripts\start-lab.ps1
 ```
+
+Documentación de arranque: [docs/README.md](README.md).
 
 Liberar espacio tras compilar:
 
@@ -140,9 +154,9 @@ Detalle A/B/C: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
 ## 9. Primer uso después de entrar
 
 1. Entra como **admin**.
-2. **Sistema → Usuarios**: crea `reporter` y `technician`.
-3. Comparte `http://IP-DEL-SERVIDOR:8440`.
-4. Manual: [`manual-operativo/index.html`](manual-operativo/index.html).
+2. **Sistema → Usuarios**: crea al menos un `technician` (y opcionalmente `reporter`).
+3. **Sistema → Reportes**: PIN del portal público + activar → compartir **`http://IP-DEL-SERVIDOR:8440/report`** (tickets con PIN; no es el menú Reportes/SLA).
+4. Detalle: [PORTAL-PUBLICO-Y-USUARIOS.md](PORTAL-PUBLICO-Y-USUARIOS.md). Manual: [`manual-operativo/index.html`](manual-operativo/index.html).
 
 ## 10. Problemas frecuentes
 
@@ -162,4 +176,5 @@ Detalle A/B/C: [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md).
 - [ ] `host = "0.0.0.0"` y `port = 8440`  
 - [ ] Otra PC abre el panel  
 - [ ] Hay reporter/technician  
+- [ ] Portal `/report` probado (PIN) en ventana privada  
 - [ ] Sabes dónde está la carpeta `data` (respaldo)

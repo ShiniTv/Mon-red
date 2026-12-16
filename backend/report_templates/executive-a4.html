@@ -3,12 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reporte Ejecutivo B.U.H.O — {{organization_name}} (MON-RED)</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>Reporte Ejecutivo {{product_name}} — {{organization_name}} (MON-RED)</title>
   <style>
-    /* Utilitarian · Technical/Ops A4 Print Template · Answer-first compact hero · Open canvas · IBM Plex Sans + IBM Plex Mono · Crisp White #FFFFFF + Emerald #047857 · 0px radius · Hero KPI strip · Inline SVG bar chart */
+    /* Utilitarian · Technical/Ops A4 · system fonts (air-gap, sin Google Fonts) · Crisp White + Emerald */
     :root {
       --paper: #ffffff;
       --ink: #111827;
@@ -28,7 +25,7 @@
     html {
       background: var(--paper);
       color: var(--ink);
-      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
       font-size: 16px;
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
@@ -67,7 +64,7 @@
       border: 1px solid var(--hair);
       display: grid;
       place-items: center;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       font-weight: 600;
       color: var(--mute);
@@ -93,7 +90,7 @@
 
     .header-meta {
       text-align: right;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       line-height: 1.6;
       color: var(--ink2);
@@ -119,7 +116,7 @@
 
     .meta-item strong {
       display: block;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       font-weight: 600;
       color: var(--mute);
@@ -160,7 +157,7 @@
     }
 
     .mono {
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       color: var(--accent-text);
     }
@@ -192,7 +189,7 @@
 
     .kpi-num {
       font-size: clamp(14px, 1.4vw, 20px);
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-weight: 700;
       line-height: 1.1;
       letter-spacing: -0.02em;
@@ -202,7 +199,7 @@
 
     .kpi-var {
       margin-top: 4px;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       color: var(--accent-text);
     }
@@ -228,7 +225,7 @@
     }
 
     .fleet-item span {
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 15px;
       font-weight: 600;
       color: var(--ink);
@@ -278,7 +275,7 @@
 
     th {
       text-align: left;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       font-weight: 600;
       color: var(--ink);
@@ -298,7 +295,7 @@
     td.num, th.num {
       text-align: right;
       white-space: nowrap;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
     }
 
@@ -336,7 +333,7 @@
       display: flex;
       justify-content: space-between;
       gap: 16px;
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
       font-size: 12px;
       color: var(--mute);
     }
@@ -374,9 +371,9 @@
 </head>
 <body>
   <header class="doc-header">
-    <div class="logo-slot">LOGO<br/>{{organization_name}}</div>
+    <div class="logo-slot">{{logo_html}}</div>
     <div class="header-title">
-      <h1>{{organization_name}} — operación bajo monitoreo B.U.H.O y auditoría MON-RED</h1>
+      <h1>{{organization_name}} — operación bajo monitoreo {{product_name}} y auditoría MON-RED</h1>
       <p class="header-sub">Plantilla maestra A4 para impresión PDF (Bloques A+B+C+D+E): SLA de red, mesa de servicio, seguridad TLS y bitácora SHA-256.</p>
     </div>
     <div class="header-meta">
@@ -458,34 +455,34 @@
           <line x1="180" y1="270" x2="620" y2="270" stroke="#111827" stroke-width="1.5"/>
 
           <g class="bar-group"><title>Equipos en línea (online / total_devices)</title>
-            <text x="170" y="64" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">Flota en línea</text>
+            <text x="170" y="64" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" fill="#111827">Flota en línea</text>
             <rect x="180" y="44" width="{{svg_bar_online_w}}" height="28" fill="#059669"/>
-            <text x="570" y="63" font-family="IBM Plex Mono, monospace" font-size="13" fill="#047857">{{online}} / {{total_devices}}</text>
+            <text x="570" y="63" font-family="ui-monospace, monospace" font-size="13" fill="#047857">{{online}} / {{total_devices}}</text>
           </g>
 
           <g class="bar-group"><title>Incidentes resueltos en período</title>
-            <text x="170" y="118" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">Incidentes cerrados</text>
+            <text x="170" y="118" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" fill="#111827">Incidentes cerrados</text>
             <rect x="180" y="98" width="{{svg_bar_incidents_w}}" height="28" fill="#111827"/>
-            <text x="500" y="117" font-family="IBM Plex Mono, monospace" font-size="13" fill="#111827">{{resolved_in_period}} / {{incidents_in_period}}</text>
+            <text x="500" y="117" font-family="ui-monospace, monospace" font-size="13" fill="#111827">{{resolved_in_period}} / {{incidents_in_period}}</text>
           </g>
 
           <g class="bar-group"><title>Tickets cerrados dentro de SLA</title>
-            <text x="170" y="172" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">Tickets en SLA</text>
+            <text x="170" y="172" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" fill="#111827">Tickets en SLA</text>
             <rect x="180" y="152" width="{{svg_bar_tickets_w}}" height="28" fill="#059669"/>
-            <text x="530" y="171" font-family="IBM Plex Mono, monospace" font-size="13" fill="#047857">{{tickets_sla_ok_pct}}</text>
+            <text x="530" y="171" font-family="ui-monospace, monospace" font-size="13" fill="#047857">{{tickets_sla_ok_pct}}</text>
           </g>
 
           <g class="bar-group"><title>Certificados TLS por vencer en 45 días o menos</title>
-            <text x="170" y="226" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" fill="#111827">TLS por vencer</text>
+            <text x="170" y="226" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" fill="#111827">TLS por vencer</text>
             <rect x="180" y="206" width="{{svg_bar_tls_w}}" height="28" fill="#d97706"/>
-            <text x="285" y="225" font-family="IBM Plex Mono, monospace" font-size="13" fill="#92400e">{{tls_expiring_count}}</text>
+            <text x="285" y="225" font-family="ui-monospace, monospace" font-size="13" fill="#92400e">{{tls_expiring_count}}</text>
           </g>
 
-          <text x="180" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">0%</text>
-          <text x="300" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">25%</text>
-          <text x="420" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">50%</text>
-          <text x="540" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">75%</text>
-          <text x="620" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#4b5563">100%</text>
+          <text x="180" y="294" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#4b5563">0%</text>
+          <text x="300" y="294" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#4b5563">25%</text>
+          <text x="420" y="294" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#4b5563">50%</text>
+          <text x="540" y="294" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#4b5563">75%</text>
+          <text x="620" y="294" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#4b5563">100%</text>
         </svg>
         <figcaption>Representación de plantilla A4: las barras escalan dinámicamente según los valores procesados por MON-RED en el período {{days}} días.</figcaption>
       </figure>
@@ -570,7 +567,7 @@
         </div>
         <div class="sig-box">
           <strong>Administración de Red / TI</strong>
-          <span>Revisión Técnica B.U.H.O</span>
+          <span>Revisión Técnica {{product_name}}</span>
         </div>
         <div class="sig-box">
           <strong>Gerencia · {{organization_name}}</strong>

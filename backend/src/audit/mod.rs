@@ -1,4 +1,4 @@
-use crate::auth::AuthUser;
+﻿use crate::auth::AuthUser;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use axum::{
@@ -7,12 +7,32 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use chrono::Utc;
+use chrono::{Duration as ChronoDuration, Utc};
 use rust_xlsxwriter::{Format, Workbook};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
+use sqlx::PgPool;
+
+/// Purga entradas antiguas de `audit_logs` (H9). Requiere migración 0002
+/// (`app.allow_audit_purge=on` en la sesión). `retention_days <= 0` = no-op.
+pub async fn purge_old_audit_logs(pool: &PgPool, retention_days: i64) -> anyhow::Result<u64> {
+    if retention_days <= 0 {
+        return Ok(0);
+    }
+    let cutoff = (Utc::now() - ChronoDuration::days(retention_days.max(1))).to_rfc3339();
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT set_config('app.allow_audit_purge', 'on', true)")
+        .execute(&mut *tx)
+        .await?;
+    let res = sqlx::query("DELETE FROM audit_logs WHERE created_at < $1")
+        .bind(&cutoff)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(res.rows_affected())
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct AuditLogEntry {
     pub id: i64,
@@ -70,7 +90,7 @@ fn compute_audit_hash(
 }
 
 pub async fn record_audit(
-    pool: &SqlitePool,
+    pool: &PgPool,
     actor_user_id: Option<&str>,
     actor_username: &str,
     action: &str,
@@ -98,7 +118,7 @@ pub async fn record_audit(
 
 #[allow(clippy::too_many_arguments)]
 pub async fn record_audit_with_diff(
-    pool: &SqlitePool,
+    pool: &PgPool,
     actor_user_id: Option<&str>,
     actor_username: &str,
     action: &str,
@@ -145,7 +165,7 @@ pub async fn record_audit_with_diff(
             actor_user_id, actor_username, action, entity_type, entity_id,
             summary, metadata_json, before_json, after_json, client_ip,
             prev_hash, entry_hash, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         "#,
     )
     .bind(actor_user_id)
@@ -192,12 +212,12 @@ pub async fn list_audit_logs(
                summary, metadata_json, before_json, after_json, client_ip,
                prev_hash, entry_hash, created_at
         FROM audit_logs
-        WHERE (?1 IS NULL OR action = ?1)
-          AND (?2 IS NULL OR entity_type = ?2)
-          AND (?3 IS NULL OR entity_id = ?3)
-          AND (?4 IS NULL OR summary LIKE ?4 OR actor_username LIKE ?4 OR action LIKE ?4 OR client_ip LIKE ?4)
+        WHERE ($1 IS NULL OR action = $1)
+          AND ($2 IS NULL OR entity_type = $2)
+          AND ($3 IS NULL OR entity_id = $3)
+          AND ($4 IS NULL OR summary LIKE $4 OR actor_username LIKE $4 OR action LIKE $4 OR client_ip LIKE $4)
         ORDER BY id DESC
-        LIMIT ?5 OFFSET ?6
+        LIMIT $5 OFFSET $6
         "#,
     )
     .bind(q.action.as_deref())
@@ -308,7 +328,6 @@ pub async fn export_inventory_csv(
 ) -> AppResult<impl IntoResponse> {
     let _ = user.require_permission("audit.view")?;
 
-    let date_modifier = "-30 days";
     let rows = sqlx::query_as::<_, ReportDeviceRow>(
         r#"
         SELECT d.id, d.asset_tag, d.display_name, d.hostname, d.device_type,
@@ -316,17 +335,16 @@ pub async fn export_inventory_csv(
                d.status, d.last_latency_ms,
                (
                  SELECT CASE WHEN SUM(checks_total) > 0
-                        THEN ROUND(100.0 * SUM(checks_ok + checks_degraded) / SUM(checks_total), 2)
+                        THEN ROUND(100.0 * SUM(checks_ok + checks_degraded) / SUM(checks_total), 2)::float8
                         ELSE NULL END
                  FROM daily_uptime_stats s
                  WHERE s.device_id = d.id
-                   AND s.stat_date >= date('now', ?1)
+                   AND s.stat_date::date >= (CURRENT_DATE - INTERVAL '30 days')
                ) as uptime_30d_pct
         FROM devices d
         ORDER BY d.device_type, d.display_name
         "#,
     )
-    .bind(date_modifier)
     .fetch_all(&state.pool)
     .await?;
 
@@ -592,7 +610,6 @@ pub async fn build_executive_report(
     site_name: Option<&str>,
 ) -> AppResult<AuditSummaryReport> {
     let period_days = days.clamp(1, 365);
-    let date_modifier = format!("-{} days", period_days);
 
     let devices = sqlx::query_as::<_, ReportDeviceRow>(
         r#"
@@ -601,20 +618,20 @@ pub async fn build_executive_report(
                d.status, d.last_latency_ms,
                (
                  SELECT CASE WHEN SUM(checks_total) > 0
-                        THEN ROUND(100.0 * SUM(checks_ok + checks_degraded) / SUM(checks_total), 2)
+                        THEN ROUND(100.0 * SUM(checks_ok + checks_degraded) / SUM(checks_total), 2)::float8
                         ELSE NULL END
                  FROM daily_uptime_stats s
                  WHERE s.device_id = d.id
-                   AND s.stat_date >= date('now', ?1)
+                   AND s.stat_date::date >= (CURRENT_DATE - ($1::int))
                ) as uptime_30d_pct
         FROM devices d
-        WHERE (?2 IS NULL OR d.department = ?2)
-          AND (?3 IS NULL OR d.site_name = ?3)
+        WHERE ($2 IS NULL OR d.department = $2)
+          AND ($3 IS NULL OR d.site_name = $3)
         ORDER BY CASE d.criticality WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,
                  d.display_name
         "#,
     )
-    .bind(&date_modifier)
+    .bind(period_days as i32)
     .bind(department)
     .bind(site_name)
     .fetch_all(&state.pool)
@@ -661,18 +678,19 @@ pub async fn build_executive_report(
             .await?;
     totals.open_findings = open_find;
 
+    let period_interval = format!("{period_days} days");
     let recent_incidents = sqlx::query_as::<_, ReportIncidentRow>(
         r#"
         SELECT i.id, d.display_name as device_name, i.incident_type, i.severity, i.status,
                i.title, i.started_at, i.resolved_at
         FROM incidents i
         JOIN devices d ON d.id = i.device_id
-        WHERE i.started_at >= datetime('now', ?1)
+        WHERE i.started_at::timestamptz >= (NOW() - ($1)::interval)
         ORDER BY i.started_at DESC
         LIMIT 100
         "#,
     )
-    .bind(&date_modifier)
+    .bind(&period_interval)
     .fetch_all(&state.pool)
     .await?;
 
@@ -967,19 +985,19 @@ pub async fn export_executive_xlsx(
     }
 
     // Hoja: Bitácora
-    let date_modifier = format!("-{} days", report.period_days);
+    let period_interval = format!("{} days", report.period_days);
     let bitacora_rows = sqlx::query_as::<_, AuditLogEntry>(
         r#"
         SELECT id, actor_user_id, actor_username, action, entity_type, entity_id,
                summary, metadata_json, before_json, after_json, client_ip,
                prev_hash, entry_hash, created_at
         FROM audit_logs
-        WHERE created_at >= datetime('now', ?1)
+        WHERE created_at::timestamptz >= (NOW() - ($1)::interval)
         ORDER BY id DESC
         LIMIT 200
         "#,
     )
-    .bind(&date_modifier)
+    .bind(&period_interval)
     .fetch_all(&state.pool)
     .await?;
 
@@ -1114,8 +1132,8 @@ struct ReportTicketRow {
 }
 
 async fn ticket_metrics_for_html(
-    pool: &SqlitePool,
-    date_modifier: &str,
+    pool: &PgPool,
+    period_interval: &str,
 ) -> AppResult<(i64, i64, String)> {
     let (tickets_open,): (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM service_records WHERE status IN ('open', 'in_progress', 'scheduled')",
@@ -1127,7 +1145,7 @@ async fn ticket_metrics_for_html(
         r#"
         SELECT COUNT(*) FROM service_records
         WHERE status IN ('open', 'in_progress', 'scheduled')
-          AND sla_due_at IS NOT NULL AND sla_due_at < datetime('now')
+          AND sla_due_at IS NOT NULL AND sla_due_at::timestamptz < NOW()
         "#,
     )
     .fetch_one(pool)
@@ -1143,10 +1161,10 @@ async fn ticket_metrics_for_html(
         SELECT COUNT(*) AS closed_total,
                SUM(CASE WHEN sla_due_at IS NULL OR closed_at <= sla_due_at THEN 1 ELSE 0 END) AS sla_ok
         FROM service_records
-        WHERE status = 'closed' AND closed_at >= datetime('now', ?1)
+        WHERE status = 'closed' AND closed_at::timestamptz >= (NOW() - ($1)::interval)
         "#,
     )
-    .bind(date_modifier)
+    .bind(period_interval)
     .fetch_one(pool)
     .await?;
 
@@ -1324,7 +1342,7 @@ pub async fn export_executive_html(
     )
     .await?;
 
-    let date_modifier = format!("-{} days", report.period_days);
+    let period_interval = format!("{} days", report.period_days);
 
     let tickets = sqlx::query_as::<_, ReportTicketRow>(
         r#"
@@ -1338,17 +1356,17 @@ pub async fn export_executive_html(
         FROM service_records sr
         LEFT JOIN devices d ON d.id = sr.device_id
         LEFT JOIN users au ON au.id = sr.assigned_to_user_id
-        WHERE sr.created_at >= datetime('now', ?1)
+        WHERE sr.created_at::timestamptz >= (NOW() - ($1)::interval)
         ORDER BY sr.created_at DESC
         LIMIT 40
         "#,
     )
-    .bind(&date_modifier)
+    .bind(&period_interval)
     .fetch_all(&state.pool)
     .await?;
 
     let (tickets_open, tickets_sla_overdue, tickets_sla_ok_pct) =
-        ticket_metrics_for_html(&state.pool, &date_modifier).await?;
+        ticket_metrics_for_html(&state.pool, &period_interval).await?;
 
     let audit_period = sqlx::query_as::<_, AuditLogEntry>(
         r#"
@@ -1356,12 +1374,12 @@ pub async fn export_executive_html(
                summary, metadata_json, before_json, after_json, client_ip,
                prev_hash, entry_hash, created_at
         FROM audit_logs
-        WHERE created_at >= datetime('now', ?1)
+        WHERE created_at::timestamptz >= (NOW() - ($1)::interval)
         ORDER BY id DESC
         LIMIT 40
         "#,
     )
-    .bind(&date_modifier)
+    .bind(&period_interval)
     .fetch_all(&state.pool)
     .await?;
 
@@ -1400,9 +1418,15 @@ pub async fn export_executive_html(
             .unwrap_or(40.0)
     };
 
+    let logo_html = crate::company::embedded_company_logo_html(
+        &state.config.media.directory,
+        &report.organization_name,
+    );
+
     let pairs: Vec<(&str, String)> = vec![
         ("organization_name", report.organization_name.clone()),
         ("product_name", report.company.product_name.clone()),
+        ("logo_html", logo_html),
         ("days", report.period_days.to_string()),
         ("generated_at", report.generated_at.clone()),
         ("generated_by", report.generated_by.clone()),

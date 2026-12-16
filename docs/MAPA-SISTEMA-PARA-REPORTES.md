@@ -135,7 +135,7 @@ Despliegue típico: un PC servidor en LAN/VPN; el resto entra por navegador.
 
 ### 4.14 Otros modos
 - **Widget** de estado de red (ventana compacta / TV).
-- **Panel local** (`?mode=control`): arranque, migraciones, apagar (loopback).
+- **Panel local** (`/control`): arranque, migraciones, apagar (loopback).
 - **Tray** Windows: abrir panel, autostart, preflight, salir.
 
 ---

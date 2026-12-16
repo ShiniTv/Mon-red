@@ -15,16 +15,24 @@ organization_name = "Organización"
 # Origenes CORS extra. Vacio = solo localhost (el panel embebido es mismo origen).
 allowed_origins = []
 # true solo si hay un proxy que reescribe X-Forwarded-For.
+# /api/local y setup ignoran XFF (usan PeerIp = TCP real).
 trust_proxy = false
+# SMTP sin TLS (tls_mode=none). Solo labs.
+allow_insecure_smtp = false
+# Roles que deben tener MFA (TOTP). Vacío = no forzar. Hasta enrolar: solo /api/auth/mfa/* .
+require_mfa_roles = ["admin"]
 
 [database]
-path = "data/mon-red.db"
+# PostgreSQL (obligatorio). También: MON_RED_DATABASE_URL o DATABASE_URL.
+url = "postgres://monred:cambia_clave@127.0.0.1:5432/monred"
+# Datos locales: media, preflight, mon-red.key, backups cifrados (ya no es el .db SQLite).
+path = "data"
 
 [monitoring]
 # Concurrencia maxima de sondeos simultaneos para no saturar la LAN
 max_concurrent_checks = 32
-# Timeout por sonda ICMP / TCP / HTTP en milisegundos
-probe_timeout_ms = 2000
+# Timeout por sonda ICMP / TCP / HTTP en milisegundos (Starlink: preferir ≥3000)
+probe_timeout_ms = 3500
 # Umbral de latencia global (ms) por encima del cual un equipo pasa a "degraded"
 degraded_latency_ms = 120
 # Paquetes por rafaga ICMP para calcular jitter y perdida de paquetes (%)
@@ -45,7 +53,8 @@ enabled = true
 # Usa 5140 sin privilegios o 514 cuando corre como servicio Windows Administrador
 udp_port = 5140
 retention_days = 30
-# Vacio = acepta cualquier origen. Ejemplo: ["10.10.0.0/16", "192.168.1.1"]
+# Vacio = acepta cualquier origen (aviso en arranque). En producción: IPs/CIDR de MikroTik.
+# Ejemplo: ["10.10.0.0/16", "192.168.1.1"]
 allowed_sources = []
 
 [ldap]
@@ -55,6 +64,18 @@ enabled = false
 # default_role = "technician"
 # Solo labs: permitir LDAPS sin validar certificado. En producción déjalo en false.
 # insecure_skip_tls_verify = false
+
+[agent]
+# Validez del Bearer mra_… al generar/rotar (días)
+token_ttl_days = 90
+# Mínimo entre telemetrías por equipo (ms)
+telemetry_min_interval_ms = 5000
+# Fijar token a la primera IP cliente; regenerar token para cambiar de IP
+bind_client_ip = true
+
+[audit]
+# Retención bitácora WORM (días). 0 = no purgar. Purga controlada vía set_config.
+retention_days = 365
 
 [backup]
 # Respaldo automatico en caliente. El archivo queda cifrado (AES-256-GCM) con la clave del servidor.

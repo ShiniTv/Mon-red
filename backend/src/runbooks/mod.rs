@@ -278,7 +278,7 @@ async fn load_checks(state: &AppState, incident_id: &str) -> AppResult<Vec<StepC
         SELECT c.step_index, u.full_name AS checked_by_name, c.checked_at
         FROM incident_runbook_checks c
         LEFT JOIN users u ON u.id = c.checked_by
-        WHERE c.incident_id = ?
+        WHERE c.incident_id = $1
         ORDER BY c.step_index ASC
         "#,
     )
@@ -347,7 +347,7 @@ pub async fn get_incident_context_inner(
     id: &str,
 ) -> AppResult<IncidentContext> {
     let incident = sqlx::query_as::<_, IncidentDto>(&format!(
-        "{} WHERE i.id = ?",
+        "{} WHERE i.id = $1",
         crate::alerts::INCIDENT_SELECT
     ))
     .bind(id)
@@ -355,7 +355,7 @@ pub async fn get_incident_context_inner(
     .await?
     .ok_or_else(|| AppError::NotFound("Incidente no encontrado".into()))?;
 
-    let device_status: String = sqlx::query_scalar("SELECT status FROM devices WHERE id = ?")
+    let device_status: String = sqlx::query_scalar("SELECT status FROM devices WHERE id = $1")
         .bind(&incident.device_id)
         .fetch_optional(&state.pool)
         .await?
@@ -371,7 +371,7 @@ pub async fn get_incident_context_inner(
         r#"
         SELECT id, checked_at, status, latency_ms, packet_loss_pct, jitter_ms, method_used, error_detail
         FROM check_results
-        WHERE device_id = ? AND checked_at >= ?
+        WHERE device_id = $1 AND checked_at >= $2
         ORDER BY id DESC
         LIMIT 60
         "#,
@@ -388,7 +388,7 @@ pub async fn get_incident_context_inner(
                ssl_warn_days, is_critical, is_enabled, status, last_latency_ms, last_error,
                ssl_days_remaining, ssl_expires_at, ssl_subject, last_checked_at
         FROM device_services
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY name ASC
         "#,
     )
@@ -402,7 +402,7 @@ pub async fn get_incident_context_inner(
         SELECT id, received_at, source_ip, device_id, facility, severity, severity_label,
                hostname, app_name, message
         FROM syslog_events
-        WHERE device_id = ? AND received_at >= ?
+        WHERE device_id = $1 AND received_at >= $2
         ORDER BY id DESC
         LIMIT 40
         "#,
@@ -417,7 +417,7 @@ pub async fn get_incident_context_inner(
         SELECT id, device_id, source, collected_at, cpu_pct, mem_pct, disk_max_pct,
                uptime_sec, temp_c, toner_pct, battery_pct, power_status, payload_json
         FROM device_metrics
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY id DESC
         LIMIT 40
         "#,
@@ -431,7 +431,7 @@ pub async fn get_incident_context_inner(
         r#"
         SELECT id, display_name, ip_address, status
         FROM devices
-        WHERE parent_device_id = ? AND status = 'unreachable'
+        WHERE parent_device_id = $1 AND status = 'unreachable'
         ORDER BY display_name ASC
         "#,
     )
@@ -451,7 +451,7 @@ pub async fn get_incident_context_inner(
         r#"
         SELECT teamviewer_id, anydesk_id, rustdesk_id, rdp_enabled, ssh_enabled
         FROM device_remote_access
-        WHERE device_id = ?
+        WHERE device_id = $1
         "#,
     )
     .bind(&incident.device_id)
@@ -565,7 +565,7 @@ async fn build_root_cause_hints(
             SELECT i.title, i.device_id, d.display_name as device_name
             FROM incidents i
             JOIN devices d ON d.id = i.device_id
-            WHERE i.id = ?
+            WHERE i.id = $1
             "#,
         )
         .bind(root_id)
@@ -683,7 +683,7 @@ async fn build_root_cause_hints(
         r#"
         SELECT finding_type, summary
         FROM network_findings
-        WHERE (device_id = ? OR ip_address = ?)
+        WHERE (device_id = $1 OR ip_address = $2)
           AND status IN ('open', 'acknowledged')
         ORDER BY detected_at DESC
         LIMIT 1
@@ -899,8 +899,8 @@ async fn build_incident_timeline(
         r#"
         SELECT created_at, action, summary
         FROM audit_logs
-        WHERE (entity_type = 'incident' AND entity_id = ?)
-           OR (entity_type = 'device' AND entity_id = ? AND created_at >= ? AND (
+        WHERE (entity_type = 'incident' AND entity_id = $1)
+           OR (entity_type = 'device' AND entity_id = $2 AND created_at >= $3 AND (
                 action LIKE 'device.diagnose%'
              OR action LIKE 'remote.%'
              OR action LIKE 'device.check%'
@@ -929,7 +929,7 @@ async fn build_incident_timeline(
         r#"
         SELECT detected_at, finding_type, summary
         FROM network_findings
-        WHERE (device_id = ? OR ip_address = ?) AND detected_at >= ?
+        WHERE (device_id = $1 OR ip_address = $2) AND detected_at >= $3
         ORDER BY detected_at ASC
         LIMIT 10
         "#,
@@ -1041,7 +1041,7 @@ pub async fn create_runbook(
     sqlx::query(
         r#"
         INSERT INTO runbooks (id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8)
         "#,
     )
     .bind(&id)
@@ -1069,7 +1069,7 @@ pub async fn create_runbook(
     .await?;
 
     let row = sqlx::query_as::<_, RunbookDb>(
-        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = ?",
+        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -1086,7 +1086,7 @@ pub async fn update_runbook(
 ) -> AppResult<Json<RunbookDto>> {
     actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, RunbookDb>(
-        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = ?",
+        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -1112,8 +1112,8 @@ pub async fn update_runbook(
     sqlx::query(
         r#"
         UPDATE runbooks
-        SET name = ?, incident_type = ?, device_type = ?, steps_json = ?, is_enabled = ?, updated_at = ?
-        WHERE id = ?
+        SET name = $1, incident_type = $2, device_type = $3, steps_json = $4, is_enabled = $5, updated_at = $6
+        WHERE id = $7
         "#,
     )
     .bind(&name)
@@ -1140,7 +1140,7 @@ pub async fn update_runbook(
     .await?;
 
     let row = sqlx::query_as::<_, RunbookDb>(
-        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = ?",
+        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -1156,7 +1156,7 @@ pub async fn delete_runbook(
 ) -> AppResult<Json<Value>> {
     actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, RunbookDb>(
-        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = ?",
+        "SELECT id, name, incident_type, device_type, steps_json, is_builtin, is_enabled, created_at, updated_at FROM runbooks WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -1167,7 +1167,7 @@ pub async fn delete_runbook(
             "Los procedimientos de fábrica se editan o se desactivan, no se borran".into(),
         ));
     }
-    sqlx::query("DELETE FROM runbooks WHERE id = ?")
+    sqlx::query("DELETE FROM runbooks WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1221,7 +1221,7 @@ pub async fn toggle_incident_step(
         SELECT i.title, i.incident_type, d.device_type
         FROM incidents i
         JOIN devices d ON d.id = i.device_id
-        WHERE i.id = ?
+        WHERE i.id = $1
         "#,
     )
     .bind(&id)
@@ -1241,7 +1241,7 @@ pub async fn toggle_incident_step(
         sqlx::query(
             r#"
             INSERT INTO incident_runbook_checks (incident_id, step_index, runbook_id, checked_by, checked_at)
-            VALUES (?, ?, ?, ?, ?)
+            VALUES ($1, $2, $3, $4, $5)
             ON CONFLICT(incident_id, step_index) DO UPDATE SET
                 runbook_id = excluded.runbook_id,
                 checked_by = excluded.checked_by,
@@ -1256,7 +1256,7 @@ pub async fn toggle_incident_step(
         .execute(&state.pool)
         .await?;
     } else {
-        sqlx::query("DELETE FROM incident_runbook_checks WHERE incident_id = ? AND step_index = ?")
+        sqlx::query("DELETE FROM incident_runbook_checks WHERE incident_id = $1 AND step_index = $2")
             .bind(&id)
             .bind(payload.step_index)
             .execute(&state.pool)

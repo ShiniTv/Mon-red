@@ -16,9 +16,9 @@ use crate::snmp;
 use crate::state::AppState;
 use crate::syslog;
 use axum::{
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{DefaultBodyLimit, Path, Request, State},
     http::{header, HeaderValue, Method, StatusCode, Uri},
-    middleware,
+    middleware::{self, Next},
     response::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
@@ -388,7 +388,36 @@ pub fn build_router(state: AppState) -> Router {
         .layer(CompressionLayer::new())
         .layer(cors)
         .layer(TraceLayer::new_for_http())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            security_headers_middleware,
+        ))
         .with_state(state)
+}
+
+async fn security_headers_middleware(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    h.insert(
+        header::HeaderName::from_static("referrer-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
+    if state.config.effective_secure_cookies() {
+        h.insert(
+            header::STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=31536000; includeSubDomains"),
+        );
+    }
+    res
 }
 
 fn is_localhost_origin(origin: &str) -> bool {
@@ -404,7 +433,7 @@ fn is_localhost_origin(origin: &str) -> bool {
 }
 
 async fn health(State(state): State<AppState>) -> impl IntoResponse {
-    match sqlx::query_scalar::<_, i64>("SELECT 1")
+    match sqlx::query_scalar::<_, i32>("SELECT 1")
         .fetch_one(&state.pool)
         .await
     {
@@ -498,7 +527,7 @@ async fn update_scanner_defaults(
     sqlx::query(
         r#"
         INSERT INTO app_settings (key, value, updated_at)
-        VALUES ('scanner_subnets', ?, ?)
+        VALUES ('scanner_subnets', $1, $2)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
         "#,
     )
@@ -561,8 +590,8 @@ async fn download_db_backup(
 ) -> AppResult<impl IntoResponse> {
     actor.require_permission("settings.manage")?;
 
-    let temp_path = std::env::temp_dir().join(format!("mon-red-backup-{}.db.enc", Uuid::new_v4()));
-    create_encrypted_hot_backup(&state.pool, &temp_path, &state.secret_box)
+    let temp_path = std::env::temp_dir().join(format!("mon-red-backup-{}.pg.dump.enc", Uuid::new_v4()));
+    create_encrypted_hot_backup(&state.database_url, &temp_path, &state.secret_box)
         .await
         .map_err(|e| AppError::Internal(format!("No se pudo generar respaldo cifrado: {}", e)))?;
 
@@ -577,7 +606,7 @@ async fn download_db_backup(
         "system.backup_download",
         "system",
         None,
-        "Descargó respaldo cifrado en caliente de SQLite",
+        "Descargó respaldo cifrado pg_dump de PostgreSQL",
         None,
         ip.as_deref(),
     )
@@ -653,7 +682,7 @@ async fn create_scheduled_report(
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     sqlx::query(
-        "INSERT INTO scheduled_reports (id, name, report_type, channel_id, frequency, weekday, hour_utc, is_enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
+        "INSERT INTO scheduled_reports (id, name, report_type, channel_id, frequency, weekday, hour_utc, is_enabled, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8)",
     )
     .bind(&id)
     .bind(payload.name.trim())
@@ -680,7 +709,7 @@ async fn create_scheduled_report(
     .await?;
 
     let row = sqlx::query_as::<_, ScheduledReportRow>(
-        "SELECT id, name, report_type, channel_id, frequency, weekday, hour_utc, last_sent_at, is_enabled, created_at FROM scheduled_reports WHERE id = ?",
+        "SELECT id, name, report_type, channel_id, frequency, weekday, hour_utc, last_sent_at, is_enabled, created_at FROM scheduled_reports WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -694,7 +723,7 @@ async fn delete_scheduled_report(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("settings.manage")?;
-    sqlx::query("DELETE FROM scheduled_reports WHERE id = ?")
+    sqlx::query("DELETE FROM scheduled_reports WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -738,7 +767,7 @@ pub fn spawn_scheduled_reports_worker(state: AppState) {
                     ops::build_scheduled_report_body(&state, &r.report_type, days).await
                 {
                     let ch = sqlx::query_as::<_, alerts::AlertChannelRow>(
-                        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ? AND is_enabled = 1",
+                        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = $1 AND is_enabled = 1",
                     )
                     .bind(&r.channel_id)
                     .fetch_optional(&state.pool)
@@ -752,17 +781,18 @@ pub fn spawn_scheduled_reports_worker(state: AppState) {
                             &state.config.server.organization_name,
                         )
                         .await;
+                        let product = company::effective_product_name(&state.pool).await;
                         let subject = if r.name.trim().is_empty() {
                             subject
                         } else {
-                            format!("[BUHO] {} — {}", r.name, org_name)
+                            format!("[{product}] {} — {}", r.name, org_name)
                         };
                         if alerts::send_to_channel(&state, &ch, &subject, &body, None)
                             .await
                             .is_ok()
                         {
                             let _ = sqlx::query(
-                                "UPDATE scheduled_reports SET last_sent_at = ? WHERE id = ?",
+                                "UPDATE scheduled_reports SET last_sent_at = $1 WHERE id = $2",
                             )
                             .bind(now.to_rfc3339())
                             .bind(&r.id)
@@ -786,6 +816,42 @@ async fn serve_embedded_spa(uri: Uri) -> Response {
             axum::body::Body::from(r#"{"error":"not_found"}"#),
         )
             .into_response();
+    }
+
+    // Redirects legacy `/?mode=report|control|widget` → path URLs (Fase 3).
+    if raw == "/" || raw.is_empty() {
+        if let Some(query) = uri.query() {
+            let mut mode: Option<&str> = None;
+            let mut rest: Vec<&str> = Vec::new();
+            for part in query.split('&') {
+                if let Some(v) = part.strip_prefix("mode=") {
+                    mode = Some(v);
+                } else if !part.is_empty() {
+                    rest.push(part);
+                }
+            }
+            if let Some(m) = mode {
+                let target = match m {
+                    "report" => "/report",
+                    "control" => "/control",
+                    "widget" => "/widget",
+                    _ => "",
+                };
+                if !target.is_empty() {
+                    let loc = if rest.is_empty() {
+                        target.to_string()
+                    } else {
+                        format!("{target}?{}", rest.join("&"))
+                    };
+                    return (
+                        StatusCode::TEMPORARY_REDIRECT,
+                        [(header::LOCATION, loc)],
+                        axum::body::Body::empty(),
+                    )
+                        .into_response();
+                }
+            }
+        }
     }
 
     let path = raw.trim_start_matches('/');

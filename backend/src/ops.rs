@@ -108,7 +108,7 @@ pub async fn system_health(
         SELECT COUNT(*) FROM devices
         WHERE is_enabled = 1
           AND agent_token_hash IS NOT NULL
-          AND (agent_last_seen_at IS NULL OR agent_last_seen_at < ?)
+          AND (agent_last_seen_at IS NULL OR agent_last_seen_at < $1)
         "#,
     )
     .bind(&stale_cutoff)
@@ -406,7 +406,7 @@ pub async fn get_device_trends(
 ) -> AppResult<Json<DeviceTrends>> {
     user.require_permission("devices.view")?;
     let days = q.days.unwrap_or(7).clamp(1, 90);
-    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM devices WHERE id = ?")
+    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM devices WHERE id = $1")
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?;
@@ -420,7 +420,7 @@ pub async fn get_device_trends(
         SELECT stat_date, checks_total, checks_ok, checks_degraded, checks_offline,
                avg_latency_ms, max_latency_ms
         FROM daily_uptime_stats
-        WHERE device_id = ? AND stat_date >= ?
+        WHERE device_id = $1 AND stat_date >= $2
         ORDER BY stat_date ASC
         "#,
     )
@@ -452,7 +452,7 @@ pub async fn get_device_trends(
         None
     };
     let open_incident_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM incidents WHERE device_id = ? AND status != 'resolved'",
+        "SELECT COUNT(*) FROM incidents WHERE device_id = $1 AND status != 'resolved'",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -483,8 +483,8 @@ pub async fn export_incident(
         r#"
         SELECT created_at, actor_username, action, entity_type, summary
         FROM audit_logs
-        WHERE (entity_type = 'incident' AND entity_id = ?)
-           OR (entity_type = 'device' AND entity_id = ? AND created_at >= ?)
+        WHERE (entity_type = 'incident' AND entity_id = $1)
+           OR (entity_type = 'device' AND entity_id = $2 AND created_at >= $3)
         ORDER BY created_at ASC
         LIMIT 500
         "#,
@@ -543,7 +543,8 @@ pub async fn export_incident(
             .map_err(|e| AppError::Internal(e.to_string()))?;
         zip.write_all(
             format!(
-                "Export forense BUHO\nEmpresa: {}\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
+                "Export forense {}\nEmpresa: {}\nIncidente: {}\nEquipo: {} ({})\nExportado: {}\n",
+                crate::company::effective_product_name(&state.pool).await,
                 crate::company::effective_organization_name(
                     &state.pool,
                     &state.config.server.organization_name,
@@ -629,22 +630,23 @@ pub async fn build_scheduled_report_body(
                 &state.config.server.organization_name,
             )
             .await;
-            let subject = format!("[BUHO] Seguridad — {org}");
+            let product = crate::company::effective_product_name(&state.pool).await;
+            let subject = format!("[{product}] Seguridad — {org}");
             let body = format!(
-                "Informe de seguridad ({days} días):\n• Hallazgos abiertos: {open_findings}\n• Hosts no inventariados (rogue): {rogues}\n• Cambios de MAC: {mac_changes}\n• Drift de puertos: {port_drift}\n\nRevisa Auditoría de Red → Hallazgos en BUHO."
+                "Informe de seguridad ({days} días):\n• Hallazgos abiertos: {open_findings}\n• Hosts no inventariados (rogue): {rogues}\n• Cambios de MAC: {mac_changes}\n• Drift de puertos: {port_drift}\n\nRevisa Auditoría de Red → Hallazgos en {product}."
             );
             Ok((subject, body))
         }
         "remote" => {
             let remotes: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'remote.%' AND created_at >= ?",
+                "SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'remote.%' AND created_at >= $1",
             )
             .bind((Utc::now() - ChronoDuration::days(days)).to_rfc3339())
             .fetch_one(&state.pool)
             .await
             .unwrap_or(0);
             let diagnoses: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM audit_logs WHERE action = 'device.diagnose' AND created_at >= ?",
+                "SELECT COUNT(*) FROM audit_logs WHERE action = 'device.diagnose' AND created_at >= $1",
             )
             .bind((Utc::now() - ChronoDuration::days(days)).to_rfc3339())
             .fetch_one(&state.pool)
@@ -655,23 +657,25 @@ pub async fn build_scheduled_report_body(
                 &state.config.server.organization_name,
             )
             .await;
-            let subject = format!("[BUHO] Accesos remotos — {org}");
+            let product = crate::company::effective_product_name(&state.pool).await;
+            let subject = format!("[{product}] Accesos remotos — {org}");
             let body = format!(
                 "Informe de accesos remotos y diagnósticos ({days} días):\n• Sesiones remotas auditadas: {remotes}\n• Diagnósticos ejecutados: {diagnoses}\n\nDetalle en Reportes → Bitácora."
             );
             Ok((subject, body))
         }
         _ => {
+            let product = crate::company::effective_product_name(&state.pool).await;
             let summary = crate::audit::build_executive_report(
                 state,
-                "BUHO Automático",
+                &format!("{product} Automático"),
                 days,
                 None,
                 None,
             )
             .await?;
             let subject = format!(
-                "[BUHO] Ejecutivo — {}",
+                "[{product}] Ejecutivo — {}",
                 summary.organization_name
             );
             let body = format!(
@@ -851,25 +855,33 @@ pub async fn system_prune(
         let cutoff: chrono::DateTime<Utc> =
             Utc::now() - ChronoDuration::days(state.config.monitoring.raw_retention_days.max(1));
         let cutoff_str = cutoff.to_rfc3339();
-        let _ = sqlx::query("DELETE FROM check_results WHERE checked_at < ?")
+        let _ = sqlx::query("DELETE FROM check_results WHERE checked_at < $1")
             .bind(&cutoff_str)
             .execute(&state.pool)
             .await;
-        let _ = sqlx::query("DELETE FROM device_metrics WHERE collected_at < ?")
+        let _ = sqlx::query("DELETE FROM device_metrics WHERE collected_at < $1")
             .bind(&cutoff_str)
             .execute(&state.pool)
             .await;
         let syslog_cutoff =
             (Utc::now() - ChronoDuration::days(state.config.syslog.retention_days.max(1)))
                 .to_rfc3339();
-        let _ = sqlx::query("DELETE FROM syslog_events WHERE received_at < ?")
+        let _ = sqlx::query("DELETE FROM syslog_events WHERE received_at < $1")
             .bind(&syslog_cutoff)
             .execute(&state.pool)
             .await;
-        let _ = sqlx::query("DELETE FROM sessions WHERE expires_at < ?")
+        let _ = sqlx::query("DELETE FROM sessions WHERE expires_at < $1")
             .bind(Utc::now().to_rfc3339())
             .execute(&state.pool)
             .await;
+        if let Err(e) = crate::audit::purge_old_audit_logs(
+            &state.pool,
+            state.config.audit.retention_days,
+        )
+        .await
+        {
+            tracing::warn!("Retención audit_logs (prune): {e}");
+        }
         retention_ran = true;
     }
 

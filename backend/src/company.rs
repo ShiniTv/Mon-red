@@ -1,4 +1,4 @@
-//! Perfil de empresa (datos para informes, branding y nombre visible).
+﻿//! Perfil de empresa (datos para informes, branding y nombre visible).
 
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp};
@@ -23,7 +23,7 @@ const SETTING_KEY: &str = "company_profile";
 pub const DEFAULT_ORG_NAME: &str = "Organización";
 /// Nombre visible del sistema si la instancia no define uno propio.
 /// El motor/vendor siempre es MON-RED; `product_name` es la cara de la instalación
-/// (p. ej. «B.U.H.O» para Grupo San Juan).
+/// (nombre comercial de la instalación; vacío → MON-RED).
 pub const DEFAULT_PRODUCT_NAME: &str = "MON-RED";
 /// Logo de la empresa (cliente) — cabecera de informes.
 const LOGO_REL: &str = "company/logo.png";
@@ -34,7 +34,7 @@ const SYSTEM_LOGO_REL: &str = "company/system-logo.png";
 pub struct CompanyProfile {
     pub name: String,
     /// Nombre visible del sistema en esta instalación (no el motor).
-    /// Ejemplo: «B.U.H.O» para el Grupo San Juan. Vacío → MON-RED.
+    /// Nombre comercial de la instalación. Vacío → MON-RED.
     #[serde(default)]
     pub product_name: String,
     #[serde(default)]
@@ -158,8 +158,8 @@ fn system_logo_exists(media_dir: &str) -> bool {
     system_logo_path(media_dir).is_file()
 }
 
-async fn setting_get(pool: &sqlx::SqlitePool, key: &str) -> Option<String> {
-    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = ?")
+async fn setting_get(pool: &sqlx::PgPool, key: &str) -> Option<String> {
+    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = $1")
         .bind(key)
         .fetch_optional(pool)
         .await
@@ -167,11 +167,11 @@ async fn setting_get(pool: &sqlx::SqlitePool, key: &str) -> Option<String> {
         .flatten()
 }
 
-async fn setting_set(pool: &sqlx::SqlitePool, key: &str, value: &str) -> AppResult<()> {
+async fn setting_set(pool: &sqlx::PgPool, key: &str, value: &str) -> AppResult<()> {
     let now = Utc::now().to_rfc3339();
     sqlx::query(
         r#"
-        INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+        INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, $3)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
         "#,
     )
@@ -254,6 +254,32 @@ fn serve_png(dest: &Path, missing_msg: &str) -> AppResult<impl IntoResponse> {
     Ok((StatusCode::OK, headers, bytes))
 }
 
+/// HTML del logo de empresa embebido (data URI) para reportes offline / air-gap.
+/// Si no hay logo, texto escapado del nombre de organización.
+pub fn embedded_company_logo_html(media_dir: &str, org_fallback: &str) -> String {
+    let path = logo_path(media_dir);
+    if path.is_file() {
+        if let Ok(bytes) = std::fs::read(&path) {
+            use base64::Engine;
+            let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+            return format!(
+                r#"<img src="data:image/png;base64,{b64}" alt="" style="max-width:100%;max-height:72px;object-fit:contain" />"#
+            );
+        }
+    }
+    let safe: String = org_fallback
+        .chars()
+        .map(|c| match c {
+            '&' => "&amp;".into(),
+            '<' => "&lt;".into(),
+            '>' => "&gt;".into(),
+            '"' => "&quot;".into(),
+            _ => c.to_string(),
+        })
+        .collect();
+    format!(r#"{safe}<br/><span style="font-size:11px;opacity:.7">sin logo</span>"#)
+}
+
 /// Nombre visible del sistema en la UI (perfil → default MON-RED).
 pub fn resolve_product_name(product_name: &str) -> String {
     let n = product_name.trim();
@@ -264,26 +290,26 @@ pub fn resolve_product_name(product_name: &str) -> String {
     }
 }
 
-pub async fn effective_product_name(pool: &sqlx::SqlitePool) -> String {
+pub async fn effective_product_name(pool: &sqlx::PgPool) -> String {
     if let Some(profile) = load_raw(pool).await {
         return resolve_product_name(&profile.product_name);
     }
     DEFAULT_PRODUCT_NAME.to_string()
 }
 
-async fn load_raw(pool: &sqlx::SqlitePool) -> Option<CompanyProfile> {
+async fn load_raw(pool: &sqlx::PgPool) -> Option<CompanyProfile> {
     let raw = setting_get(pool, SETTING_KEY).await?;
     serde_json::from_str(&raw).ok()
 }
 
-async fn persist(pool: &sqlx::SqlitePool, profile: &CompanyProfile) -> AppResult<()> {
+async fn persist(pool: &sqlx::PgPool, profile: &CompanyProfile) -> AppResult<()> {
     let json = serde_json::to_string(profile)
         .map_err(|e| AppError::Internal(format!("No se pudo serializar perfil de empresa: {e}")))?;
     setting_set(pool, SETTING_KEY, &json).await
 }
 
 /// Nombre efectivo de organización (perfil de empresa → config → default).
-pub async fn effective_organization_name(pool: &sqlx::SqlitePool, config_fallback: &str) -> String {
+pub async fn effective_organization_name(pool: &sqlx::PgPool, config_fallback: &str) -> String {
     if let Some(profile) = load_raw(pool).await {
         let name = profile.name.trim();
         if !name.is_empty() {

@@ -21,6 +21,40 @@ pub struct AppConfig {
     pub media: MediaConfig,
     #[serde(default)]
     pub license: LicenseConfig,
+    #[serde(default)]
+    pub agent: AgentConfig,
+    #[serde(default)]
+    pub audit: AuditConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AgentConfig {
+    /// Días de validez al generar/rotar token (`mra_…`). Default 90.
+    #[serde(default = "default_agent_token_ttl_days")]
+    pub token_ttl_days: i64,
+    /// Intervalo mínimo entre telemetrías por dispositivo (anti-flood).
+    #[serde(default = "default_agent_telemetry_min_interval_ms")]
+    pub telemetry_min_interval_ms: u64,
+    /// Fija el token a la primera IP cliente que lo use (renovar token para cambiar IP).
+    #[serde(default = "default_true")]
+    pub bind_client_ip: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AuditConfig {
+    /// Días de retención de `audit_logs` (purga WORM controlada). `0` = no purgar.
+    #[serde(default = "default_audit_retention_days")]
+    pub retention_days: i64,
+}
+
+fn default_agent_token_ttl_days() -> i64 {
+    90
+}
+fn default_agent_telemetry_min_interval_ms() -> u64 {
+    5_000
+}
+fn default_audit_retention_days() -> i64 {
+    365
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
@@ -66,21 +100,38 @@ pub struct ServerConfig {
     #[serde(default)]
     pub allowed_origins: Vec<String>,
     /// Solo si hay un proxy de confianza delante. Si es false, se ignora X-Forwarded-For.
+    /// Nota: `/api/local/*` y setup usan PeerIp (TCP real) y nunca confían en XFF.
     #[serde(default)]
     pub trust_proxy: bool,
     /// true si publicas detrás de HTTPS (proxy o TLS propio). Activa cookies Secure.
     #[serde(default)]
     pub behind_https: bool,
+    /// Permite SMTP sin TLS (`tls_mode=none`). Solo labs; en producción déjalo false.
+    #[serde(default)]
+    pub allow_insecure_smtp: bool,
     /// Ruta al certificado PEM para TLS propio (junto con tls_key_path).
     #[serde(default)]
     pub tls_cert_path: Option<String>,
     /// Ruta a la clave privada PEM para TLS propio.
     #[serde(default)]
     pub tls_key_path: Option<String>,
+    /// Roles que deben tener MFA (TOTP) activo. Vacío = no forzar.
+    /// Ejemplo: `["admin"]`. Hasta enrolar, solo se permiten rutas `/api/auth/mfa/*` y logout.
+    #[serde(default = "default_require_mfa_roles")]
+    pub require_mfa_roles: Vec<String>,
+}
+
+fn default_require_mfa_roles() -> Vec<String> {
+    vec!["admin".into()]
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DatabaseConfig {
+    /// URL Postgres, p. ej. `postgres://monred:secret@127.0.0.1:5432/monred`.
+    /// También: `MON_RED_DATABASE_URL` o `DATABASE_URL`.
+    #[serde(default)]
+    pub url: String,
+    /// Directorio de datos locales (media, preflight, clave AES, backups). Ya no es el archivo SQLite.
     #[serde(default = "default_db_path")]
     pub path: String,
 }
@@ -164,7 +215,8 @@ fn default_max_concurrent_checks() -> usize {
     32
 }
 fn default_probe_timeout_ms() -> u64 {
-    2000
+    // Starlink / WAN con jitter: 2s era corto (M3).
+    3500
 }
 fn default_degraded_latency_ms() -> f64 {
     120.0
@@ -228,8 +280,10 @@ impl Default for ServerConfig {
             allowed_origins: Vec::new(),
             trust_proxy: false,
             behind_https: false,
+            allow_insecure_smtp: false,
             tls_cert_path: None,
             tls_key_path: None,
+            require_mfa_roles: default_require_mfa_roles(),
         }
     }
 }
@@ -237,8 +291,32 @@ impl Default for ServerConfig {
 impl Default for DatabaseConfig {
     fn default() -> Self {
         Self {
+            url: String::new(),
             path: default_db_path(),
         }
+    }
+}
+
+impl DatabaseConfig {
+    /// URL efectiva: `url` en TOML, o `MON_RED_DATABASE_URL`, o `DATABASE_URL`.
+    pub fn effective_url(&self) -> anyhow::Result<String> {
+        if !self.url.trim().is_empty() {
+            return Ok(self.url.trim().to_string());
+        }
+        if let Ok(u) = std::env::var("MON_RED_DATABASE_URL") {
+            if !u.trim().is_empty() {
+                return Ok(u.trim().to_string());
+            }
+        }
+        if let Ok(u) = std::env::var("DATABASE_URL") {
+            if !u.trim().is_empty() {
+                return Ok(u.trim().to_string());
+            }
+        }
+        Err(anyhow::anyhow!(
+            "Falta la URL de PostgreSQL. Define [database] url en mon-red.toml o MON_RED_DATABASE_URL / DATABASE_URL \
+(ej. postgres://monred:clave@127.0.0.1:5432/monred)"
+        ))
     }
 }
 
@@ -298,6 +376,24 @@ impl Default for MediaConfig {
     }
 }
 
+impl Default for AgentConfig {
+    fn default() -> Self {
+        Self {
+            token_ttl_days: default_agent_token_ttl_days(),
+            telemetry_min_interval_ms: default_agent_telemetry_min_interval_ms(),
+            bind_client_ip: true,
+        }
+    }
+}
+
+impl Default for AuditConfig {
+    fn default() -> Self {
+        Self {
+            retention_days: default_audit_retention_days(),
+        }
+    }
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -310,6 +406,8 @@ impl Default for AppConfig {
             ldap: LdapConfig::default(),
             media: MediaConfig::default(),
             license: LicenseConfig::default(),
+            agent: AgentConfig::default(),
+            audit: AuditConfig::default(),
         }
     }
 }
@@ -344,6 +442,13 @@ impl AppConfig {
         }
         if let Ok(db_path) = std::env::var("MON_RED_DB_PATH") {
             cfg.database.path = db_path;
+        }
+        if let Ok(db_url) = std::env::var("MON_RED_DATABASE_URL") {
+            cfg.database.url = db_url;
+        } else if cfg.database.url.trim().is_empty() {
+            if let Ok(db_url) = std::env::var("DATABASE_URL") {
+                cfg.database.url = db_url;
+            }
         }
         if let Ok(org) = std::env::var("MON_RED_ORG") {
             cfg.server.organization_name = org;

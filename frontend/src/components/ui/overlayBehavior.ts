@@ -19,6 +19,10 @@ type OverlayOptions = {
 /**
  * Escape, optional focus trap / restore, optional body scroll lock.
  * Use full options for Modal / SlideDrawer / FilterSheet; menus use scrollLock:false.
+ *
+ * Focus-on-open runs only when `open` flips to true — never on parent re-renders
+ * (e.g. typing in a controlled input). `onClose` is read from a ref so Escape
+ * always calls the latest handler without retriggering the effect.
  */
 export function useOverlayBehavior(
   open: boolean,
@@ -28,6 +32,8 @@ export function useOverlayBehavior(
 ) {
   const { scrollLock = true, focusTrap = true } = options;
   const previousFocus = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -48,7 +54,7 @@ export function useOverlayBehavior(
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (!focusTrap || e.key !== 'Tab' || !panel) return;
@@ -78,5 +84,7 @@ export function useOverlayBehavior(
       if (scrollLock) document.body.style.overflow = prevOverflow;
       previousFocus.current?.focus?.();
     };
-  }, [open, onClose, panelRef, scrollLock, focusTrap]);
+    // Intentionally omit `onClose`: identity changes every parent render and would
+    // steal focus (one keystroke → blur → need to click again).
+  }, [open, panelRef, scrollLock, focusTrap]);
 }

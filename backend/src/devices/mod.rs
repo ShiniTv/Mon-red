@@ -245,7 +245,13 @@ pub struct DeviceFilterQuery {
     pub criticality: Option<String>,
     pub site_name: Option<String>,
     pub search: Option<String>,
+    /// Default 500; hard cap 2000 (Fase 4 — listados acotados).
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
 }
+
+const DEVICES_LIST_DEFAULT_LIMIT: i64 = 500;
+const DEVICES_LIST_MAX_LIMIT: i64 = 2000;
 
 /// Usa daily_uptime_stats (hoy + ayer) en lugar de escanear check_results por cada fila.
 const DEVICE_SELECT_SQL: &str = r#"
@@ -264,11 +270,11 @@ SELECT
     r.teamviewer_password, r.anydesk_password, r.rustdesk_password,
     (
         SELECT CASE WHEN SUM(s.checks_total) > 0
-               THEN ROUND(100.0 * SUM(s.checks_ok + s.checks_degraded) / SUM(s.checks_total), 2)
+               THEN ROUND(100.0 * SUM(s.checks_ok + s.checks_degraded) / SUM(s.checks_total), 2)::float8
                ELSE NULL END
         FROM daily_uptime_stats s
         WHERE s.device_id = d.id
-          AND s.stat_date >= date('now', '-1 days')
+          AND s.stat_date::date >= (CURRENT_DATE - INTERVAL '1 day')
     ) as uptime_24h_pct
 FROM devices d
 LEFT JOIN device_remote_access r ON r.device_id = d.id
@@ -281,16 +287,21 @@ pub async fn list_devices(
 ) -> AppResult<Json<Vec<DeviceDto>>> {
     user.require_permission("devices.view")?;
     let search_pattern = q.search.as_deref().map(|s| format!("%{}%", s.trim()));
+    let limit = q
+        .limit
+        .unwrap_or(DEVICES_LIST_DEFAULT_LIMIT)
+        .clamp(1, DEVICES_LIST_MAX_LIMIT);
+    let offset = q.offset.unwrap_or(0).max(0);
     let sql = format!(
         r#"
         {}
-        WHERE (?1 IS NULL OR d.device_type = ?1)
-          AND (?2 IS NULL OR d.status = ?2)
-          AND (?3 IS NULL OR d.criticality = ?3)
-          AND (?4 IS NULL OR d.site_name = ?4)
-          AND (?5 IS NULL OR d.display_name LIKE ?5 OR d.hostname LIKE ?5
-               OR d.ip_address LIKE ?5 OR d.asset_tag LIKE ?5
-               OR d.department LIKE ?5 OR d.assigned_user LIKE ?5 OR d.tags_json LIKE ?5)
+        WHERE ($1 IS NULL OR d.device_type = $1)
+          AND ($2 IS NULL OR d.status = $2)
+          AND ($3 IS NULL OR d.criticality = $3)
+          AND ($4 IS NULL OR d.site_name = $4)
+          AND ($5 IS NULL OR d.display_name LIKE $5 OR d.hostname LIKE $5
+               OR d.ip_address LIKE $5 OR d.asset_tag LIKE $5
+               OR d.department LIKE $5 OR d.assigned_user LIKE $5 OR d.tags_json LIKE $5)
         ORDER BY
           CASE d.status
             WHEN 'offline' THEN 0
@@ -302,6 +313,7 @@ pub async fn list_devices(
           END,
           CASE d.criticality WHEN 'critical' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,
           d.display_name ASC
+        LIMIT $6 OFFSET $7
         "#,
         DEVICE_SELECT_SQL
     );
@@ -312,6 +324,8 @@ pub async fn list_devices(
         .bind(q.criticality.as_deref())
         .bind(q.site_name.as_deref())
         .bind(search_pattern.as_deref())
+        .bind(limit)
+        .bind(offset)
         .fetch_all(&state.pool)
         .await?;
 
@@ -319,7 +333,7 @@ pub async fn list_devices(
 }
 
 pub async fn get_device_by_id(state: &AppState, id: &str) -> AppResult<DeviceDto> {
-    let sql = format!("{} WHERE d.id = ?", DEVICE_SELECT_SQL);
+    let sql = format!("{} WHERE d.id = $1", DEVICE_SELECT_SQL);
     let row = sqlx::query_as::<_, DeviceJoinRow>(&sql)
         .bind(id)
         .fetch_optional(&state.pool)
@@ -428,7 +442,7 @@ pub async fn get_device_detail(
         r#"
         SELECT id, checked_at, status, latency_ms, packet_loss_pct, jitter_ms, method_used, error_detail
         FROM check_results
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY id DESC
         LIMIT 60
         "#,
@@ -443,7 +457,7 @@ pub async fn get_device_detail(
         SELECT stat_date, checks_total, checks_ok, checks_degraded, checks_offline,
                avg_latency_ms, max_latency_ms
         FROM daily_uptime_stats
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY stat_date DESC
         LIMIT 30
         "#,
@@ -458,7 +472,7 @@ pub async fn get_device_detail(
                ssl_warn_days, is_critical, is_enabled, status, last_latency_ms, last_error,
                ssl_days_remaining, ssl_expires_at, ssl_subject, last_checked_at
         FROM device_services
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY created_at ASC
         "#,
     )
@@ -471,7 +485,7 @@ pub async fn get_device_detail(
         SELECT id, device_id, source, collected_at, cpu_pct, mem_pct, disk_max_pct,
                uptime_sec, temp_c, toner_pct, battery_pct, power_status, payload_json
         FROM device_metrics
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY id DESC
         LIMIT 40
         "#,
@@ -487,7 +501,7 @@ pub async fn get_device_detail(
         SELECT device_id, if_index, name, descr, admin_status, oper_status, speed_bps,
                in_bps, out_bps, in_errors, out_errors, updated_at
         FROM device_interfaces
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY if_index ASC
         "#,
     )
@@ -688,7 +702,7 @@ pub async fn create_device(
             check_interval_sec, fail_threshold, degraded_latency_ms, packet_loss_threshold_pct,
             parent_device_id, tags_json, maintenance_until, snmp_enabled, snmp_profile_id,
             notes, is_enabled, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
         "#,
     )
     .bind(&id)
@@ -779,7 +793,7 @@ pub async fn create_device(
             device_id, teamviewer_id, anydesk_id, rustdesk_id,
             rdp_enabled, rdp_port, rdp_username, ssh_enabled, ssh_port, ssh_username,
             teamviewer_password, anydesk_password, rustdesk_password, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         "#,
     )
     .bind(&id)
@@ -896,14 +910,14 @@ pub async fn update_device(
     let res = sqlx::query(
         r#"
         UPDATE devices
-        SET asset_tag = ?, hostname = ?, display_name = ?, device_type = ?, ip_address = ?,
-            mac_address = ?, vendor = ?, os_info = ?, department = ?, location = ?, site_name = ?,
-            assigned_user = ?, criticality = ?, status = ?, check_method = ?, tcp_ports_json = ?,
-            expected_ports_json = ?, check_interval_sec = ?, fail_threshold = ?,
-            degraded_latency_ms = ?, packet_loss_threshold_pct = ?, parent_device_id = ?,
-            tags_json = ?, maintenance_until = ?, snmp_enabled = ?, snmp_profile_id = ?,
-            notes = ?, is_enabled = ?, updated_at = ?
-        WHERE id = ?
+        SET asset_tag = $1, hostname = $2, display_name = $3, device_type = $4, ip_address = $5,
+            mac_address = $6, vendor = $7, os_info = $8, department = $9, location = $10, site_name = $11,
+            assigned_user = $12, criticality = $13, status = $14, check_method = $15, tcp_ports_json = $16,
+            expected_ports_json = $17, check_interval_sec = $18, fail_threshold = $19,
+            degraded_latency_ms = $20, packet_loss_threshold_pct = $21, parent_device_id = $22,
+            tags_json = $23, maintenance_until = $24, snmp_enabled = $25, snmp_profile_id = $26,
+            notes = $27, is_enabled = $28, updated_at = $29
+        WHERE id = $30
         "#,
     )
     .bind(clean_opt(payload.asset_tag))
@@ -954,7 +968,7 @@ pub async fn update_device(
         let existing: (Option<String>, Option<String>, Option<String>) = sqlx::query_as(
             r#"
             SELECT teamviewer_password, anydesk_password, rustdesk_password
-            FROM device_remote_access WHERE device_id = ?
+            FROM device_remote_access WHERE device_id = $1
             "#,
         )
         .bind(&id)
@@ -987,7 +1001,7 @@ pub async fn update_device(
                 device_id, teamviewer_id, anydesk_id, rustdesk_id,
                 rdp_enabled, rdp_port, rdp_username, ssh_enabled, ssh_port, ssh_username,
                 teamviewer_password, anydesk_password, rustdesk_password, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
             ON CONFLICT(device_id) DO UPDATE SET
                 teamviewer_id = excluded.teamviewer_id,
                 anydesk_id = excluded.anydesk_id,
@@ -1072,7 +1086,7 @@ pub async fn delete_device(
     actor.require_permission("devices.operate")?;
     let existing = get_device_by_id(&state, &id).await?;
 
-    sqlx::query("DELETE FROM devices WHERE id = ?")
+    sqlx::query("DELETE FROM devices WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1125,7 +1139,7 @@ pub async fn list_device_services(
                ssl_warn_days, is_critical, is_enabled, status, last_latency_ms, last_error,
                ssl_days_remaining, ssl_expires_at, ssl_subject, last_checked_at
         FROM device_services
-        WHERE device_id = ?
+        WHERE device_id = $1
         ORDER BY created_at ASC
         "#,
     )
@@ -1166,7 +1180,7 @@ pub async fn create_device_service(
         INSERT INTO device_services (
             id, device_id, name, service_type, target, expected_status, expected_keyword,
             ssl_warn_days, is_critical, is_enabled, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'unknown', ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, 'unknown', $10, $11)
         "#,
     )
     .bind(&id)
@@ -1211,7 +1225,7 @@ pub async fn create_device_service(
         SELECT id, device_id, name, service_type, target, expected_status, expected_keyword,
                ssl_warn_days, is_critical, is_enabled, status, last_latency_ms, last_error,
                ssl_days_remaining, ssl_expires_at, ssl_subject, last_checked_at
-        FROM device_services WHERE id = ?
+        FROM device_services WHERE id = $1
         "#,
     )
     .bind(&id)
@@ -1228,7 +1242,7 @@ pub async fn delete_device_service(
     Path((device_id, service_id)): Path<(String, String)>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("devices.operate")?;
-    sqlx::query("DELETE FROM device_services WHERE id = ? AND device_id = ?")
+    sqlx::query("DELETE FROM device_services WHERE id = $1 AND device_id = $2")
         .bind(&service_id)
         .bind(&device_id)
         .execute(&state.pool)
@@ -1262,14 +1276,27 @@ pub async fn generate_agent_token(
     let dev = get_device_by_id(&state, &id).await?;
     let raw_token = format!("mra_{}", generate_token());
     let token_hash = hash_token(&raw_token);
-    let now = Utc::now().to_rfc3339();
+    let now = Utc::now();
+    let now_str = now.to_rfc3339();
+    let ttl_days = state.config.agent.token_ttl_days.max(1);
+    let expires_at = (now + chrono::Duration::days(ttl_days)).to_rfc3339();
 
-    sqlx::query("UPDATE devices SET agent_token_hash = ?, updated_at = ? WHERE id = ?")
-        .bind(&token_hash)
-        .bind(&now)
-        .bind(&id)
-        .execute(&state.pool)
-        .await?;
+    sqlx::query(
+        r#"
+        UPDATE devices
+        SET agent_token_hash = $1,
+            agent_token_expires_at = $2,
+            agent_token_bound_ip = NULL,
+            updated_at = $3
+        WHERE id = $4
+        "#,
+    )
+    .bind(&token_hash)
+    .bind(&expires_at)
+    .bind(&now_str)
+    .bind(&id)
+    .execute(&state.pool)
+    .await?;
 
     record_audit(
         &state.pool,
@@ -1278,7 +1305,10 @@ pub async fn generate_agent_token(
         "agent.token_generate",
         "device",
         Some(&id),
-        &format!("Generó/rotó token de agente para '{}'", dev.display_name),
+        &format!(
+            "Generó/rotó token de agente para '{}' (vence {})",
+            dev.display_name, expires_at
+        ),
         None,
         ip.as_deref(),
     )
@@ -1287,6 +1317,9 @@ pub async fn generate_agent_token(
     Ok(Json(json!({
         "device_id": id,
         "agent_token": raw_token,
+        "expires_at": expires_at,
+        "token_ttl_days": ttl_days,
+        "bind_client_ip": state.config.agent.bind_client_ip,
         "install_cmd_windows": format!(
             "mon-red-agent.exe --server http://<IP-SERVIDOR>:{} --token {}",
             state.config.server.port, raw_token
@@ -1355,7 +1388,7 @@ pub async fn import_devices_csv(
                 id, asset_tag, hostname, display_name, device_type, ip_address,
                 department, site_name, criticality, status, check_method, tcp_ports_json,
                 check_interval_sec, fail_threshold, is_enabled, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', 'icmp_and_tcp', '[3389,445,22]', 30, 3, 1, ?, ?)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'unknown', 'icmp_and_tcp', '[3389,445,22]', 30, 3, 1, $10, $11)
             "#,
         )
         .bind(&id)
@@ -1375,7 +1408,7 @@ pub async fn import_devices_csv(
         match res {
             Ok(r) if r.rows_affected() > 0 => {
                 let _ = sqlx::query(
-                    "INSERT OR IGNORE INTO device_remote_access (device_id, rdp_enabled, rdp_port, ssh_enabled, ssh_port, updated_at) VALUES (?, 1, 3389, 0, 22, ?)",
+                    "INSERT OR IGNORE INTO device_remote_access (device_id, rdp_enabled, rdp_port, ssh_enabled, ssh_port, updated_at) VALUES ($1, 1, 3389, 0, 22, $2)",
                 )
                 .bind(&id)
                 .bind(&now)
@@ -1464,6 +1497,8 @@ pub async fn get_topology(
         is_root_cause: i64,
     }
 
+    // Cap de nodos para flotas grandes (multi-sede); el UI debe filtrar por sede si hace falta.
+    const TOPOLOGY_MAX_NODES: i64 = 2000;
     let rows = sqlx::query_as::<_, Row>(
         r#"
         SELECT d.id, d.display_name, d.ip_address, d.device_type, d.status, d.criticality,
@@ -1482,8 +1517,10 @@ pub async fn get_topology(
         FROM devices d
         WHERE d.is_enabled = 1
         ORDER BY d.device_type, d.display_name
+        LIMIT $1
         "#,
     )
+    .bind(TOPOLOGY_MAX_NODES)
     .fetch_all(&state.pool)
     .await?;
 
@@ -1566,80 +1603,65 @@ pub async fn get_overview(
 ) -> AppResult<Json<FleetOverview>> {
     user.require_any_permission(&["overview.view", "noc.view"])?;
     #[derive(sqlx::FromRow)]
-    struct Row {
-        device_type: String,
-        status: String,
-        last_latency_ms: Option<f64>,
+    struct AggRow {
+        total: i64,
+        online: i64,
+        degraded: i64,
+        offline: i64,
+        unreachable: i64,
+        maintenance: i64,
+        unknown: i64,
+        avg_latency_ms: Option<f64>,
+        servers_total: i64,
+        servers_online: i64,
+        network_total: i64,
+        network_online: i64,
+        workstations_total: i64,
+        workstations_online: i64,
     }
 
-    let rows = sqlx::query_as::<_, Row>(
-        "SELECT device_type, status, last_latency_ms FROM devices WHERE is_enabled = 1",
+    let agg = sqlx::query_as::<_, AggRow>(
+        r#"
+        SELECT
+          COUNT(*)::bigint AS total,
+          COUNT(*) FILTER (WHERE status = 'online')::bigint AS online,
+          COUNT(*) FILTER (WHERE status = 'degraded')::bigint AS degraded,
+          COUNT(*) FILTER (WHERE status = 'offline')::bigint AS offline,
+          COUNT(*) FILTER (WHERE status = 'unreachable')::bigint AS unreachable,
+          COUNT(*) FILTER (WHERE status = 'maintenance')::bigint AS maintenance,
+          COUNT(*) FILTER (WHERE status NOT IN ('online','degraded','offline','unreachable','maintenance'))::bigint AS unknown,
+          AVG(last_latency_ms) FILTER (WHERE status IN ('online','degraded') AND last_latency_ms IS NOT NULL) AS avg_latency_ms,
+          COUNT(*) FILTER (WHERE device_type = 'server')::bigint AS servers_total,
+          COUNT(*) FILTER (WHERE device_type = 'server' AND status IN ('online','degraded'))::bigint AS servers_online,
+          COUNT(*) FILTER (WHERE device_type IN ('router','switch','firewall','ap','ups','nas'))::bigint AS network_total,
+          COUNT(*) FILTER (WHERE device_type IN ('router','switch','firewall','ap','ups','nas') AND status IN ('online','degraded'))::bigint AS network_online,
+          COUNT(*) FILTER (WHERE device_type = 'workstation')::bigint AS workstations_total,
+          COUNT(*) FILTER (WHERE device_type = 'workstation' AND status IN ('online','degraded'))::bigint AS workstations_online
+        FROM devices
+        WHERE is_enabled = 1
+        "#,
     )
-    .fetch_all(&state.pool)
+    .fetch_one(&state.pool)
     .await?;
 
     let mut ov = FleetOverview {
-        total: rows.len() as i64,
-        online: 0,
-        degraded: 0,
-        offline: 0,
-        unreachable: 0,
-        maintenance: 0,
-        unknown: 0,
-        avg_latency_ms: None,
+        total: agg.total,
+        online: agg.online,
+        degraded: agg.degraded,
+        offline: agg.offline,
+        unreachable: agg.unreachable,
+        maintenance: agg.maintenance,
+        unknown: agg.unknown,
+        avg_latency_ms: agg.avg_latency_ms,
         open_incidents: 0,
         open_findings: 0,
-        servers_total: 0,
-        servers_online: 0,
-        network_total: 0,
-        network_online: 0,
-        workstations_total: 0,
-        workstations_online: 0,
+        servers_total: agg.servers_total,
+        servers_online: agg.servers_online,
+        network_total: agg.network_total,
+        network_online: agg.network_online,
+        workstations_total: agg.workstations_total,
+        workstations_online: agg.workstations_online,
     };
-
-    let mut lat_sum = 0.0;
-    let mut lat_cnt = 0usize;
-
-    for r in &rows {
-        let is_up = r.status == "online" || r.status == "degraded";
-        match r.status.as_str() {
-            "online" => ov.online += 1,
-            "degraded" => ov.degraded += 1,
-            "offline" => ov.offline += 1,
-            "unreachable" => ov.unreachable += 1,
-            "maintenance" => ov.maintenance += 1,
-            _ => ov.unknown += 1,
-        }
-        if let Some(lat) = r.last_latency_ms {
-            if is_up {
-                lat_sum += lat;
-                lat_cnt += 1;
-            }
-        }
-        if r.device_type == "server" {
-            ov.servers_total += 1;
-            if is_up {
-                ov.servers_online += 1;
-            }
-        } else if matches!(
-            r.device_type.as_str(),
-            "router" | "switch" | "firewall" | "ap" | "ups" | "nas"
-        ) {
-            ov.network_total += 1;
-            if is_up {
-                ov.network_online += 1;
-            }
-        } else if r.device_type == "workstation" {
-            ov.workstations_total += 1;
-            if is_up {
-                ov.workstations_online += 1;
-            }
-        }
-    }
-
-    if lat_cnt > 0 {
-        ov.avg_latency_ms = Some((lat_sum / lat_cnt as f64 * 10.0).round() / 10.0);
-    }
 
     let (open_inc,): (i64,) =
         sqlx::query_as("SELECT COUNT(*) FROM incidents WHERE status != 'resolved'")

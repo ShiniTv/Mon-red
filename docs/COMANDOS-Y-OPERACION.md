@@ -83,23 +83,29 @@ powershell -ExecutionPolicy Bypass -File .\scripts\backup-sqlite.ps1
 
 ---
 
-## Mantenimiento de disco (antes MANTENIMIENTO-DISCO)
+## Mantenimiento de disco
+
+**Guía detallada (qué borrar / qué no):** [LIMPIEZA-DISCO.md](LIMPIEZA-DISCO.md).  
+Índice de toda la documentación: [README.md](README.md).
 
 | Ruta | Contenido | Acción |
 |------|-----------|--------|
 | `build\` | Cache de compilación Rust | `-BuildArtifacts` |
+| `backend\build\` | Target lab (`CARGO_TARGET_DIR`) | Ver LIMPIEZA-DISCO §4 |
 | `backend\target\` / `agent\target\` | Restos antiguos | `-BuildArtifacts` |
 | `frontend\node_modules\` | Deps de frontend | `-NodeModules` |
-| `dist\data\backups\` | Respaldos automáticos | `-OldBackups` / `backup.keep_count` en toml |
-| `dist\data\backups-manual\` | Copias de reset-admin | `-OldBackups` |
-| `dist\data\media\` | Evidencias | `-OrphanMedia` |
-| `dist\data\mon-red.db` | Base viva | **No borrar**; usa backup o factory |
+| `data\backups\` | Respaldos cifrados PG | `-OldBackups` / `backup.keep_count` |
+| `data\media\` | Evidencias tickets | Cuidado; no borrar a ciegas |
+| PostgreSQL (Docker/volumen) | **Base viva** | **No** es `prune`; ver [BASE-DE-DATOS.md](BASE-DE-DATOS.md) |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -BuildArtifacts
+```
 
 Retención en `mon-red.toml`: `raw_retention_days`, `syslog.retention_days`, `backup.keep_count`.
 
-Desde el panel (admin): **Sistema → Instancia → Disco / mantenimiento → Podar ahora**.
-
-Dev tip: `$env:CARGO_TARGET_DIR = "..\build\cargo"` al hacer `cargo run` evita recrear `backend\target`.
+Desde el panel (admin): **Sistema → Instancia → Disco / mantenimiento → Podar ahora** (backups/retención; no borra caches Rust).
 
 ---
 
@@ -117,10 +123,25 @@ npm run dev
 
 ---
 
-## Reportes públicos (PIN)
+## Base de datos
 
-1. **Sistema → Instancia → Reportes públicos**: PIN + activar.  
-2. URL: `http://IP:8440/?mode=report`.  
+**Cómo entrar y ver tablas:** [BASE-DE-DATOS.md](BASE-DE-DATOS.md) (sección E–G).  
+Motor: **PostgreSQL** (`[database].url`). Lab rápido:
+
+```powershell
+docker exec -it monred-pg psql -U monred -d monred
+\dt
+```
+
+Si el repo pesa ~GB → [LIMPIEZA-DISCO.md](LIMPIEZA-DISCO.md), no la BD.
+
+## Portal público de tickets (PIN)
+
+Detalle completo: [PORTAL-PUBLICO-Y-USUARIOS.md](PORTAL-PUBLICO-Y-USUARIOS.md).
+
+1. **Sistema → Reportes**: definir PIN, activar portal, Guardar.  
+2. URL a compartir: `http://IP:8440/report` (nunca el menú Reportes/SLA).  
+3. Probar con **Abrir portal** o ventana privada. Legacy `/?mode=report` solo redirige.  
 3. WhatsApp: [WHATSAPP-WEBJS.md](WHATSAPP-WEBJS.md) · [CHECKLIST-WHATSAPP.md](CHECKLIST-WHATSAPP.md).
 
 ```powershell
@@ -143,4 +164,4 @@ powershell -ExecutionPolicy Bypass -File .\integrations\whatsapp-webjs\iniciar.p
 
 ## Panel de control (bandeja)
 
-Icono (click izquierdo) → panel web `/`. Menú → «Abrir panel de control» (`/?mode=control`): migraciones, widget, NOC, autostart, salir. El licenciamiento quedó retirado del producto operativo (ver `docs/LICENCIAS.md`).
+Icono (click izquierdo) → panel web `/` → `/app/…`. Menú → «Abrir panel de control» (`/control`): migraciones, widget, NOC, autostart, salir. El licenciamiento quedó retirado del producto operativo (ver `docs/LICENCIAS.md`).

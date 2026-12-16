@@ -96,6 +96,7 @@ import {
   type AppEnv,
   type NavSection,
 } from './nav';
+import { buildAppPath, migrateLegacyUrl, parseLocation } from './routing';
 import type { DeviceFormPrefill } from './features/devices/DeviceFormModal';
 const AuthScreen = lazy(() =>
   import('./features/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
@@ -226,39 +227,10 @@ function readStoredAppEnv(): AppEnv {
   return saved === 'tickets' ? 'tickets' : 'network';
 }
 
-function parseAppHash(hash: string): {
-  incident?: string;
-  device?: string;
-  section?: NavSection;
-} {
-  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
-  if (!raw) return {};
-  const params = new URLSearchParams(raw);
-  const sectionRaw = params.get('section');
-  const section =
-    sectionRaw && HASH_SECTIONS.includes(sectionRaw as NavSection)
-      ? (sectionRaw as NavSection)
-      : undefined;
-  return {
-    incident: params.get('incident') ?? undefined,
-    device: params.get('device') ?? undefined,
-    section,
-  };
-}
-
-function buildAppHash(opts: {
-  incident: string | null;
-  device: string | null;
-  section: NavSection;
-}): string {
-  const p = new URLSearchParams();
-  if (opts.incident) p.set('incident', opts.incident);
-  if (opts.device) p.set('device', opts.device);
-  p.set('section', opts.section);
-  return `#${p.toString()}`;
-}
-
 export function App() {
+  const [bootLocation] = useState(() =>
+    typeof window !== 'undefined' ? migrateLegacyUrl() : parseLocation('/', '', '')
+  );
   const [authLoading, setAuthLoading] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [orgName, setOrgName] = useState('Organización');
@@ -488,10 +460,15 @@ export function App() {
 
   useEffect(() => {
     if (!user) return;
-    const applyHash = (hash: string) => {
-      const parsed = parseAppHash(hash);
+    const applyLoc = () => {
+      const parsed = parseLocation(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash
+      );
+      if (parsed.surface !== 'app') return;
       skipHashSyncRef.current = true;
-      if (parsed.section) {
+      if (parsed.section && HASH_SECTIONS.includes(parsed.section)) {
         setAppEnv((prev) => envForSection(parsed.section!, prev));
         setSection(parsed.section);
       }
@@ -501,24 +478,25 @@ export function App() {
         skipHashSyncRef.current = false;
       }, 0);
     };
-    applyHash(window.location.hash);
-    const onHashChange = () => applyHash(window.location.hash);
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    applyLoc();
+    const onPop = () => applyLoc();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, [user]);
 
   useEffect(() => {
     if (!user || skipHashSyncRef.current) return;
-    const next = buildAppHash({
+    if (bootLocation.surface !== 'app') return;
+    const next = buildAppPath({
       incident: selectedIncidentId,
       device: selectedDeviceId,
       section,
     });
-    if (window.location.hash !== next) {
-      const path = `${window.location.pathname}${window.location.search}${next}`;
-      window.history.replaceState(null, '', path);
+    const cur = `${window.location.pathname}${window.location.search}`;
+    if (cur !== next) {
+      window.history.replaceState(null, '', next);
     }
-  }, [user, section, selectedDeviceId, selectedIncidentId]);
+  }, [user, section, selectedDeviceId, selectedIncidentId, bootLocation.surface]);
 
   const handleRealtime = useCallback(
     (ev: RealtimeEvent) => {
@@ -677,12 +655,9 @@ export function App() {
     setSelectedDeviceId(null);
   }
 
-  const appMode =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('mode')
-      : null;
+  const appSurface = bootLocation.surface;
 
-  if (appMode === 'control') {
+  if (appSurface === 'control') {
     return (
       <Suspense fallback={<SectionFallback />}>
         <ControlPanel />
@@ -690,7 +665,7 @@ export function App() {
     );
   }
 
-  if (appMode === 'report') {
+  if (appSurface === 'report') {
     return (
       <Suspense fallback={<SectionFallback />}>
         <PublicReportPage />
@@ -725,7 +700,7 @@ export function App() {
     );
   }
 
-  const isWidgetMode = appMode === 'widget';
+  const isWidgetMode = appSurface === 'widget';
 
   if (isWidgetMode) {
     return (
@@ -1390,7 +1365,7 @@ export function App() {
         )}
 
         <main
-          className={`apple-content-scope flex-1 min-h-0 w-full mx-auto ${
+          className={`operate-workbench flex-1 min-h-0 w-full mx-auto ${
             tvMode
               ? 'max-w-none px-4 sm:px-6'
               : sidebarCollapsed

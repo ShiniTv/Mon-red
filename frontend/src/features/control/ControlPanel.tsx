@@ -105,9 +105,9 @@ export function ControlPanel() {
 
   return (
     <div className="min-h-screen dark bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-4">
-      <div className="w-full max-w-[360px] surface-elevated rounded-2xl p-5 space-y-4">
+      <div className="w-full max-w-[360px] surface-elevated rounded-[var(--radius-panel)] p-5 space-y-4">
         <div className="flex flex-col items-center gap-3 pt-1">
-          <div className="relative w-14 h-14 rounded-2xl bg-zinc-950 border border-[var(--border-strong)] flex items-center justify-center shadow-[var(--shadow-subtle)]">
+          <div className="relative w-14 h-14 rounded-[var(--radius-panel)] bg-zinc-950 border border-[var(--border-strong)] flex items-center justify-center shadow-[var(--shadow-subtle)]">
             <Activity className="w-7 h-7 text-[var(--status-ok-fg)]" strokeWidth={2.25} />
             <span
               className={`absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--bg-surface)] ${
@@ -181,12 +181,12 @@ export function ControlPanel() {
           <ControlButton
             icon={<Monitor className="w-4 h-4" />}
             label="Abrir Widget del Estado de Red"
-            onClick={() => openLocal(status?.widget_url ?? '/?mode=widget')}
+            onClick={() => openLocal(status?.widget_url ?? '/widget')}
           />
           <ControlButton
             icon={<LayoutDashboard className="w-4 h-4" />}
             label="Abrir NOC / Wallboard"
-            onClick={() => openLocal(status?.noc_url ?? '/#section=noc')}
+            onClick={() => openLocal(status?.noc_url ?? '/app/noc')}
           />
           <ControlButton
             icon={<Copy className="w-4 h-4" />}
@@ -222,7 +222,7 @@ export function ControlPanel() {
         </div>
 
         {preflight && (
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2.5 space-y-1.5 max-h-36 overflow-auto">
+          <div className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2.5 space-y-1.5 max-h-36 overflow-auto">
             <p
               className={`text-[11px] font-medium ${
                 preflight.ok ? 'text-[var(--status-ok-fg)]' : 'text-[var(--status-danger-fg)]'
@@ -275,7 +275,7 @@ function ControlButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`w-full h-11 px-3.5 rounded-xl text-left text-[13px] font-medium inline-flex items-center gap-3 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed border ${
+      className={`w-full h-11 px-3.5 rounded-[var(--radius-control)] text-left text-[length:var(--type-body)] font-medium inline-flex items-center gap-3 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed border ${
         danger
           ? 'bg-[var(--bg-subtle)] border-[var(--status-danger-border)] text-[var(--text-primary)] hover:bg-[var(--status-danger-bg)]'
           : active

@@ -105,9 +105,29 @@ html.dark,
   --chrome-dock-bg: rgba(29, 29, 31, 0.94);
 }
 
-/* Legacy class: still safe if present; vars already global */
-.apple-content-scope {
+/* Legacy alias — prefer .operate-workbench for staff content */
+.apple-content-scope,
+.operate-workbench {
   min-width: 0;
+}
+
+/*
+ * M11 / D3: Apple theme = chrome only (sidebar / phone dock / colors).
+ * Workbench content stays Linear-Operate dense — no inflated marketing cards.
+ */
+.operate-workbench {
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --type-body: 0.8125rem; /* 13px */
+  --type-label: 0.75rem;
+  --type-caption: 0.6875rem;
+  --type-title: 1rem;
+}
+
+.operate-workbench .operate-row,
+.operate-workbench [data-list-row],
+.operate-workbench .data-list > * {
+  animation: none !important;
 }
 
 .font-mono-num,

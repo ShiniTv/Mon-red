@@ -174,6 +174,8 @@ export const api = {
     criticality?: string;
     site_name?: string;
     search?: string;
+    limit?: number;
+    offset?: number;
   }) => {
     const qs = new URLSearchParams();
     if (params?.device_type) qs.set('device_type', params.device_type);
@@ -181,6 +183,8 @@ export const api = {
     if (params?.criticality) qs.set('criticality', params.criticality);
     if (params?.site_name) qs.set('site_name', params.site_name);
     if (params?.search) qs.set('search', params.search);
+    if (params?.limit != null) qs.set('limit', String(params.limit));
+    if (params?.offset != null) qs.set('offset', String(params.offset));
     const s = qs.toString();
     return request<DeviceDto[]>(`/api/devices${s ? `?${s}` : ''}`);
   },

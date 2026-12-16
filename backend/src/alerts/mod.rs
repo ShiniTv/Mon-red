@@ -1,4 +1,4 @@
-use crate::audit::record_audit;
+﻿use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp};
 use crate::crypto::mask_json_secrets;
 use crate::error::{AppError, AppResult};
@@ -113,7 +113,7 @@ pub fn render_template(tpl: &str, vars: &HashMap<&str, String>) -> String {
 
 /// Carga plantilla y aplica variables. Fallback a defaults de código.
 pub async fn render_alert_message(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     event_type: &str,
     category: Option<&str>,
     vars: &HashMap<&str, String>,
@@ -158,7 +158,7 @@ pub struct AlertMessageTemplateRow {
 
 /// Carga plantilla por evento (+ categoría opcional). Fallback a categoría vacía y luego defaults.
 pub async fn load_message_template(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     event_type: &str,
     category: Option<&str>,
 ) -> (String, String) {
@@ -168,7 +168,7 @@ pub async fn load_message_template(
             r#"
             SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
             FROM alert_message_templates
-            WHERE event_type = ? AND category = ? AND is_enabled = 1
+            WHERE event_type = $1 AND category = $2 AND is_enabled = 1
             "#,
         )
         .bind(event_type)
@@ -183,7 +183,7 @@ pub async fn load_message_template(
         r#"
         SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
         FROM alert_message_templates
-        WHERE event_type = ? AND category = '' AND is_enabled = 1
+        WHERE event_type = $1 AND category = '' AND is_enabled = 1
         "#,
     )
     .bind(event_type)
@@ -329,7 +329,7 @@ pub async fn upsert_alert_template(
     let now = Utc::now().to_rfc3339();
 
     let existing_id: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM alert_message_templates WHERE event_type = ? AND category = ?",
+        "SELECT id FROM alert_message_templates WHERE event_type = $1 AND category = $2",
     )
     .bind(event_type)
     .bind(&category)
@@ -340,8 +340,8 @@ pub async fn upsert_alert_template(
         sqlx::query(
             r#"
             UPDATE alert_message_templates
-            SET subject_template = ?, body_template = ?, is_enabled = ?, updated_at = ?
-            WHERE id = ?
+            SET subject_template = $1, body_template = $2, is_enabled = $3, updated_at = $4
+            WHERE id = $5
             "#,
         )
         .bind(subject)
@@ -358,7 +358,7 @@ pub async fn upsert_alert_template(
             r#"
             INSERT INTO alert_message_templates
               (id, event_type, category, subject_template, body_template, is_enabled, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             "#,
         )
         .bind(&id)
@@ -389,7 +389,7 @@ pub async fn upsert_alert_template(
     let row = sqlx::query_as::<_, AlertMessageTemplateRow>(
         r#"
         SELECT id, event_type, category, subject_template, body_template, is_enabled, updated_at
-        FROM alert_message_templates WHERE id = ?
+        FROM alert_message_templates WHERE id = $1
         "#,
     )
     .bind(&id)
@@ -454,14 +454,14 @@ pub async fn list_incidents(
     let rows = sqlx::query_as::<_, IncidentDto>(&format!(
         r#"
         {INCIDENT_SELECT}
-        WHERE (?1 IS NULL OR i.status = ?1)
-          AND (?2 IS NULL OR i.incident_type = ?2)
+        WHERE ($1 IS NULL OR i.status = $1)
+          AND ($2 IS NULL OR i.incident_type = $2)
         ORDER BY
           CASE i.status WHEN 'open' THEN 0 WHEN 'acknowledged' THEN 1 ELSE 2 END,
           CASE WHEN i.assigned_to IS NULL THEN 0 ELSE 1 END,
           CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END,
           i.started_at DESC
-        LIMIT ?3
+        LIMIT $3
         "#
     ))
     .bind(q.status.as_deref())
@@ -498,7 +498,7 @@ pub async fn update_incident(
         assigned_to: Option<String>,
     }
     let inc = sqlx::query_as::<_, Row>(
-        "SELECT device_id, title, status, assigned_to FROM incidents WHERE id = ?",
+        "SELECT device_id, title, status, assigned_to FROM incidents WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -525,12 +525,12 @@ pub async fn update_incident(
                 r#"
                 UPDATE incidents
                 SET status = 'acknowledged',
-                    acknowledged_at = COALESCE(acknowledged_at, ?),
-                    acknowledged_by = COALESCE(acknowledged_by, ?),
-                    assigned_to = COALESCE(assigned_to, ?),
-                    assigned_at = COALESCE(assigned_at, ?),
-                    resolution_note = COALESCE(?, resolution_note)
-                WHERE id = ? AND status != 'resolved'
+                    acknowledged_at = COALESCE(acknowledged_at, $1),
+                    acknowledged_by = COALESCE(acknowledged_by, $2),
+                    assigned_to = COALESCE(assigned_to, $3),
+                    assigned_at = COALESCE(assigned_at, $4),
+                    resolution_note = COALESCE($5, resolution_note)
+                WHERE id = $6 AND status != 'resolved'
                 "#,
             )
             .bind(&now)
@@ -546,7 +546,7 @@ pub async fn update_incident(
         }
         "resolve" => {
             let severity: String =
-                sqlx::query_scalar("SELECT severity FROM incidents WHERE id = ?")
+                sqlx::query_scalar("SELECT severity FROM incidents WHERE id = $1")
                     .bind(&id)
                     .fetch_one(&state.pool)
                     .await
@@ -567,11 +567,11 @@ pub async fn update_incident(
                     SELECT COUNT(*) FROM (
                       SELECT 1
                     ) WHERE (
-                      SELECT COUNT(*) FROM incident_runbook_checks WHERE incident_id = ?
+                      SELECT COUNT(*) FROM incident_runbook_checks WHERE incident_id = $1
                     ) = 0
                     AND EXISTS (
                       SELECT 1 FROM runbooks r
-                      JOIN incidents i ON i.id = ?
+                      JOIN incidents i ON i.id = $2
                       JOIN devices d ON d.id = i.device_id
                       WHERE r.is_enabled = 1
                     )
@@ -589,13 +589,13 @@ pub async fn update_incident(
                 r#"
                 UPDATE incidents
                 SET status = 'resolved',
-                    resolved_at = ?,
-                    resolved_by = ?,
-                    acknowledged_by = COALESCE(acknowledged_by, ?),
-                    assigned_to = COALESCE(assigned_to, ?),
-                    assigned_at = COALESCE(assigned_at, ?),
-                    resolution_note = COALESCE(?, resolution_note)
-                WHERE id = ?
+                    resolved_at = $1,
+                    resolved_by = $2,
+                    acknowledged_by = COALESCE(acknowledged_by, $3),
+                    assigned_to = COALESCE(assigned_to, $4),
+                    assigned_at = COALESCE(assigned_at, $5),
+                    resolution_note = COALESCE($6, resolution_note)
+                WHERE id = $7
                 "#,
             )
             .bind(&now)
@@ -621,12 +621,12 @@ pub async fn update_incident(
             sqlx::query(
                 r#"
                 UPDATE incidents
-                SET assigned_to = ?,
-                    assigned_at = ?,
+                SET assigned_to = $1,
+                    assigned_at = $2,
                     status = CASE WHEN status = 'open' THEN 'acknowledged' ELSE status END,
-                    acknowledged_at = COALESCE(acknowledged_at, ?),
-                    acknowledged_by = COALESCE(acknowledged_by, ?)
-                WHERE id = ? AND status != 'resolved'
+                    acknowledged_at = COALESCE(acknowledged_at, $3),
+                    acknowledged_by = COALESCE(acknowledged_by, $4)
+                WHERE id = $5 AND status != 'resolved'
                 "#,
             )
             .bind(&actor.id)
@@ -657,7 +657,7 @@ pub async fn update_incident(
                 }
             }
             let (assignee_name,): (String,) = sqlx::query_as(
-                "SELECT full_name FROM users WHERE id = ? AND is_active = 1 AND (role IN ('admin', 'technician') OR role IN (SELECT role_key FROM role_permissions WHERE permission = 'incidents.operate'))",
+                "SELECT full_name FROM users WHERE id = $1 AND is_active = 1 AND (role IN ('admin', 'technician') OR role IN (SELECT role_key FROM role_permissions WHERE permission = 'incidents.operate'))",
             )
             .bind(assignee)
             .fetch_optional(&state.pool)
@@ -668,12 +668,12 @@ pub async fn update_incident(
             sqlx::query(
                 r#"
                 UPDATE incidents
-                SET assigned_to = ?,
-                    assigned_at = ?,
+                SET assigned_to = $1,
+                    assigned_at = $2,
                     status = CASE WHEN status = 'open' THEN 'acknowledged' ELSE status END,
-                    acknowledged_at = COALESCE(acknowledged_at, ?),
-                    acknowledged_by = COALESCE(acknowledged_by, ?)
-                WHERE id = ? AND status != 'resolved'
+                    acknowledged_at = COALESCE(acknowledged_at, $3),
+                    acknowledged_by = COALESCE(acknowledged_by, $4)
+                WHERE id = $5 AND status != 'resolved'
                 "#,
             )
             .bind(assignee)
@@ -701,7 +701,7 @@ pub async fn update_incident(
                 }
                 _ => {}
             }
-            sqlx::query("UPDATE incidents SET assigned_to = NULL, assigned_at = NULL WHERE id = ?")
+            sqlx::query("UPDATE incidents SET assigned_to = NULL, assigned_at = NULL WHERE id = $1")
                 .bind(&id)
                 .execute(&state.pool)
                 .await?;
@@ -827,7 +827,7 @@ pub async fn create_alert_channel(
     sqlx::query(
         r#"
         INSERT INTO alert_channels (id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         "#,
     )
     .bind(&id)
@@ -856,7 +856,7 @@ pub async fn create_alert_channel(
     .await?;
 
     let row = sqlx::query_as::<_, AlertChannelRow>(
-        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
+        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -883,7 +883,7 @@ pub async fn update_alert_channel(
 ) -> AppResult<Json<AlertChannelRow>> {
     actor.require_permission("incidents.manage")?;
     let existing = sqlx::query_as::<_, AlertChannelRow>(
-        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
+        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -961,8 +961,8 @@ pub async fn update_alert_channel(
     sqlx::query(
         r#"
         UPDATE alert_channels
-        SET name = ?, config_json = ?, min_criticality = ?, escalation_level = ?, is_enabled = ?, updated_at = ?
-        WHERE id = ?
+        SET name = $1, config_json = $2, min_criticality = $3, escalation_level = $4, is_enabled = $5, updated_at = $6
+        WHERE id = $7
         "#,
     )
     .bind(&new_name)
@@ -989,7 +989,7 @@ pub async fn update_alert_channel(
     .await?;
 
     let updated = sqlx::query_as::<_, AlertChannelRow>(
-        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
+        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -1005,7 +1005,7 @@ pub async fn delete_alert_channel(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("incidents.manage")?;
-    sqlx::query("DELETE FROM alert_channels WHERE id = ?")
+    sqlx::query("DELETE FROM alert_channels WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1031,7 +1031,7 @@ pub async fn test_alert_channel(
 ) -> AppResult<Json<Value>> {
     actor.require_permission("incidents.manage")?;
     let ch = sqlx::query_as::<_, AlertChannelRow>(
-        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
+        "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -1043,7 +1043,8 @@ pub async fn test_alert_channel(
         &state.config.server.organization_name,
     )
     .await;
-    let subject = format!("[BUHO] Alerta de prueba — {org}");
+    let product = crate::company::effective_product_name(&state.pool).await;
+    let subject = format!("[{product}] Alerta de prueba — {org}");
     let body = format!(
         "Prueba de notificación enviada por {} a las {} UTC.\nSi recibes este mensaje, el canal '{}' está operativo.",
         actor.full_name,
@@ -1114,7 +1115,7 @@ pub async fn patch_alert_policy(
     Json(payload): Json<PatchAlertPolicyRequest>,
 ) -> AppResult<Json<AlertPolicyRow>> {
     actor.require_permission("incidents.manage")?;
-    let existing = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = ?"))
+    let existing = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = $1"))
         .bind(&id)
         .fetch_optional(&state.pool)
         .await?
@@ -1135,7 +1136,7 @@ pub async fn patch_alert_policy(
     };
     if let Some(ref cid) = channel_id {
         let exists: Option<String> =
-            sqlx::query_scalar("SELECT id FROM alert_channels WHERE id = ?")
+            sqlx::query_scalar("SELECT id FROM alert_channels WHERE id = $1")
                 .bind(cid)
                 .fetch_optional(&state.pool)
                 .await?;
@@ -1148,8 +1149,8 @@ pub async fn patch_alert_policy(
     sqlx::query(
         r#"
         UPDATE alert_policies
-        SET is_enabled = ?, renotify_interval_min = ?, channel_id = ?, updated_at = ?
-        WHERE id = ?
+        SET is_enabled = $1, renotify_interval_min = $2, channel_id = $3, updated_at = $4
+        WHERE id = $5
         "#,
     )
     .bind(enabled)
@@ -1177,7 +1178,7 @@ pub async fn patch_alert_policy(
     )
     .await?;
 
-    let updated = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = ?"))
+    let updated = sqlx::query_as::<_, AlertPolicyRow>(&format!("{POLICY_SELECT} WHERE id = $1"))
         .bind(&id)
         .fetch_one(&state.pool)
         .await?;
@@ -1302,7 +1303,7 @@ pub async fn create_alert_rule(
         INSERT INTO alert_rules (
             id, name, channel_id, event_types_json, device_types_json, departments_json,
             min_criticality, escalation_after_min, renotify_interval_min, is_enabled, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11)
         "#,
     )
     .bind(&id)
@@ -1333,7 +1334,7 @@ pub async fn create_alert_rule(
     .await?;
 
     let row = sqlx::query_as::<_, AlertRuleRow>(
-        "SELECT id, name, channel_id, event_types_json, device_types_json, departments_json, min_criticality, escalation_after_min, renotify_interval_min, is_enabled, created_at, updated_at FROM alert_rules WHERE id = ?",
+        "SELECT id, name, channel_id, event_types_json, device_types_json, departments_json, min_criticality, escalation_after_min, renotify_interval_min, is_enabled, created_at, updated_at FROM alert_rules WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -1348,7 +1349,7 @@ pub async fn delete_alert_rule(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("incidents.manage")?;
-    sqlx::query("DELETE FROM alert_rules WHERE id = ?")
+    sqlx::query("DELETE FROM alert_rules WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1463,7 +1464,7 @@ pub async fn create_maintenance_window(
     sqlx::query(
         r#"
         INSERT INTO maintenance_windows (id, name, device_id, start_at, end_at, recurrence, weekday, start_time, end_time, is_enabled, created_by, created_at, notify_on_transition)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12)
         "#,
     )
     .bind(&id)
@@ -1494,7 +1495,7 @@ pub async fn create_maintenance_window(
     )
     .await?;
 
-    let row = sqlx::query_as::<_, MaintenanceWindowRow>(&format!("{MW_SELECT} WHERE id = ?"))
+    let row = sqlx::query_as::<_, MaintenanceWindowRow>(&format!("{MW_SELECT} WHERE id = $1"))
         .bind(&id)
         .fetch_one(&state.pool)
         .await?;
@@ -1507,11 +1508,11 @@ pub async fn delete_maintenance_window(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("incidents.operate")?;
-    let _ = sqlx::query("DELETE FROM maintenance_notify_state WHERE window_id = ?")
+    let _ = sqlx::query("DELETE FROM maintenance_notify_state WHERE window_id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await;
-    sqlx::query("DELETE FROM maintenance_windows WHERE id = ?")
+    sqlx::query("DELETE FROM maintenance_windows WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1520,7 +1521,7 @@ pub async fn delete_maintenance_window(
 
 /// Evalúa si un equipo se encuentra actualmente bajo una ventana de mantenimiento activa.
 pub async fn is_in_maintenance_window(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     device_id: &str,
     maintenance_until: Option<&str>,
 ) -> bool {
@@ -1534,7 +1535,7 @@ pub async fn is_in_maintenance_window(
     }
 
     let windows = sqlx::query_as::<_, MaintenanceWindowRow>(&format!(
-        "{MW_SELECT} WHERE is_enabled = 1 AND (device_id IS NULL OR device_id = ?)"
+        "{MW_SELECT} WHERE is_enabled = 1 AND (device_id IS NULL OR device_id = $1)"
     ))
     .bind(device_id)
     .fetch_all(pool)
@@ -1658,7 +1659,7 @@ async fn process_maintenance_transitions(state: &AppState) {
     for w in windows {
         let active = window_is_active_now(&w, now);
         let prev: i64 = sqlx::query_scalar(
-            "SELECT was_active FROM maintenance_notify_state WHERE window_id = ?",
+            "SELECT was_active FROM maintenance_notify_state WHERE window_id = $1",
         )
         .bind(&w.id)
         .fetch_optional(&state.pool)
@@ -1678,7 +1679,7 @@ async fn process_maintenance_transitions(state: &AppState) {
         let _ = sqlx::query(
             r#"
             INSERT INTO maintenance_notify_state (window_id, was_active, updated_at)
-            VALUES (?, ?, ?)
+            VALUES ($1, $2, $3)
             ON CONFLICT(window_id) DO UPDATE SET was_active = excluded.was_active, updated_at = excluded.updated_at
             "#,
         )
@@ -1738,7 +1739,7 @@ fn rule_matches_event(
 
 /// Evita reavisar el mismo incidente/asunto al mismo canal dentro del cooldown.
 async fn recently_notified(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     incident_id: Option<&str>,
     channel_id: &str,
     subject: &str,
@@ -1752,9 +1753,9 @@ async fn recently_notified(
         let count: i64 = sqlx::query_scalar(
             r#"
             SELECT COUNT(*) FROM alert_deliveries
-            WHERE channel_id = ? AND incident_id = ?
+            WHERE channel_id = $1 AND incident_id = $2
               AND status IN ('sent', 'pending')
-              AND created_at >= ?
+              AND created_at >= $3
             "#,
         )
         .bind(channel_id)
@@ -1768,9 +1769,9 @@ async fn recently_notified(
     let count: i64 = sqlx::query_scalar(
         r#"
         SELECT COUNT(*) FROM alert_deliveries
-        WHERE channel_id = ? AND subject = ?
+        WHERE channel_id = $1 AND subject = $2
           AND status IN ('sent', 'pending')
-          AND created_at >= ?
+          AND created_at >= $3
         "#,
     )
     .bind(channel_id)
@@ -1902,7 +1903,7 @@ pub async fn dispatch_incident_notifications(
             INSERT INTO alert_deliveries (
                 id, incident_id, channel_id, channel_name, channel_type,
                 subject, body, html_body, status, attempts, max_attempts, next_retry_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, 4, ?, ?)
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', 0, 4, $9, $10)
             "#,
         )
         .bind(&deliv_id)
@@ -1958,7 +1959,7 @@ async fn process_pending_deliveries(state: &AppState) {
         r#"
         SELECT id, channel_id, subject, body, html_body, attempts, max_attempts
         FROM alert_deliveries
-        WHERE status = 'pending' AND next_retry_at <= ?
+        WHERE status = 'pending' AND next_retry_at <= $1
         ORDER BY created_at ASC
         LIMIT 25
         "#,
@@ -1970,7 +1971,7 @@ async fn process_pending_deliveries(state: &AppState) {
 
     for item in rows {
         let ch_opt = sqlx::query_as::<_, AlertChannelRow>(
-            "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = ?",
+            "SELECT id, name, channel_type, config_json, min_criticality, escalation_level, is_enabled, created_at, updated_at FROM alert_channels WHERE id = $1",
         )
         .bind(&item.channel_id)
         .fetch_optional(&state.pool)
@@ -1980,7 +1981,7 @@ async fn process_pending_deliveries(state: &AppState) {
 
         let Some(ch) = ch_opt else {
             let _ = sqlx::query(
-                "UPDATE alert_deliveries SET status = 'failed', last_error = 'Canal eliminado' WHERE id = ?",
+                "UPDATE alert_deliveries SET status = 'failed', last_error = 'Canal eliminado' WHERE id = $1",
             )
             .bind(&item.id)
             .execute(&state.pool)
@@ -1992,7 +1993,7 @@ async fn process_pending_deliveries(state: &AppState) {
         match send_to_channel(state, &ch, &item.subject, &item.body, item.html_body.as_deref()).await {
             Ok(()) => {
                 let _ = sqlx::query(
-                    "UPDATE alert_deliveries SET status = 'sent', attempts = ?, sent_at = ?, last_error = NULL WHERE id = ?",
+                    "UPDATE alert_deliveries SET status = 'sent', attempts = $1, sent_at = $2, last_error = NULL WHERE id = $3",
                 )
                 .bind(next_attempt)
                 .bind(Utc::now().to_rfc3339())
@@ -2011,7 +2012,7 @@ async fn process_pending_deliveries(state: &AppState) {
                         err_msg
                     );
                     let _ = sqlx::query(
-                        "UPDATE alert_deliveries SET status = 'failed', attempts = ?, last_error = ? WHERE id = ?",
+                        "UPDATE alert_deliveries SET status = 'failed', attempts = $1, last_error = $2 WHERE id = $3",
                     )
                     .bind(next_attempt)
                     .bind(&err_msg)
@@ -2027,7 +2028,7 @@ async fn process_pending_deliveries(state: &AppState) {
                     };
                     let next_retry = (Utc::now() + ChronoDuration::seconds(backoff_sec)).to_rfc3339();
                     let _ = sqlx::query(
-                        "UPDATE alert_deliveries SET attempts = ?, next_retry_at = ?, last_error = ? WHERE id = ?",
+                        "UPDATE alert_deliveries SET attempts = $1, next_retry_at = $2, last_error = $3 WHERE id = $4",
                     )
                     .bind(next_attempt)
                     .bind(&next_retry)
@@ -2109,7 +2110,7 @@ async fn process_escalations(state: &AppState) {
                         INSERT INTO alert_deliveries (
                             id, incident_id, channel_id, channel_name, channel_type,
                             subject, body, html_body, status, attempts, max_attempts, next_retry_at, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, 4, ?, ?)
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', 0, 4, $9, $10)
                         "#,
                     )
                     .bind(Uuid::new_v4().to_string())
@@ -2128,7 +2129,7 @@ async fn process_escalations(state: &AppState) {
             }
 
             let _ = sqlx::query(
-                "UPDATE incidents SET escalation_level = 2, last_notified_at = ? WHERE id = ?",
+                "UPDATE incidents SET escalation_level = 2, last_notified_at = $1 WHERE id = $2",
             )
             .bind(&now_str)
             .bind(&inc.id)
@@ -2288,7 +2289,14 @@ pub async fn send_to_channel(
 
             let mut transport_builder = match tls_mode {
                 "smtps" => AsyncSmtpTransport::<Tokio1Executor>::relay(host)?.port(port),
-                "none" => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host).port(port),
+                "none" => {
+                    if !state.config.server.allow_insecure_smtp {
+                        anyhow::bail!(
+                            "SMTP tls_mode=none bloqueado. Usa starttls/smtps o allow_insecure_smtp=true solo en lab."
+                        );
+                    }
+                    AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host).port(port)
+                }
                 _ => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)?.port(port),
             };
             if !username.is_empty() {

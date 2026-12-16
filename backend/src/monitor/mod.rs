@@ -81,7 +81,7 @@ pub fn spawn_monitor_engine(state: AppState, mut cmd_rx: mpsc::Receiver<MonitorC
                     let snmp_interval = Duration::from_secs(state.config.monitoring.snmp_interval_sec.max(30));
 
                     let _ = sqlx::query(
-                        "INSERT INTO app_settings (key, value, updated_at) VALUES ('monitor_last_cycle_at', ?, ?)
+                        "INSERT INTO app_settings (key, value, updated_at) VALUES ('monitor_last_cycle_at', $1, $2)
                          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
                     )
                     .bind(Utc::now().to_rfc3339())
@@ -130,7 +130,7 @@ pub fn spawn_monitor_engine(state: AppState, mut cmd_rx: mpsc::Receiver<MonitorC
                         }
                     }
 
-                    // 3. Respaldo automático SQLite en caliente
+                    // 3. Respaldo automático PostgreSQL (pg_dump) en caliente
                     if state.config.backup.auto_enabled {
                         let backup_iv = Duration::from_secs(state.config.backup.interval_hours.max(1) * 3600);
                         let should_backup = match last_backup {
@@ -186,23 +186,35 @@ pub fn spawn_monitor_engine(state: AppState, mut cmd_rx: mpsc::Receiver<MonitorC
                 _ = cleanup_tick.tick() => {
                     let cutoff: DateTime<Utc> = Utc::now() - ChronoDuration::days(state.config.monitoring.raw_retention_days.max(1));
                     let cutoff_str = cutoff.to_rfc3339();
-                    let _ = sqlx::query("DELETE FROM check_results WHERE checked_at < ?")
+                    let _ = sqlx::query("DELETE FROM check_results WHERE checked_at < $1")
                         .bind(&cutoff_str)
                         .execute(&state.pool)
                         .await;
-                    let _ = sqlx::query("DELETE FROM device_metrics WHERE collected_at < ?")
+                    let _ = sqlx::query("DELETE FROM device_metrics WHERE collected_at < $1")
                         .bind(&cutoff_str)
                         .execute(&state.pool)
                         .await;
                     let syslog_cutoff = (Utc::now() - ChronoDuration::days(state.config.syslog.retention_days.max(1))).to_rfc3339();
-                    let _ = sqlx::query("DELETE FROM syslog_events WHERE received_at < ?")
+                    let _ = sqlx::query("DELETE FROM syslog_events WHERE received_at < $1")
                         .bind(&syslog_cutoff)
                         .execute(&state.pool)
                         .await;
-                    let _ = sqlx::query("DELETE FROM sessions WHERE expires_at < ?")
+                    let _ = sqlx::query("DELETE FROM sessions WHERE expires_at < $1")
                         .bind(Utc::now().to_rfc3339())
                         .execute(&state.pool)
                         .await;
+                    match crate::audit::purge_old_audit_logs(
+                        &state.pool,
+                        state.config.audit.retention_days,
+                    )
+                    .await
+                    {
+                        Ok(n) if n > 0 => {
+                            tracing::info!("Retención audit_logs: {n} filas purgadas")
+                        }
+                        Ok(_) => {}
+                        Err(e) => tracing::warn!("Retención audit_logs falló: {e}"),
+                    }
                 }
             }
         }
@@ -212,13 +224,15 @@ pub fn spawn_monitor_engine(state: AppState, mut cmd_rx: mpsc::Receiver<MonitorC
 async fn run_scheduled_backup(state: &AppState) {
     let dir = PathBuf::from(&state.config.backup.directory);
     let fname = format!(
-        "mon-red-auto-{}.db.enc",
+        "mon-red-auto-{}.pg.dump.enc",
         Utc::now().format("%Y%m%d-%H%M%S")
     );
     let dest = dir.join(&fname);
-    match crate::db::create_encrypted_hot_backup(&state.pool, &dest, &state.secret_box).await {
+    match crate::db::create_encrypted_hot_backup(&state.database_url, &dest, &state.secret_box)
+        .await
+    {
         Ok(()) => {
-            tracing::info!("Respaldo SQLite cifrado completado: {}", dest.display());
+            tracing::info!("Respaldo PostgreSQL cifrado completado: {}", dest.display());
             if let Ok(entries) = std::fs::read_dir(&dir) {
                 let mut files: Vec<PathBuf> = entries
                     .flatten()
@@ -228,7 +242,9 @@ async fn run_scheduled_backup(state: &AppState) {
                             .and_then(|n| n.to_str())
                             .map(|s| {
                                 s.starts_with("mon-red-auto-")
-                                    && (s.ends_with(".db") || s.ends_with(".db.enc"))
+                                    && (s.ends_with(".db")
+                                        || s.ends_with(".db.enc")
+                                        || s.ends_with(".pg.dump.enc"))
                             })
                             .unwrap_or(false)
                     })
@@ -243,7 +259,7 @@ async fn run_scheduled_backup(state: &AppState) {
             }
         }
         Err(e) => {
-            tracing::error!("Error creando respaldo SQLite automático: {:?}", e);
+            tracing::error!("Error creando respaldo PostgreSQL automático: {:?}", e);
         }
     }
 }
@@ -276,7 +292,7 @@ async fn fetch_single_device(
                flapping_count, last_state_change_at, parent_device_id, maintenance_until,
                snmp_enabled, snmp_profile_id
         FROM devices
-        WHERE id = ?
+        WHERE id = $1
         "#,
     )
     .bind(id)
@@ -308,7 +324,7 @@ async fn find_down_ancestor(
             parent_device_id: Option<String>,
         }
         let row = sqlx::query_as::<_, AncRow>(
-            "SELECT id, display_name, status, parent_device_id FROM devices WHERE id = ?",
+            "SELECT id, display_name, status, parent_device_id FROM devices WHERE id = $1",
         )
         .bind(&pid)
         .fetch_optional(&state.pool)
@@ -318,7 +334,7 @@ async fn find_down_ancestor(
 
         if row.status == "offline" || row.status == "unreachable" {
             let root_inc: Option<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'device_down' AND status != 'resolved' ORDER BY started_at DESC LIMIT 1",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'device_down' AND status != 'resolved' ORDER BY started_at DESC LIMIT 1",
             )
             .bind(&row.id)
             .fetch_optional(&state.pool)
@@ -440,7 +456,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
     let _ = sqlx::query(
         r#"
         INSERT INTO check_results (device_id, checked_at, status, latency_ms, packet_loss_pct, jitter_ms, method_used, error_detail)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         "#,
     )
     .bind(&dev.id)
@@ -463,21 +479,21 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
         INSERT INTO daily_uptime_stats (
             device_id, stat_date, checks_total, checks_ok, checks_degraded, checks_offline,
             avg_latency_ms, max_latency_ms
-        ) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6, ?6)
+        ) VALUES ($1, $2, 1, $3, $4, $5, $6, $6)
         ON CONFLICT(device_id, stat_date) DO UPDATE SET
             checks_total = checks_total + 1,
-            checks_ok = checks_ok + ?3,
-            checks_degraded = checks_degraded + ?4,
-            checks_offline = checks_offline + ?5,
+            checks_ok = checks_ok + $3,
+            checks_degraded = checks_degraded + $4,
+            checks_offline = checks_offline + $5,
             avg_latency_ms = CASE
-                WHEN ?6 IS NULL THEN avg_latency_ms
-                WHEN avg_latency_ms IS NULL THEN ?6
-                ELSE ROUND((avg_latency_ms * (checks_ok + checks_degraded) + ?6) / (checks_ok + checks_degraded + 1), 2)
+                WHEN $6 IS NULL THEN avg_latency_ms
+                WHEN avg_latency_ms IS NULL THEN $6
+                ELSE ROUND((avg_latency_ms * (checks_ok + checks_degraded) + $6) / (checks_ok + checks_degraded + 1), 2)
             END,
             max_latency_ms = CASE
-                WHEN ?6 IS NULL THEN max_latency_ms
-                WHEN max_latency_ms IS NULL THEN ?6
-                WHEN ?6 > max_latency_ms THEN ?6
+                WHEN $6 IS NULL THEN max_latency_ms
+                WHEN max_latency_ms IS NULL THEN $6
+                WHEN $6 > max_latency_ms THEN $6
                 ELSE max_latency_ms
             END
         "#,
@@ -495,18 +511,18 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
     let _ = sqlx::query(
         r#"
         UPDATE devices
-        SET status = ?,
-            consecutive_failures = ?,
-            flapping_count = ?,
-            last_state_change_at = ?,
-            last_checked_at = ?,
-            last_seen_at = CASE WHEN ? THEN ? ELSE last_seen_at END,
-            last_latency_ms = ?,
-            last_jitter_ms = ?,
-            last_packet_loss_pct = ?,
-            last_method_used = ?,
-            updated_at = ?
-        WHERE id = ? AND status != 'maintenance'
+        SET status = $1,
+            consecutive_failures = $2,
+            flapping_count = $3,
+            last_state_change_at = $4,
+            last_checked_at = $5,
+            last_seen_at = CASE WHEN $6 THEN $7 ELSE last_seen_at END,
+            last_latency_ms = $8,
+            last_jitter_ms = $9,
+            last_packet_loss_pct = $10,
+            last_method_used = $11,
+            updated_at = $12
+        WHERE id = $13 AND status != 'maintenance'
         "#,
     )
     .bind(&new_status)
@@ -530,7 +546,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
         // Suprimir tormenta de alertas y anotar impacto en el incidente raíz del padre
         if let Some((_, _, Some(root_inc_id))) = down_ancestor {
             let _ = sqlx::query(
-                "UPDATE incidents SET suppressed_children_count = (SELECT COUNT(*) FROM devices WHERE parent_device_id = (SELECT device_id FROM incidents WHERE id = ?) AND status IN ('unreachable', 'offline')) WHERE id = ?",
+                "UPDATE incidents SET suppressed_children_count = (SELECT COUNT(*) FROM devices WHERE parent_device_id = (SELECT device_id FROM incidents WHERE id = $1) AND status IN ('unreachable', 'offline')) WHERE id = $2",
             )
             .bind(&root_inc_id)
             .bind(&root_inc_id)
@@ -539,7 +555,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
         }
     } else if new_status == "offline" && new_failures >= dev.fail_threshold {
         let existing_open: Option<(String,)> = sqlx::query_as(
-            "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'device_down' AND status != 'resolved' LIMIT 1",
+            "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'device_down' AND status != 'resolved' LIMIT 1",
         )
         .bind(&dev.id)
         .fetch_optional(&state.pool)
@@ -560,7 +576,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
             let _ = sqlx::query(
                 r#"
                 INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-                VALUES (?, ?, 'device_down', ?, 'open', ?, ?, 1, ?, ?)
+                VALUES ($1, $2, 'device_down', $3, 'open', $4, $5, 1, $6, $7)
                 "#,
             )
             .bind(&inc_id)
@@ -619,7 +635,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
     } else if new_status == "degraded" && !critical_service_failed {
         // Abrir incidente de degradación (latencia / pérdida de paquetes / puertos cerrados) si no existe
         let existing_deg: Option<(String,)> = sqlx::query_as(
-            "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'device_degraded' AND status != 'resolved' LIMIT 1",
+            "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'device_degraded' AND status != 'resolved' LIMIT 1",
         )
         .bind(&dev.id)
         .fetch_optional(&state.pool)
@@ -643,7 +659,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
             let _ = sqlx::query(
                 r#"
                 INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-                VALUES (?, ?, 'device_degraded', ?, 'open', ?, ?, 1, ?, ?)
+                VALUES ($1, $2, 'device_degraded', $3, 'open', $4, $5, 1, $6, $7)
                 "#,
             )
             .bind(&inc_id)
@@ -710,7 +726,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
 
         for inc_type in types_to_resolve {
             let open_incidents: Vec<(String, String)> = sqlx::query_as(
-                "SELECT id, title FROM incidents WHERE device_id = ? AND incident_type = ? AND status != 'resolved'",
+                "SELECT id, title FROM incidents WHERE device_id = $1 AND incident_type = $2 AND status != 'resolved'",
             )
             .bind(&dev.id)
             .bind(inc_type)
@@ -720,7 +736,7 @@ async fn run_single_device_check(state: &AppState, dev: DeviceMonitorRow) {
 
             for (inc_id, _title) in open_incidents {
                 let _ = sqlx::query(
-                    "UPDATE incidents SET status = 'resolved', resolved_at = ?, resolution_note = COALESCE(resolution_note, 'Recuperación automática detectada por MON-RED') WHERE id = ?",
+                    "UPDATE incidents SET status = 'resolved', resolved_at = $1, resolution_note = COALESCE(resolution_note, 'Recuperación automática detectada por MON-RED') WHERE id = $2",
                 )
                 .bind(&now_str)
                 .bind(&inc_id)
@@ -784,7 +800,7 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
         SELECT id, name, service_type, target, expected_status, expected_keyword,
                ssl_warn_days, is_critical
         FROM device_services
-        WHERE device_id = ? AND is_enabled = 1
+        WHERE device_id = $1 AND is_enabled = 1
         "#,
     )
     .bind(&dev.id)
@@ -814,12 +830,12 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
         let _ = sqlx::query(
             r#"
             UPDATE device_services
-            SET status = ?, last_latency_ms = ?, last_error = ?,
-                ssl_days_remaining = COALESCE(?, ssl_days_remaining),
-                ssl_expires_at = COALESCE(?, ssl_expires_at),
-                ssl_subject = COALESCE(?, ssl_subject),
-                last_checked_at = ?, updated_at = ?
-            WHERE id = ?
+            SET status = $1, last_latency_ms = $2, last_error = $3,
+                ssl_days_remaining = COALESCE($4, ssl_days_remaining),
+                ssl_expires_at = COALESCE($5, ssl_expires_at),
+                ssl_subject = COALESCE($6, ssl_subject),
+                last_checked_at = $7, updated_at = $8
+            WHERE id = $9
             "#,
         )
         .bind(&res.status)
@@ -849,7 +865,7 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
                 any_crit_failed = true;
             }
             let existing: Option<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type = ? AND title LIKE ? AND status != 'resolved' LIMIT 1",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = $2 AND title LIKE $3 AND status != 'resolved' LIMIT 1",
             )
             .bind(&dev.id)
             .bind(inc_type)
@@ -873,7 +889,7 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
                 let _ = sqlx::query(
                     r#"
                     INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-                    VALUES (?, ?, ?, ?, 'open', ?, ?, 1, ?, ?)
+                    VALUES ($1, $2, $3, $4, 'open', $5, $6, 1, $7, $8)
                     "#,
                 )
                 .bind(&inc_id)
@@ -939,7 +955,7 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
         } else {
             // Auto-resolver incidentes previos de este servicio
             let open_svc: Vec<(String,)> = sqlx::query_as(
-                "SELECT id FROM incidents WHERE device_id = ? AND incident_type IN ('service_down', 'ssl_expiring') AND title LIKE ? AND status != 'resolved'",
+                "SELECT id FROM incidents WHERE device_id = $1 AND incident_type IN ('service_down', 'ssl_expiring') AND title LIKE $2 AND status != 'resolved'",
             )
             .bind(&dev.id)
             .bind(format!("{}%", title_prefix))
@@ -949,7 +965,7 @@ async fn run_device_services_checks(state: &AppState, dev: &DeviceMonitorRow) ->
 
             for (inc_id,) in open_svc {
                 let _ = sqlx::query(
-                    "UPDATE incidents SET status = 'resolved', resolved_at = ?, resolution_note = COALESCE(resolution_note, 'Servicio recuperado automáticamente') WHERE id = ?",
+                    "UPDATE incidents SET status = 'resolved', resolved_at = $1, resolution_note = COALESCE(resolution_note, 'Servicio recuperado automáticamente') WHERE id = $2",
                 )
                 .bind(&now_str)
                 .bind(&inc_id)
@@ -998,7 +1014,7 @@ async fn check_stale_agents(state: &AppState) {
         WHERE is_enabled = 1
           AND agent_token_hash IS NOT NULL
           AND status != 'maintenance'
-          AND (agent_last_seen_at IS NULL OR agent_last_seen_at < ?)
+          AND (agent_last_seen_at IS NULL OR agent_last_seen_at < $1)
         "#,
     )
     .bind(&cutoff)
@@ -1008,7 +1024,7 @@ async fn check_stale_agents(state: &AppState) {
 
     for dev in stale {
         let existing: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM incidents WHERE device_id = ? AND incident_type = 'agent_stale' AND status != 'resolved' LIMIT 1",
+            "SELECT id FROM incidents WHERE device_id = $1 AND incident_type = 'agent_stale' AND status != 'resolved' LIMIT 1",
         )
         .bind(&dev.id)
         .fetch_optional(&state.pool)
@@ -1026,7 +1042,7 @@ async fn check_stale_agents(state: &AppState) {
         let _ = sqlx::query(
             r#"
             INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-            VALUES (?, ?, 'agent_stale', ?, 'open', ?, ?, 1, ?, ?)
+            VALUES ($1, $2, 'agent_stale', $3, 'open', $4, $5, 1, $6, $7)
             "#,
         )
         .bind(&inc_id)
@@ -1081,7 +1097,7 @@ async fn check_stale_agents(state: &AppState) {
         FROM incidents i
         JOIN devices d ON d.id = i.device_id
         WHERE i.incident_type = 'agent_stale' AND i.status != 'resolved'
-          AND d.agent_last_seen_at IS NOT NULL AND d.agent_last_seen_at >= ?
+          AND d.agent_last_seen_at IS NOT NULL AND d.agent_last_seen_at >= $1
         "#,
     )
     .bind(&cutoff)
@@ -1091,7 +1107,7 @@ async fn check_stale_agents(state: &AppState) {
 
     for (inc_id, device_id) in recovered {
         let _ = sqlx::query(
-            "UPDATE incidents SET status = 'resolved', resolved_at = ?, resolution_note = COALESCE(resolution_note, 'Agente volvió a reportar') WHERE id = ?",
+            "UPDATE incidents SET status = 'resolved', resolved_at = $1, resolution_note = COALESCE(resolution_note, 'Agente volvió a reportar') WHERE id = $2",
         )
         .bind(&now_str)
         .bind(&inc_id)

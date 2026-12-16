@@ -1,5 +1,6 @@
-# Rust / build caches (compilar.ps1 usa build\cargo)
+# Rust / build caches (compilar.ps1 / lab usan build\ o backend\build\cargo)
 /build/
+/backend/build/
 /backend/target/
 /agent/target/
 /target/

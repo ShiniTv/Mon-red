@@ -102,7 +102,18 @@ pub fn spawn_syslog_receiver(state: AppState) {
                 return;
             }
         };
-        tracing::info!("Receptor Syslog UDP activo en {}", addr);
+        if state.config.syslog.allowed_sources.is_empty() {
+            tracing::warn!(
+                "Syslog UDP en {} sin allowlist (allowed_sources=[]): cualquier host puede inundar el receptor",
+                addr
+            );
+        } else {
+            tracing::info!(
+                "Receptor Syslog UDP activo en {} ({} orígenes permitidos)",
+                addr,
+                state.config.syslog.allowed_sources.len()
+            );
+        }
 
         let mut buf = vec![0u8; 4096];
         loop {
@@ -147,7 +158,7 @@ async fn handle_syslog_message(state: &AppState, source_ip: &str, raw: &str) {
     let now = Utc::now().to_rfc3339();
 
     let dev_match: Option<(String, String, String, Option<String>)> = sqlx::query_as(
-        "SELECT id, display_name, device_type, department FROM devices WHERE ip_address = ? LIMIT 1",
+        "SELECT id, display_name, device_type, department FROM devices WHERE ip_address = $1 LIMIT 1",
     )
     .bind(source_ip)
     .fetch_optional(&state.pool)
@@ -157,10 +168,11 @@ async fn handle_syslog_message(state: &AppState, source_ip: &str, raw: &str) {
 
     let device_id = dev_match.as_ref().map(|d| d.0.clone());
 
-    let insert = sqlx::query(
+    let insert = sqlx::query_scalar::<_, i64>(
         r#"
         INSERT INTO syslog_events (received_at, source_ip, device_id, facility, severity, severity_label, hostname, app_name, message)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING id
         "#,
     )
     .bind(&now)
@@ -172,11 +184,10 @@ async fn handle_syslog_message(state: &AppState, source_ip: &str, raw: &str) {
     .bind(hostname.as_deref().or(dev_match.as_ref().map(|d| d.1.as_str())))
     .bind(&app_name)
     .bind(&message)
-    .execute(&state.pool)
+    .fetch_optional(&state.pool)
     .await;
 
-    if let Ok(res) = insert {
-        let event_id = res.last_insert_rowid();
+    if let Ok(Some(event_id)) = insert {
         state.emit(RealtimeEvent::SyslogEvent {
             id: event_id,
             received_at: now.clone(),
@@ -280,7 +291,7 @@ async fn upsert_syslog_incident(
     app_name: &Option<String>,
 ) -> Result<String, sqlx::Error> {
     let existing: Option<(String, String)> = sqlx::query_as(
-        "SELECT id, status FROM incidents WHERE device_id = ? AND incident_type = 'syslog_alert' AND status != 'resolved' LIMIT 1",
+        "SELECT id, status FROM incidents WHERE device_id = $1 AND incident_type = 'syslog_alert' AND status != 'resolved' LIMIT 1",
     )
     .bind(device_id)
     .fetch_optional(&state.pool)
@@ -302,7 +313,7 @@ async fn upsert_syslog_incident(
     let now = Utc::now().to_rfc3339();
 
     if let Some((id, status)) = existing {
-        sqlx::query("UPDATE incidents SET title = ?, details_json = ? WHERE id = ?")
+        sqlx::query("UPDATE incidents SET title = $1, details_json = $2 WHERE id = $3")
             .bind(&title)
             .bind(&details)
             .bind(&id)
@@ -320,7 +331,7 @@ async fn upsert_syslog_incident(
     sqlx::query(
         r#"
         INSERT INTO incidents (id, device_id, incident_type, severity, status, title, details_json, escalation_level, last_notified_at, started_at)
-        VALUES (?, ?, 'syslog_alert', ?, 'open', ?, ?, 1, ?, ?)
+        VALUES ($1, $2, 'syslog_alert', $3, 'open', $4, $5, 1, $6, $7)
         "#,
     )
     .bind(&id)
@@ -363,11 +374,11 @@ pub async fn list_syslog_events(
         SELECT id, received_at, source_ip, device_id, facility, severity, severity_label,
                hostname, app_name, message
         FROM syslog_events
-        WHERE (?1 IS NULL OR severity <= ?1)
-          AND (?2 IS NULL OR source_ip = ?2)
-          AND (?3 IS NULL OR message LIKE ?3 OR source_ip LIKE ?3 OR app_name LIKE ?3 OR hostname LIKE ?3)
+        WHERE ($1 IS NULL OR severity <= $1)
+          AND ($2 IS NULL OR source_ip = $2)
+          AND ($3 IS NULL OR message LIKE $3 OR source_ip LIKE $3 OR app_name LIKE $3 OR hostname LIKE $3)
         ORDER BY id DESC
-        LIMIT ?4
+        LIMIT $4
         "#,
     )
     .bind(q.max_severity)
@@ -414,7 +425,7 @@ pub async fn create_syslog_rule(
     let crit = payload.alert_criticality.unwrap_or_else(|| "high".into());
 
     sqlx::query(
-        "INSERT INTO syslog_rules (id, name, pattern, max_severity, alert_criticality, is_enabled, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)",
+        "INSERT INTO syslog_rules (id, name, pattern, max_severity, alert_criticality, is_enabled, created_at) VALUES ($1, $2, $3, $4, $5, 1, $6)",
     )
     .bind(&id)
     .bind(payload.name.trim())
@@ -439,7 +450,7 @@ pub async fn create_syslog_rule(
     .await?;
 
     let row = sqlx::query_as::<_, SyslogRuleRow>(
-        "SELECT id, name, pattern, max_severity, alert_criticality, is_enabled, created_at FROM syslog_rules WHERE id = ?",
+        "SELECT id, name, pattern, max_severity, alert_criticality, is_enabled, created_at FROM syslog_rules WHERE id = $1",
     )
     .bind(&id)
     .fetch_one(&state.pool)
@@ -453,7 +464,7 @@ pub async fn delete_syslog_rule(
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
     actor.require_permission("syslog.manage")?;
-    sqlx::query("DELETE FROM syslog_rules WHERE id = ?")
+    sqlx::query("DELETE FROM syslog_rules WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;

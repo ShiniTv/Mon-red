@@ -1,0 +1,23 @@
+# Postgres local para cutover / soak (lab).
+# Uso: docker compose -f docker-compose.pg.yml up -d
+services:
+  monred-pg:
+    image: postgres:16-alpine
+    container_name: monred-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: monred
+      POSTGRES_PASSWORD: monred_lab_change_me
+      POSTGRES_DB: monred
+    ports:
+      - "5432:5432"
+    volumes:
+      - monred_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monred -d monred"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  monred_pg_data:

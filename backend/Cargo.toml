@@ -34,7 +34,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha1 = "0.10.7"
 sha2 = "0.10"
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "chrono", "uuid", "macros"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "chrono", "uuid", "macros"] }
 thiserror = "2"
 time = "0.3"
 tokio = { version = "1", features = ["full"] }
@@ -55,8 +55,4 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 name = "issue-license"
 path = "src/bin/issue-license.rs"
 
-[profile.release]
-opt-level = 3
-lto = true
-codegen-units = 1
-strip = true
+# Perfiles de release viven en el Cargo workspace raíz (`../Cargo.toml`).

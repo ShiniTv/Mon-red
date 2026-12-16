@@ -125,7 +125,7 @@ test.describe('Responsive & a11y', () => {
   });
 
   test('public report mode: no overflow and phone touch targets', async ({ page }, testInfo) => {
-    await page.goto('/?mode=report');
+    await page.goto('/report');
     await page.waitForLoadState('domcontentloaded');
     await page.waitForSelector('button, input, [role="button"], .report-shell', {
       timeout: 30_000,
@@ -167,5 +167,25 @@ test.describe('Responsive & a11y', () => {
         `Report touch targets < 44×44 on ${testInfo.project.name}: ${JSON.stringify(smallTargets)}`
       ).toEqual([]);
     }
+  });
+
+  test('canonical URLs: /report /widget /app/overview + legacy ?mode= redirect', async ({
+    page,
+  }) => {
+    await page.goto('/report');
+    await expect(page).toHaveURL(/\/report\/?$/);
+
+    await page.goto('/widget');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page).toHaveURL(/\/widget/);
+
+    await page.goto('/app/overview');
+    await page.waitForLoadState('domcontentloaded');
+    // Auth or shell both OK; path must stay under /app/
+    expect(page.url()).toMatch(/\/app\/overview/);
+
+    await page.goto('/?mode=report');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page).toHaveURL(/\/report/, { timeout: 10_000 });
   });
 });

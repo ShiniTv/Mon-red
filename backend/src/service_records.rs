@@ -1,4 +1,4 @@
-use crate::alerts::dispatch_incident_notifications;
+﻿use crate::alerts::dispatch_incident_notifications;
 use crate::audit::record_audit;
 use crate::auth::{AuthUser, ClientIp};
 use crate::error::{AppError, AppResult};
@@ -339,8 +339,8 @@ const LIST_SELECT: &str = r#"
     LEFT JOIN users au ON au.id = sr.assigned_to_user_id
 "#;
 
-pub(crate) async fn fetch_record(pool: &sqlx::SqlitePool, id: &str) -> AppResult<ServiceRecordRow> {
-    sqlx::query_as::<_, ServiceRecordRow>(&format!("{LIST_SELECT} WHERE sr.id = ?"))
+pub(crate) async fn fetch_record(pool: &sqlx::PgPool, id: &str) -> AppResult<ServiceRecordRow> {
+    sqlx::query_as::<_, ServiceRecordRow>(&format!("{LIST_SELECT} WHERE sr.id = $1"))
         .bind(id)
         .fetch_optional(pool)
         .await?
@@ -348,7 +348,7 @@ pub(crate) async fn fetch_record(pool: &sqlx::SqlitePool, id: &str) -> AppResult
 }
 
 async fn fetch_media_for_service(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     service_id: &str,
 ) -> AppResult<Vec<ServiceMediaRow>> {
     let rows = sqlx::query_as::<_, ServiceMediaRow>(
@@ -357,7 +357,7 @@ async fn fetch_media_for_service(
                storage_path, thumb_path, byte_size, width, height, sha256,
                uploaded_by, captured_at, created_at
         FROM service_media
-        WHERE service_record_id = ?
+        WHERE service_record_id = $1
         ORDER BY created_at ASC
         "#,
     )
@@ -368,14 +368,14 @@ async fn fetch_media_for_service(
 }
 
 async fn fetch_comments_for_service(
-    pool: &sqlx::SqlitePool,
+    pool: &sqlx::PgPool,
     service_id: &str,
 ) -> AppResult<Vec<ServiceCommentRow>> {
     let rows = sqlx::query_as::<_, ServiceCommentRow>(
         r#"
         SELECT id, service_record_id, author_user_id, author_name, body, created_at
         FROM service_comments
-        WHERE service_record_id = ?
+        WHERE service_record_id = $1
         ORDER BY created_at ASC
         "#,
     )
@@ -385,11 +385,11 @@ async fn fetch_comments_for_service(
     Ok(rows)
 }
 
-async fn optional_device_id(pool: &sqlx::SqlitePool, raw: Option<&str>) -> AppResult<Option<String>> {
+async fn optional_device_id(pool: &sqlx::PgPool, raw: Option<&str>) -> AppResult<Option<String>> {
     let Some(id) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(None);
     };
-    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM devices WHERE id = ?")
+    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM devices WHERE id = $1")
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -399,12 +399,12 @@ async fn optional_device_id(pool: &sqlx::SqlitePool, raw: Option<&str>) -> AppRe
     Ok(Some(id.to_string()))
 }
 
-async fn optional_user_id(pool: &sqlx::SqlitePool, raw: Option<&str>) -> AppResult<Option<String>> {
+async fn optional_user_id(pool: &sqlx::PgPool, raw: Option<&str>) -> AppResult<Option<String>> {
     let Some(id) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(None);
     };
     let exists: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM users WHERE id = ? AND is_active = 1 AND (role IN ('admin', 'technician') OR role IN (SELECT role_key FROM role_permissions WHERE permission = 'tickets.operate'))",
+        "SELECT id FROM users WHERE id = $1 AND is_active = 1 AND (role IN ('admin', 'technician') OR role IN (SELECT role_key FROM role_permissions WHERE permission = 'tickets.operate'))",
     )
     .bind(id)
     .fetch_optional(pool)
@@ -586,47 +586,47 @@ pub async fn list_service_records(
     let rows = sqlx::query_as::<_, ServiceRecordRow>(&format!(
         r#"
         {LIST_SELECT}
-        WHERE (?1 IS NULL OR sr.device_id = ?1)
-          AND (?2 IS NULL OR sr.status = ?2)
-          AND (?3 IS NULL OR sr.service_type = ?3)
-          AND (?11 IS NULL OR sr.category = ?11)
-          AND (?12 IS NULL OR sr.priority = ?12)
-          AND (?13 IS NULL OR sr.assigned_to_user_id = ?13)
-          AND (?14 IS NULL OR LOWER(sr.department) = LOWER(?14))
+        WHERE ($1 IS NULL OR sr.device_id = $1)
+          AND ($2 IS NULL OR sr.status = $2)
+          AND ($3 IS NULL OR sr.service_type = $3)
+          AND ($11 IS NULL OR sr.category = $11)
+          AND ($12 IS NULL OR sr.priority = $12)
+          AND ($13 IS NULL OR sr.assigned_to_user_id = $13)
+          AND ($14 IS NULL OR LOWER(sr.department) = LOWER($14))
           AND (
-            ?8 IS NOT NULL
+            $8 IS NOT NULL
             OR (
-              (?4 IS NULL OR sr.performed_at >= ?4)
-              AND (?5 IS NULL OR sr.performed_at <= ?5)
+              ($4 IS NULL OR sr.performed_at >= $4)
+              AND ($5 IS NULL OR sr.performed_at <= $5)
             )
           )
           AND (
-            ?6 IS NULL
-            OR sr.title LIKE ?6
-            OR sr.description LIKE ?6
-            OR sr.performed_by_name LIKE ?6
-            OR sr.requester_name LIKE ?6
-            OR sr.department LIKE ?6
-            OR sr.location_text LIKE ?6
-            OR d.display_name LIKE ?6
-            OR d.hostname LIKE ?6
+            $6 IS NULL
+            OR sr.title LIKE $6
+            OR sr.description LIKE $6
+            OR sr.performed_by_name LIKE $6
+            OR sr.requester_name LIKE $6
+            OR sr.department LIKE $6
+            OR sr.location_text LIKE $6
+            OR d.display_name LIKE $6
+            OR d.hostname LIKE $6
           )
           AND (
-            ?8 IS NULL
+            $8 IS NULL
             OR (
               sr.status = 'scheduled'
               AND sr.scheduled_at IS NOT NULL
               AND (
-                (?8 = 'scheduled')
-                OR (?8 = 'due' AND sr.scheduled_at < ?9)
-                OR (?8 = 'upcoming' AND sr.scheduled_at >= ?9 AND sr.scheduled_at <= ?10)
+                ($8 = 'scheduled')
+                OR ($8 = 'due' AND sr.scheduled_at < $9)
+                OR ($8 = 'upcoming' AND sr.scheduled_at >= $9 AND sr.scheduled_at <= $10)
               )
             )
           )
           AND (
-            ?15 = 0
-            OR sr.requester_user_id = ?16
-            OR sr.created_by = ?16
+            $15 = 0
+            OR sr.requester_user_id = $16
+            OR sr.created_by = $16
           )
         ORDER BY
           CASE sr.priority
@@ -635,9 +635,9 @@ pub async fn list_service_records(
             WHEN 'medium' THEN 2
             ELSE 3
           END,
-          CASE WHEN ?8 IS NOT NULL THEN sr.scheduled_at ELSE NULL END ASC,
+          CASE WHEN $8 IS NOT NULL THEN sr.scheduled_at ELSE NULL END ASC,
           sr.updated_at DESC
-        LIMIT ?7
+        LIMIT $7
         "#
     ))
     .bind(q.device_id.as_deref().filter(|s| !s.is_empty()))
@@ -821,7 +821,7 @@ pub async fn create_service_record(
             requester_name, requester_user_id, assigned_to_user_id,
             performed_at, scheduled_at, performed_by_user_id, performed_by_name,
             created_by, created_at, updated_at, closed_at, sla_due_at, issue_key
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
         "#,
     )
     .bind(&id)
@@ -1039,12 +1039,12 @@ pub async fn update_service_record(
     sqlx::query(
         r#"
         UPDATE service_records
-        SET device_id = ?, title = ?, description = ?, service_type = ?, status = ?,
-            category = ?, priority = ?, department = ?, location_text = ?,
-            requester_name = ?, assigned_to_user_id = ?,
-            performed_at = ?, scheduled_at = ?, performed_by_name = ?, updated_at = ?, closed_at = ?,
-            sla_due_at = ?
-        WHERE id = ?
+        SET device_id = $1, title = $2, description = $3, service_type = $4, status = $5,
+            category = $6, priority = $7, department = $8, location_text = $9,
+            requester_name = $10, assigned_to_user_id = $11,
+            performed_at = $12, scheduled_at = $13, performed_by_name = $14, updated_at = $15, closed_at = $16,
+            sla_due_at = $17
+        WHERE id = $18
         "#,
     )
     .bind(device_id.as_deref())
@@ -1113,7 +1113,7 @@ pub async fn delete_service_record(
     let media = fetch_media_for_service(&state.pool, &id).await?;
     let root = media_root(&state);
 
-    sqlx::query("DELETE FROM service_records WHERE id = ?")
+    sqlx::query("DELETE FROM service_records WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1175,7 +1175,7 @@ pub async fn create_service_comment(
     sqlx::query(
         r#"
         INSERT INTO service_comments (id, service_record_id, author_user_id, author_name, body, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES ($1, $2, $3, $4, $5, $6)
         "#,
     )
     .bind(&comment_id)
@@ -1187,7 +1187,7 @@ pub async fn create_service_comment(
     .execute(&state.pool)
     .await?;
 
-    sqlx::query("UPDATE service_records SET updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE service_records SET updated_at = $1 WHERE id = $2")
         .bind(&now)
         .bind(&id)
         .execute(&state.pool)
@@ -1209,7 +1209,7 @@ pub async fn create_service_comment(
     let row = sqlx::query_as::<_, ServiceCommentRow>(
         r#"
         SELECT id, service_record_id, author_user_id, author_name, body, created_at
-        FROM service_comments WHERE id = ?
+        FROM service_comments WHERE id = $1
         "#,
     )
     .bind(&comment_id)
@@ -1320,7 +1320,7 @@ pub async fn attach_ticket_image(
     let uploaded_by_id: Option<String> = if uploaded_by.trim().is_empty() {
         None
     } else {
-        sqlx::query_scalar::<_, String>("SELECT id FROM users WHERE id = ?")
+        sqlx::query_scalar::<_, String>("SELECT id FROM users WHERE id = $1")
             .bind(uploaded_by)
             .fetch_optional(&state.pool)
             .await?
@@ -1350,7 +1350,7 @@ pub async fn attach_ticket_image(
             id, service_record_id, device_id, kind, caption, original_filename, content_type,
             storage_path, thumb_path, byte_size, width, height, sha256,
             uploaded_by, captured_at, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         "#,
     )
     .bind(&media_id)
@@ -1372,7 +1372,7 @@ pub async fn attach_ticket_image(
     .execute(&state.pool)
     .await?;
 
-    sqlx::query("UPDATE service_records SET updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE service_records SET updated_at = $1 WHERE id = $2")
         .bind(&now)
         .bind(service_id)
         .execute(&state.pool)
@@ -1383,7 +1383,7 @@ pub async fn attach_ticket_image(
         SELECT id, service_record_id, device_id, kind, caption, original_filename, content_type,
                storage_path, thumb_path, byte_size, width, height, sha256,
                uploaded_by, captured_at, created_at
-        FROM service_media WHERE id = ?
+        FROM service_media WHERE id = $1
         "#,
     )
     .bind(&media_id)
@@ -1494,13 +1494,13 @@ pub async fn upload_service_media(
     Ok(Json(row))
 }
 
-async fn load_media_row(pool: &sqlx::SqlitePool, id: &str) -> AppResult<ServiceMediaRow> {
+async fn load_media_row(pool: &sqlx::PgPool, id: &str) -> AppResult<ServiceMediaRow> {
     sqlx::query_as::<_, ServiceMediaRow>(
         r#"
         SELECT id, service_record_id, device_id, kind, caption, original_filename, content_type,
                storage_path, thumb_path, byte_size, width, height, sha256,
                uploaded_by, captured_at, created_at
-        FROM service_media WHERE id = ?
+        FROM service_media WHERE id = $1
         "#,
     )
     .bind(id)
@@ -1568,7 +1568,7 @@ pub async fn delete_media(
     let row = load_media_row(&state.pool, &id).await?;
     let root = media_root(&state);
 
-    sqlx::query("DELETE FROM service_media WHERE id = ?")
+    sqlx::query("DELETE FROM service_media WHERE id = $1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
@@ -1577,7 +1577,7 @@ pub async fn delete_media(
     let _ = std::fs::remove_file(root.join(&row.thumb_path));
 
     let now = Utc::now().to_rfc3339();
-    sqlx::query("UPDATE service_records SET updated_at = ? WHERE id = ?")
+    sqlx::query("UPDATE service_records SET updated_at = $1 WHERE id = $2")
         .bind(&now)
         .bind(&row.service_record_id)
         .execute(&state.pool)
