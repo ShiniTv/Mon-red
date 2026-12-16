@@ -9,6 +9,7 @@ Documentación **segmentada** por tema. Empieza por la fila que necesites; no ha
 | Si necesitas… | Abre |
 |---------------|------|
 | Instalar / primer arranque | [GUIA-INSTALACION.md](GUIA-INSTALACION.md) |
+| **Arrancar / detener / limpiar (doble clic)** | [ARRANQUE-Y-LIMPIEZA.md](ARRANQUE-Y-LIMPIEZA.md) |
 | Comandos diarios (`ops.ps1`) | [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) |
 | **Limpiar basura / liberar GB** | [LIMPIEZA-DISCO.md](LIMPIEZA-DISCO.md) |
 | **Entrar a la base de datos y ver tablas** | [BASE-DE-DATOS.md](BASE-DE-DATOS.md) |
@@ -26,7 +27,8 @@ Documentación **segmentada** por tema. Empieza por la fila que necesites; no ha
 | Doc | Contenido |
 |------|-----------|
 | [GUIA-INSTALACION.md](GUIA-INSTALACION.md) | Windows, `ops.ps1`, primer admin, checklist |
-| [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) | Cheatsheet: doctor, run, reset, prune, servicio |
+| [ARRANQUE-Y-LIMPIEZA.md](ARRANQUE-Y-LIMPIEZA.md) | `Iniciar-MON-RED.cmd`, `ops.ps1 start/stop`, limpieza |
+| [COMANDOS-Y-OPERACION.md](COMANDOS-Y-OPERACION.md) | Cheatsheet: doctor, start, reset, prune, servicio |
 | [ESTRUCTURA.md](ESTRUCTURA.md) | Código vs `build/` vs `data/` vs Postgres |
 | [URLS.md](URLS.md) | Rutas canónicas y legacy |
 

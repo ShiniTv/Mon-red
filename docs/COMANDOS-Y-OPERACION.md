@@ -1,12 +1,14 @@
 # MON-RED — Comandos y operación (cheatsheet)
 
-**Puerta única:** [`ops.ps1`](../ops.ps1) en la raíz del repo.  
-Guía no-dev: [GUIA-INSTALACION.md](GUIA-INSTALACION.md). Manual de uso: [manual-operativo/index.html](manual-operativo/index.html).
+**Arranque en un clic:** [`Iniciar-MON-RED.cmd`](../Iniciar-MON-RED.cmd) · Guía completa: [ARRANQUE-Y-LIMPIEZA.md](ARRANQUE-Y-LIMPIEZA.md).  
+**Puerta única:** [`ops.ps1`](../ops.ps1). Índice docs: [README.md](README.md).  
+Guía no-dev: [GUIA-INSTALACION.md](GUIA-INSTALACION.md). Manual: [manual-operativo/index.html](manual-operativo/index.html).
 
 Puerto del panel: **8440**. Modelo: **un servidor** + clientes por navegador en la LAN.
 
 > **Windows:** si PowerShell bloquea scripts, usa siempre:
 > `powershell -ExecutionPolicy Bypass -File .\ops.ps1 …`
+> o los `.cmd` de la raíz (ya llevan Bypass).
 
 ### Rutas de data (no mezclar)
 
@@ -23,7 +25,9 @@ Puerto del panel: **8440**. Modelo: **un servidor** + clientes por navegador en 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 build
-powershell -ExecutionPolicy Bypass -File .\ops.ps1 run
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 start    # Docker + Postgres + mon-red
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 stop
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 run      # solo exe portable (sin Docker auto)
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 preflight
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes
@@ -32,6 +36,8 @@ powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -BuildArtifacts -OldBackups -OrphanMedia
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes
 ```
+
+Doble clic: `Iniciar-MON-RED.cmd` · `Detener-MON-RED.cmd` · `Limpiar-caches-MON-RED.cmd`.
 
 **clean-install** (carpeta liviana + sistema de cero): borra `build\`, `node_modules`, `dist\data` y `archive-pre-reset-*` **sin** copiar archive. Conserva exe/toml + codigo. Luego: `ops.ps1 build` → `ops.ps1 run` → setup admin en localhost.
 

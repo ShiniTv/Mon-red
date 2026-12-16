@@ -164,6 +164,13 @@ export const api = {
   listMySessions: () => request<SessionRow[]>('/api/auth/sessions'),
   revokeMySession: (id: string) =>
     request<{ ok: boolean }>(`/api/auth/sessions/${id}`, { method: 'DELETE' }),
+  getSessionPolicy: () =>
+    request<{ single_session_on_login: boolean }>('/api/auth/session-policy'),
+  setSessionPolicy: (single_session_on_login: boolean) =>
+    request<{ single_session_on_login: boolean }>('/api/auth/session-policy', {
+      method: 'PUT',
+      body: JSON.stringify({ single_session_on_login }),
+    }),
 
   // Overview, Topology & Devices
   overview: () => request<FleetOverview>('/api/overview'),

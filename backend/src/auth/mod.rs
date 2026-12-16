@@ -293,6 +293,102 @@ async fn create_session_cookie(
     Ok(jar.add(cookie))
 }
 
+/// Si está activo: al iniciar sesión se cierran las demás sesiones del mismo usuario.
+const KEY_SINGLE_SESSION_ON_LOGIN: &str = "auth_single_session_on_login";
+
+async fn single_session_on_login_enabled(pool: &sqlx::PgPool) -> bool {
+    let raw: Option<String> =
+        sqlx::query_scalar("SELECT value FROM app_settings WHERE key = $1")
+            .bind(KEY_SINGLE_SESSION_ON_LOGIN)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+    matches!(
+        raw.as_deref().map(str::trim),
+        Some("1") | Some("true") | Some("TRUE") | Some("yes")
+    )
+}
+
+async fn revoke_other_sessions_if_policy(pool: &sqlx::PgPool, user_id: &str) -> AppResult<()> {
+    if !single_session_on_login_enabled(pool).await {
+        return Ok(());
+    }
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+#[derive(Debug, Serialize)]
+pub struct SessionPolicyDto {
+    /// true = al login se invalidan las otras sesiones del usuario.
+    pub single_session_on_login: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateSessionPolicy {
+    pub single_session_on_login: bool,
+}
+
+pub async fn get_session_policy(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Json<SessionPolicyDto>> {
+    let _ = user.require_permission("settings.view")?;
+    Ok(Json(SessionPolicyDto {
+        single_session_on_login: single_session_on_login_enabled(&state.pool).await,
+    }))
+}
+
+pub async fn set_session_policy(
+    State(state): State<AppState>,
+    actor: AuthUser,
+    ClientIp(ip): ClientIp,
+    Json(body): Json<UpdateSessionPolicy>,
+) -> AppResult<Json<SessionPolicyDto>> {
+    let _ = actor.require_permission("settings.manage")?;
+    let value = if body.single_session_on_login {
+        "1"
+    } else {
+        "0"
+    };
+    let now = Utc::now().to_rfc3339();
+    sqlx::query(
+        r#"
+        INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, $3)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at
+        "#,
+    )
+    .bind(KEY_SINGLE_SESSION_ON_LOGIN)
+    .bind(value)
+    .bind(&now)
+    .execute(&state.pool)
+    .await?;
+
+    record_audit(
+        &state.pool,
+        Some(&actor.id),
+        &actor.username,
+        "auth.session_policy",
+        "app_settings",
+        Some(KEY_SINGLE_SESSION_ON_LOGIN),
+        if body.single_session_on_login {
+            "Activó: una sesión por usuario al iniciar sesión"
+        } else {
+            "Desactivó: permite varias sesiones concurrentes"
+        },
+        Some(json!({ "single_session_on_login": body.single_session_on_login })),
+        ip.as_deref(),
+    )
+    .await?;
+
+    Ok(Json(SessionPolicyDto {
+        single_session_on_login: body.single_session_on_login,
+    }))
+}
+
 #[derive(Debug, Serialize)]
 pub struct AuthStatusResponse {
     pub needs_setup: bool,
@@ -605,6 +701,9 @@ pub async fn login(
         ip.as_deref(),
     )
     .await?;
+
+    // Política opcional: una sola sesión activa por usuario (cierra PC/móvil previos).
+    revoke_other_sessions_if_policy(&state.pool, &user.id).await?;
 
     let jar = create_session_cookie(&state, &user.id, ip.as_deref(), ua.as_deref(), jar).await?;
     Ok((

@@ -57,6 +57,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/auth/mfa/disable", post(auth::disable_totp))
         .route("/auth/sessions", get(auth::list_my_sessions))
         .route("/auth/sessions/{id}", delete(auth::revoke_my_session))
+        .route(
+            "/auth/session-policy",
+            get(auth::get_session_policy).put(auth::set_session_policy),
+        )
         // Users (Admin)
         .route("/users", get(auth::list_users).post(auth::create_user))
         .route("/operators", get(auth::list_operators))

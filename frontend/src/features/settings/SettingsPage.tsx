@@ -151,6 +151,10 @@ export function SettingsPage({
   const [mfaCode, setMfaCode] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
 
+  // Política de sesiones (admin): al login cerrar otras sesiones del mismo usuario
+  const [singleSessionOnLogin, setSingleSessionOnLogin] = useState(false);
+  const [sessionPolicySaving, setSessionPolicySaving] = useState(false);
+
   // Widget / Secondary Screen preferences
   const [widgetEnabled, setWidgetEnabled] = useState(
     () => localStorage.getItem('mon-red-widget-enabled') === '1'
@@ -333,6 +337,12 @@ export function SettingsPage({
           setCriticalIpLimit(pr.critical_ip_limit ?? 3);
           setCriticalMacLimit(pr.critical_mac_limit ?? 3);
           setCriticalWindowHours(pr.critical_window_hours ?? 24);
+        } catch {
+          /* ignore */
+        }
+        try {
+          const pol = await api.getSessionPolicy();
+          setSingleSessionOnLogin(!!pol.single_session_on_login);
         } catch {
           /* ignore */
         }
@@ -904,8 +914,9 @@ export function SettingsPage({
               Disco / mantenimiento
             </div>
             <p className="hidden md:block text-[length:var(--type-caption)] text-[var(--text-muted)]">
-              Poda respaldos y retención ·{' '}
-              <span className="font-mono-num">.\scripts\prune-disk.ps1 -BuildArtifacts</span>
+              «Podar ahora» = respaldos/retención. Caches de compilación (GB): doble clic{' '}
+              <span className="font-mono-num">Limpiar-caches-MON-RED.cmd</span> · guía{' '}
+              <span className="font-mono-num">docs/ARRANQUE-Y-LIMPIEZA.md</span>.
             </p>
             {diskUsage && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1939,6 +1950,49 @@ export function SettingsPage({
             )}
           </div>
         </div>
+
+        {isAdmin && (
+          <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2.5">
+            <h2 className="text-[length:var(--type-body)] font-semibold">Sesiones concurrentes</h2>
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Por defecto un usuario puede estar en varios equipos a la vez (PC + teléfono). Si activas
+              la opción estricta, cada nuevo inicio de sesión cierra las demás sesiones de esa cuenta.
+            </p>
+            <label className="flex items-start gap-2 text-[length:var(--type-caption)] cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={singleSessionOnLogin}
+                disabled={sessionPolicySaving}
+                onChange={async (e) => {
+                  const next = e.target.checked;
+                  setSessionPolicySaving(true);
+                  try {
+                    const pol = await api.setSessionPolicy(next);
+                    setSingleSessionOnLogin(!!pol.single_session_on_login);
+                    onToast(
+                      next
+                        ? 'Modo estricto: al entrar se cierran las otras sesiones'
+                        : 'Varias sesiones permitidas',
+                      'success'
+                    );
+                  } catch (err) {
+                    onToast(
+                      err instanceof Error ? err.message : 'No se pudo guardar la política',
+                      'error'
+                    );
+                  } finally {
+                    setSessionPolicySaving(false);
+                  }
+                }}
+              />
+              <span>
+                Al iniciar sesión, cerrar las demás sesiones del mismo usuario
+                {sessionPolicySaving ? '…' : ''}
+              </span>
+            </label>
+          </div>
+        )}
 
         <div className="surface-card rounded-[var(--radius-panel)] p-3 space-y-2">
           <h2 className="text-[length:var(--type-body)] font-semibold">

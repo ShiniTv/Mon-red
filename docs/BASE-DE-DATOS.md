@@ -64,14 +64,25 @@ path = "data"
 
 ## D. Arrancar / comprobar Postgres
 
+### ¿`mon-red.exe` arranca Docker solo?
+
+**No.** El ejecutable **solo se conecta** a la URL de `[database].url` en `mon-red.toml`. No inicia Docker ni instala Postgres.
+
+| Cómo arrancas | Qué pasa con la BD |
+|---------------|--------------------|
+| Solo `mon-red.exe` / `ops.ps1 run` | Exige que Postgres **ya esté** escuchando en esa URL. Si no, falla al conectar. |
+| `scripts\start-lab.ps1` | Sí: levanta `docker compose` (`monred-pg`) y luego el binario. |
+| Docker Desktop con `restart: unless-stopped` | Tras reiniciar Windows, el contenedor **puede** volver solo si Docker arranca al inicio; eso es del contenedor, no de mon-red. |
+| Postgres nativo como servicio Windows | Independiente: el servicio PG arranca con Windows; mon-red solo usa la URL. |
+
 ```powershell
-# Desde la raíz del repo
+# Desde la raíz del repo — levantar BD lab a mano
 docker compose -f docker-compose.pg.yml up -d
 docker inspect --format="{{.State.Health.Status}}" monred-pg
 # debe decir: healthy
 ```
 
-O todo el lab (Postgres + mon-red):
+Lab completo (Postgres + mon-red):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\start-lab.ps1

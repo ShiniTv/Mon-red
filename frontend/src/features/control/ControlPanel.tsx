@@ -10,6 +10,7 @@ import {
   Power,
   ShieldCheck,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { LocalControlStatus, PreflightReport } from '../../types';
@@ -91,6 +92,27 @@ export function ControlPanel() {
       flash('Apagando…');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo apagar');
+      setBusy(null);
+    }
+  }
+
+  async function pruneBackups() {
+    if (
+      !window.confirm(
+        '¿Podar respaldos viejos y retención según política?\n\nNo borra caches de compilación (usa Limpiar-caches-MON-RED.cmd en la carpeta del sistema).'
+      )
+    ) {
+      return;
+    }
+    setBusy('prune');
+    try {
+      await api.systemPrune({
+        prune_auto_backups: true,
+      });
+      flash('Poda de respaldos hecha');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo podar');
+    } finally {
       setBusy(null);
     }
   }
@@ -195,6 +217,18 @@ export function ControlPanel() {
           />
           <ControlButton
             icon={
+              busy === 'prune' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Trash2 className="w-4 h-4" />
+              )
+            }
+            label="Podar respaldos viejos"
+            onClick={pruneBackups}
+            disabled={busy === 'prune'}
+          />
+          <ControlButton
+            icon={
               status?.autostart ? (
                 <Check className="w-4 h-4 text-[var(--status-ok-fg)]" />
               ) : (
@@ -220,6 +254,11 @@ export function ControlPanel() {
             danger
           />
         </div>
+        <p className="text-[10px] text-[var(--text-muted)] text-center leading-snug px-1">
+          Arranque completo (Docker + BD + app): doble clic en{' '}
+          <span className="font-mono-num">Iniciar-MON-RED.cmd</span>. Caches GB:{' '}
+          <span className="font-mono-num">Limpiar-caches-MON-RED.cmd</span>.
+        </p>
 
         {preflight && (
           <div className="rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2.5 space-y-1.5 max-h-36 overflow-auto">

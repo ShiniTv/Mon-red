@@ -2,20 +2,20 @@
 
 Sistema **Windows portable**: un PC servidor corre `mon-red.exe`; el resto abre el panel en el navegador (`http://IP:8440`).
 
-**Puerta única de operación → [`ops.ps1`](ops.ps1)** (no hace falta leer todo el repo).
+**Arranque en un clic (PC servidor):** doble clic en [`Iniciar-MON-RED.cmd`](Iniciar-MON-RED.cmd)  
+(también: `Detener-MON-RED.cmd`, `Limpiar-caches-MON-RED.cmd`).
 
-**Índice documentado y segmentado → [`docs/README.md`](docs/README.md)**
+**Puerta única de operación → [`ops.ps1`](ops.ps1)** · **Docs → [`docs/README.md`](docs/README.md)** · **Arranque → [`docs/ARRANQUE-Y-LIMPIEZA.md`](docs/ARRANQUE-Y-LIMPIEZA.md)**
 
-| Doc | Para qué |
-|-----|----------|
-| [docs/README.md](docs/README.md) | **Mapa de toda la documentación** |
+| Doc / archivo | Para qué |
+|---------------|----------|
+| [Iniciar-MON-RED.cmd](Iniciar-MON-RED.cmd) | Docker + Postgres + mon-red + navegador |
+| [docs/ARRANQUE-Y-LIMPIEZA.md](docs/ARRANQUE-Y-LIMPIEZA.md) | Arrancar, detener, limpiar (detalle) |
 | [docs/GUIA-INSTALACION.md](docs/GUIA-INSTALACION.md) | Instalar sin ser desarrollador |
-| [docs/COMANDOS-Y-OPERACION.md](docs/COMANDOS-Y-OPERACION.md) | Cheatsheet: reset, poda, servicio |
-| [docs/LIMPIEZA-DISCO.md](docs/LIMPIEZA-DISCO.md) | Borrar basura / liberar GB |
+| [docs/LIMPIEZA-DISCO.md](docs/LIMPIEZA-DISCO.md) | Qué borrar / qué no |
 | [docs/BASE-DE-DATOS.md](docs/BASE-DE-DATOS.md) | Entrar a Postgres y ver tablas |
-| [docs/manual-operativo/index.html](docs/manual-operativo/index.html) | Manual de uso día a día |
 
-> **Postgres** es la base; `data/` es media + clave + backups. Caches Rust ≠ datos.
+> **Postgres** es la base; `data/` es media + clave + backups. `mon-red.exe` no enciende Docker solo: usa el `.cmd` o `ops.ps1 start`.
 
 ---
 

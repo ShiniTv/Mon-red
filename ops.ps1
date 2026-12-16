@@ -3,12 +3,17 @@
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 build
+#   powershell -ExecutionPolicy Bypass -File .\ops.ps1 start   # Docker+PG+mon-red (recomendado)
+#   powershell -ExecutionPolicy Bypass -File .\ops.ps1 stop
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 run
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 preflight [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes [-DataDir ...]
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune [-WhatIf] [-BuildArtifacts] ...
 #   powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes [-WhatIf] [-KeepBackendData]
+#
+# Doble clic (raiz): Iniciar-MON-RED.cmd | Detener-MON-RED.cmd | Limpiar-caches-MON-RED.cmd
+# Guia: docs\ARRANQUE-Y-LIMPIEZA.md
 #
 # Rutas de data:
 #   portable  -> dist\data
@@ -18,7 +23,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("doctor", "build", "run", "preflight", "reset-admin", "factory-reset", "prune", "clean-install", "help", "")]
+    [ValidateSet("doctor", "build", "start", "stop", "run", "preflight", "reset-admin", "factory-reset", "prune", "clean-install", "help", "")]
     [string]$Command = "",
 
     [switch]$ConfirmYes,
@@ -28,7 +33,10 @@ param(
     [switch]$NodeModules,
     [switch]$OldBackups,
     [switch]$OrphanMedia,
-    [switch]$KeepBackendData
+    [switch]$KeepBackendData,
+    [switch]$NoBrowser,
+    [switch]$SkipDocker,
+    [switch]$StopPostgres
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,7 +48,9 @@ function Show-Help {
     Write-Host ""
     Write-Host "  doctor          Diagnostico (exe, data, procesos, servicio, preflight)"
     Write-Host "  build           Compilar release -> dist\  (compilar.ps1)"
-    Write-Host "  run             Arrancar portable (probar.ps1 / dist\mon-red.exe)"
+    Write-Host "  start           Arranque COMPLETO: Docker + Postgres + mon-red (+ navegador)"
+    Write-Host "  stop            Detener mon-red (-StopPostgres para parar compose)"
+    Write-Host "  run             Arrancar portable clasico (sin levantar Docker)"
     Write-Host "  preflight       mon-red.exe --preflight"
     Write-Host "  reset-admin     Nivel A: recrear admin (conserva inventario). Requiere -ConfirmYes"
     Write-Host "  factory-reset   Nivel B: wipe data + rota mon-red.key. Requiere -ConfirmYes"
@@ -48,16 +58,16 @@ function Show-Help {
     Write-Host "  clean-install   Wipe fuerte: caches + dist\data SIN archive duplicado"
     Write-Host ""
     Write-Host "Ejemplos:"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 start"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 stop"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 build"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 run"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes"
-    Write-Host '  powershell -ExecutionPolicy Bypass -File .\ops.ps1 factory-reset -ConfirmYes -DataDir "C:\ProgramData\MON-RED\data"'
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 clean-install -ConfirmYes"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes"
     Write-Host ""
-    Write-Host "Data: dist\data (portable) != backend\data (dev) != ProgramData (servicio)."
+    Write-Host "Doble clic: Iniciar-MON-RED.cmd | Detener-MON-RED.cmd | Limpiar-caches-MON-RED.cmd"
+    Write-Host "Guia: docs\ARRANQUE-Y-LIMPIEZA.md"
+    Write-Host "Data: dist\data (portable) != data\ (lab) != ProgramData (servicio)."
 }
 
 function Get-DefaultDataDir {
@@ -192,6 +202,25 @@ function Invoke-Run {
     }
 }
 
+function Invoke-Start {
+    $script = Join-Path $Root "scripts\iniciar-sistema.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\iniciar-sistema.ps1" }
+    $scriptArgs = @()
+    if ($NoBrowser) { $scriptArgs += "-NoBrowser" }
+    if ($SkipDocker) { $scriptArgs += "-SkipDocker" }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+function Invoke-Stop {
+    $script = Join-Path $Root "scripts\detener-sistema.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\detener-sistema.ps1" }
+    $scriptArgs = @()
+    if ($StopPostgres) { $scriptArgs += "-StopPostgres" }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
 function Resolve-ExeForData {
     param([string]$Dir)
     $parent = Split-Path -Parent $Dir
@@ -296,6 +325,8 @@ if (-not $Command -or $Command -eq "help") {
 switch ($Command) {
     "doctor" { Invoke-Doctor }
     "build" { Invoke-Build }
+    "start" { Invoke-Start }
+    "stop" { Invoke-Stop }
     "run" { Invoke-Run }
     "preflight" { Invoke-Preflight }
     "reset-admin" { Invoke-ResetAdmin }

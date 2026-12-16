@@ -111,6 +111,11 @@ Los permisos finos se ajustan en **Roles y permisos** o excepciones por usuario.
 - Para personal de piso que solo reporta fallos: o bien **PIN del portal público**, o cuenta **reportero**.
 - Tras crear usuarios, verifica login en otra ventana / navegador.
 
+### 3.4 Sesiones en varios equipos
+
+Por defecto la misma cuenta puede estar abierta en PC + teléfono a la vez.  
+En **Sistema → Seguridad** el admin puede activar: *«Al iniciar sesión, cerrar las demás sesiones del mismo usuario»*. Así, un login nuevo echa a las sesiones previas (útil si sospechas compartición de cuenta).
+
 ---
 
 ## 4. Checklist de puesta en marcha (tickets + acceso)

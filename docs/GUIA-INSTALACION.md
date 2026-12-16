@@ -43,13 +43,17 @@ MON-RED es un sistema interno de monitoreo, tickets e incidentes de red. Corre e
 
 > **No usamos instalador.** El camino oficial es `dist` (portable).
 
-## 5. Camino A (recomendado): ya tienes `dist\mon-red.exe`
+## 5. Camino A (recomendado): arranque completo
 
-Desde la **raíz** del proyecto (carpeta que contiene `ops.ps1` y `dist\`):
+Desde la **raíz** del proyecto (carpeta con `ops.ps1` / `Iniciar-MON-RED.cmd`):
+
+**Más simple:** doble clic en **`Iniciar-MON-RED.cmd`** (levanta Docker + Postgres + mon-red y abre el navegador).  
+Detalle: [ARRANQUE-Y-LIMPIEZA.md](ARRANQUE-Y-LIMPIEZA.md).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor
-powershell -ExecutionPolicy Bypass -File .\ops.ps1 run
+powershell -ExecutionPolicy Bypass -File .\ops.ps1 start
+# Alternativa solo portable (sin Docker auto): ops.ps1 run
 ```
 
 Deja la ventana abierta. En el navegador de **este PC**:
