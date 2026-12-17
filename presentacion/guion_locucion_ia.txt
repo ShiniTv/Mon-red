@@ -1,0 +1,175 @@
+================================================================================
+GUÍA PARA GENERACIÓN DE VOZ CON IA (NO PEGAR EN EL GENERADOR)
+================================================================================
+
+INDICACIÓN DE ESTILO VOCAL (Prompt de sistema / estilo):
+- Voz: Español neutro latinoamericano o castellano limpio, timbre cálido, seguro y profesional.
+- Ritmo: Conversacional pausado, entre 135 y 140 palabras por minuto. Sin prisa.
+- Tono: Explicativo, claro y sobrio. Evitar tono comercial exagerado, gritos o lectura robótica de manual.
+- Pausas: Respetar las comas con pausas cortas de 0.3 s, los puntos con 0.6 s y los puntos suspensivos con una inflexión natural de cierre o transición.
+- Flujo de generación: Genera un archivo de audio por cada capítulo (CAPÍTULO 1 al 8) usando exactamente la misma semilla o voz base para mantener entonación constante. Deja entre 0.8 y 1.0 segundos de silencio al unir capítulos en edición.
+
+MINI GLOSARIO FONÉTICO (para ajustar pronunciación o diccionario TTS si hace falta):
+- MON-RED -> mon red (con énfasis claro en red)
+- NOC -> noc (como palabra corta, o ene o ce)
+- ICMP -> i ce eme pe
+- TCP -> te ce pe
+- HTTP / HTTPS -> ache te te pe / ache te te pe ese
+- SNMP -> ese ene eme pe
+- API -> a pe i (o api, mantener consistencia en todo el guion)
+- SQL -> ese cu ele
+- PostgreSQL -> post gres cu ele
+- RBAC -> er re be a ce
+- MFA -> eme efe a
+- TOTP -> te o te pe
+- LDAP -> ele de a pe
+- AES-256-GCM -> a e ese doscientos cincuenta y seis ge ce eme
+- SHA-256 -> sha doscientos cincuenta y seis
+- WORM -> uorm (o escribir "de solo escritura" cuando aplique; ya viene adaptado en el texto)
+- SSE -> ese ese e
+- SLA -> ese ele a
+- Syslog -> sis log
+- RDP -> er re de pe
+- SSH -> ese ese ache
+- CIDR -> ce i de er re
+- PIN -> pin
+- TLS / SSL -> te ele ese / ese ese ele
+- WebP -> ueb pe
+- Tokio -> tokio
+- Axum -> áxum
+- Rust -> rast
+
+
+================================================================================
+CAPÍTULO 1
+================================================================================
+
+En muchas empresas ocurre siempre lo mismo. La red se vigila con una herramienta, y las fallas del personal llegan por otro lado. A veces por mensajes sueltos, llamadas urgentes o planillas que nadie actualiza.
+
+Cuando algo falla, el equipo técnico pierde minutos valiosos buscando qué ocurrió primero. Y la gerencia tampoco tiene una vista clara de cuánto tardan en resolverse los problemas.
+
+Para resolver esa brecha existe MON-RED.
+
+MON-RED es una plataforma interna de monitoreo de red, gestión de incidentes y mesa de servicio. Todo funciona dentro de un mismo sistema, instalado en tu propio servidor y sin depender de suscripciones en la nube.
+
+El punto clave es su equilibrio. Vigila routers, servidores, impresoras o cámaras en tiempo real. Pero al mismo tiempo atiende los reportes diarios de los empleados con la misma prioridad operativa.
+
+Una sola pantalla, un solo historial, evidencia real y control total dentro de tu red privada.
+
+
+================================================================================
+CAPÍTULO 2
+================================================================================
+
+Al entrar a MON-RED, la pantalla de inicio responde una pregunta en menos de dos segundos. La red está sana, o hay una cola que requiere atención inmediata.
+
+En la parte superior ves el anillo de salud general junto a los indicadores clave. Equipos activos, degradados, fuera de línea, incidentes abiertos y tickets pendientes.
+
+Debajo aparecen las gráficas de tendencia rápida. Muestran latencia, disponibilidad y carga reciente sin llenar la vista de ruido visual. Todo está pensado para leerse rápido, tanto en escritorio como en teléfono desde el terreno.
+
+Si trabajas en una sala de operaciones o tienes un monitor dedicado, el modo NOC convierte la pantalla en un tablero de vigilancia continua. Y si solo quieres tener el pulso de la red en una esquina, el sistema incluye un modo widget compacto y otro para televisor.
+
+Para moverte rápido, basta con presionar Control más K. Desde esa paleta de comandos puedes saltar a cualquier módulo o buscar un equipo específico al instante.
+
+
+================================================================================
+CAPÍTULO 3
+================================================================================
+
+El corazón del monitoreo vive en el inventario de equipos. Aquí puedes registrar servidores, routers, switches, firewalls, antenas, sistemas de energía ininterrumpida, cámaras, impresoras fiscales o puntos de venta. Incluso puedes importar lotes completos desde archivos CSV o usar plantillas predefinidas.
+
+Cada equipo se evalúa con múltiples métodos de prueba. Sondeos de ping en ráfaga para medir latencia, variación y pérdida de paquetes. Verificación de puertos clave, peticiones web con validación de certificados digitales y consultas periódicas por protocolo de red.
+
+Al abrir la ficha de un dispositivo, ves su historial de latencia en el tiempo, sus servicios asociados y los días que faltan para que venza un certificado de seguridad.
+
+Si el equipo usa monitoreo avanzado por agente o protocolo SNMP versión dos o tres, también muestra procesador, memoria, disco, nivel de tóner, temperatura o batería. Incluso el tráfico y los errores por cada puerto de red.
+
+Pero lo más útil está en la vista de topología. Allí defines qué equipo depende de otro. Si cae el enlace principal de internet, MON-RED entiende quién es el padre y evita falsas alarmas en cascada.
+
+
+================================================================================
+CAPÍTULO 4
+================================================================================
+
+Cuando un equipo falla de verdad, se abre un incidente con nivel de severidad y tiempo objetivo de respuesta.
+
+Gracias a la correlación de topología, el sistema agrupa las caídas dependientes bajo un incidente raíz. Así, el técnico atiende la causa real del problema en lugar de perderse entre alertas repetidas.
+
+Al abrir el incidente, el operador no improvisa. Cuenta con guías paso a paso llamadas runbooks, y artículos vinculados de la base de conocimiento, donde marca cada verificación y documenta la nota de cierre.
+
+Cuando cambia el turno de guardia, el módulo de entrega de turno resume automáticamente qué incidentes siguen abiertos, qué tickets están vencidos y quién está asignado en ese momento.
+
+Las notificaciones tampoco saturan el teléfono. MON-RED trabaja con políticas por niveles de prioridad. Por defecto solo envía avisos críticos del negocio, y permite habilitar canales hacia Telegram, correo electrónico, webhooks o un puente local de WhatsApp con control de frecuencia y reintentos automáticos.
+
+Además, puedes programar ventanas de mantenimiento recurrentes para silenciar alertas durante cambios planificados.
+
+
+================================================================================
+CAPÍTULO 5
+================================================================================
+
+MON-RED le da exactamente el mismo peso a la mesa de ayuda que al monitoreo de red. Desde el selector del menú lateral, el equipo cambia al entorno de tickets en un clic.
+
+Allí vive el tablero de atención diaria, ordenado por prioridad, categoría y tiempo objetivo de respuesta.
+
+Para los empleados de la empresa, el sistema ofrece un portal público de reportes protegido con un código numérico personal. No necesitan recordar usuarios complejos ni ver paneles técnicos de red.
+
+El usuario entra a la dirección de reportes, elige qué está fallando, indica su departamento y escribe el código de acceso. En segundos el ticket entra directo al tablero del técnico, con límite de envíos por dirección de red y reglas automáticas de escalamiento si se repite una falla crítica.
+
+Durante la atención, el técnico agenda citas, deja comentarios y adjunta fotografías antes, durante y después del trabajo. El sistema las convierte a formato WebP y calcula su huella digital para ahorrar espacio y garantizar integridad.
+
+Para la gerencia, los reportes ejecutivos muestran tiempos de respuesta y fallas frecuentes, listos para exportar a hojas de cálculo o documentos HTML.
+
+
+================================================================================
+CAPÍTULO 6
+================================================================================
+
+Más allá de saber si un equipo responde, una red corporativa cambia todos los días. Por eso MON-RED integra un módulo de auditoría y descubrimiento de red.
+
+Puedes lanzar escaneos bajo demanda o programarlos de forma periódica sobre tus subredes o rangos IP, con un tope máximo de direcciones por escaneo para no saturar el tráfico interno.
+
+Cada escaneo guarda una fotografía de los equipos y puertos activos, y la compara contra la captura anterior. Si aparece un equipo no autorizado, cambia la dirección física de una tarjeta de red o se abre un puerto inesperado, el sistema genera un hallazgo de seguridad y puede validar políticas de subredes o fabricantes permitidos.
+
+A esto se suma un receptor integrado de registros de eventos por red. Escucha mensajes de routers, firewalls o servidores, los filtra por orígenes permitidos y dispara alertas según reglas configuradas.
+
+Finalmente, cuando hace falta intervenir un equipo, el técnico cuenta con diagnóstico directo desde el navegador, incluyendo pruebas de ruta, DNS y comparación con vecinos. También lanza sesiones remotas hacia acceso nativo, SSH, TeamViewer, AnyDesk o RustDesk, registrando siempre el motivo.
+
+
+================================================================================
+CAPÍTULO 7
+================================================================================
+
+Veamos ahora cómo está construido MON-RED por dentro, pensado para quienes administran la infraestructura y la seguridad.
+
+Todo el servidor corre como un único ejecutable compilado en Rust con el framework web Axum y el motor asíncrono Tokio. La interfaz en React y TypeScript viaja incrustada dentro del mismo binario.
+
+Las actualizaciones de estado se transmiten en tiempo real hacia los navegadores mediante eventos del servidor, sin recargar la página.
+
+Toda la información vive en una base de datos PostgreSQL de cuarenta tablas, controlada con migraciones explícitas y verificaciones previas al arranque.
+
+En seguridad, las contraseñas y códigos de acceso se protegen con Argon2. Las sesiones usan cookies seguras de solo lectura por el navegador, y puedes exigir autenticación de dos factores con códigos temporales o validar usuarios contra un directorio LDAP corporativo. Además, el motor bloquea peticiones hacia direcciones internas de metadatos para evitar abusos de red.
+
+Los secretos sensibles se cifran en disco con algoritmo AES de doscientos cincuenta y seis bits, igual que los respaldos automáticos en caliente.
+
+Los permisos usan roles editables con treinta y un permisos granulares y excepciones por usuario.
+
+Y cada acción crítica queda en una bitácora inmutable de solo escritura, encadenada con huella digital SHA-256 verificable desde el panel.
+
+
+================================================================================
+CAPÍTULO 8
+================================================================================
+
+Todo este sistema se despliega en tu propia red sin depender de terceros en internet.
+
+En servidores Windows funciona de forma portable junto a PostgreSQL nativo, ideal para operar veinticuatro horas sin carga extra, o en laboratorio con contenedores. Además incluye un panel de control exclusivo accesible solo desde el servidor local, para verificar la salud previa al arranque, gestionar el inicio automático con Windows o detener el proceso ordenadamente.
+
+Para servidores y estaciones críticas que requieren métricas internas, MON-RED cuenta con un agente ligero también escrito en Rust. Envía uso de procesador, memoria, discos y estado de servicios mediante un token único que puede caducar y vincularse a una sola dirección IP.
+
+Desde el panel central, el técnico incluso puede enviar órdenes puntuales al agente, restringidas estrictamente a consultar información del sistema, limpiar caché de nombres o reiniciar un servicio autorizado, siempre registrando el motivo.
+
+De esta forma, MON-RED une en un solo lugar la visibilidad de la infraestructura, el orden de la mesa de ayuda y la trazabilidad que exige una operación moderna.
+
+Un sistema rápido, auditable y completamente bajo tu control.
+================================================================================

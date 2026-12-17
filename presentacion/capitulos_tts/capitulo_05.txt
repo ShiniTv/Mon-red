@@ -1,0 +1,11 @@
+MON-RED le da exactamente el mismo peso a la mesa de ayuda que al monitoreo de red. Desde el selector del menú lateral, el equipo cambia al entorno de tickets en un clic.
+
+Allí vive el tablero de atención diaria, ordenado por prioridad, categoría y tiempo objetivo de respuesta.
+
+Para los empleados de la empresa, el sistema ofrece un portal público de reportes protegido con un código numérico personal. No necesitan recordar usuarios complejos ni ver paneles técnicos de red.
+
+El usuario entra a la dirección de reportes, elige qué está fallando, indica su departamento y escribe el código de acceso. En segundos el ticket entra directo al tablero del técnico, con límite de envíos por dirección de red y reglas automáticas de escalamiento si se repite una falla crítica.
+
+Durante la atención, el técnico agenda citas, deja comentarios y adjunta fotografías antes, durante y después del trabajo. El sistema las convierte a formato WebP y calcula su huella digital para ahorrar espacio y garantizar integridad.
+
+Para la gerencia, los reportes ejecutivos muestran tiempos de respuesta y fallas frecuentes, listos para exportar a hojas de cálculo o documentos HTML.

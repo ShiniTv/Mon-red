@@ -1,0 +1,11 @@
+En muchas empresas ocurre siempre lo mismo. La red se vigila con una herramienta, y las fallas del personal llegan por otro lado. A veces por mensajes sueltos, llamadas urgentes o planillas que nadie actualiza.
+
+Cuando algo falla, el equipo técnico pierde minutos valiosos buscando qué ocurrió primero. Y la gerencia tampoco tiene una vista clara de cuánto tardan en resolverse los problemas.
+
+Para resolver esa brecha existe MON-RED.
+
+MON-RED es una plataforma interna de monitoreo de red, gestión de incidentes y mesa de servicio. Todo funciona dentro de un mismo sistema, instalado en tu propio servidor y sin depender de suscripciones en la nube.
+
+El punto clave es su equilibrio. Vigila routers, servidores, impresoras o cámaras en tiempo real. Pero al mismo tiempo atiende los reportes diarios de los empleados con la misma prioridad operativa.
+
+Una sola pantalla, un solo historial, evidencia real y control total dentro de tu red privada.

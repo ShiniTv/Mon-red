@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MON-RED 2.0 — Presentación Interactiva del Sistema</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barra superior de control (oculta en Modo Grabación [F]) -->
+  <header class="topbar" id="topbar" role="banner">
+    <div class="topbar-brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" fill="none" stroke="currentColor" stroke-width="1.8" opacity="0.35"/>
+        <path d="M8 14c0-4 3.5-7 8-7s8 3 8 7c0 3-1.4 5.2-3 6.5L16 25l-5-4.5C9.4 19.2 8 17 8 14z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="12.5" cy="14" r="1.6" fill="#0a84ff"/>
+        <circle cx="19.5" cy="14" r="1.6" fill="#30d158"/>
+        <path d="M14.5 18l1.5 1.6 1.5-1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-title">MON-RED <span class="mono">2.0</span></span>
+        <span class="brand-sub">Auditoría &amp; Arquitectura Real</span>
+      </div>
+    </div>
+
+    <div class="audience-switch" role="group" aria-label="Perfil de audiencia">
+      <button type="button" class="aud-btn is-active" data-audience-btn="all">Completo</button>
+      <button type="button" class="aud-btn" data-audience-btn="exec">Ejecutivo</button>
+      <button type="button" class="aud-btn" data-audience-btn="ops">Operativo</button>
+      <button type="button" class="aud-btn" data-audience-btn="tech">Técnico</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="icon-pill" id="btnOverview" title="Índice de diapositivas (O)">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="3" width="6" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="6" height="5.5" rx="1.2"/><rect x="2.5" y="11.5" width="6" height="5.5" rx="1.2"/><rect x="11.5" y="11.5" width="6" height="5.5" rx="1.2"/></svg>
+        <span>Índice <kbd>O</kbd></span>
+      </button>
+      <button type="button" class="icon-pill" id="btnNotes" title="Guion de voz y clips reales (N o T)">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4.5h12M4 9.5h12M4 14.5h7"/></svg>
+        <span>Guion <kbd>N</kbd></span>
+      </button>
+      <button type="button" class="icon-pill" id="btnTheme" title="Cambiar tema Oscuro / Claro">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="4"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l-1.4 1.4"/></svg>
+        <span id="themeLabel">Claro</span>
+      </button>
+      <button type="button" class="icon-pill accent" id="btnRecordMode" title="Modo grabación limpio (F)">
+        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7V4h3M17 7V4h-3M3 13v3h3M17 13v3h-3"/></svg>
+        <span>Grabar <kbd>F</kbd></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Escenario principal de diapositivas -->
+  <main class="deck-stage" id="deckStage">
+    <!-- SLIDE 1: PORTADA DE IMPACTO -->
+    <section class="slide is-active" data-slide="0" data-chapter="1" aria-label="Portada MON-RED 2.0">
+      <div class="slide-inner hero-layout">
+        <div class="hero-copy">
+          <div class="eyebrow-row">
+            <span class="status-chip ok"><span class="dot"></span> Sistema On-Premise Verificado v2.0.0</span>
+            <span class="status-chip info">Windows Portable + PostgreSQL 16</span>
+          </div>
+          <h1 class="hero-title">MON-RED <span class="accent-text">2.0</span></h1>
+          <p class="hero-tagline">
+            Monitoreo de red multi-protocolo, gestión de incidentes con SLA y mesa de servicio con portal ciudadano en un único ejecutable privado.
+          </p>
+
+          <div class="audience-triad">
+            <article class="triad-card" data-audience="exec">
+              <span class="triad-tag">Directivos</span>
+              <h3>Visibilidad sin cuotas cloud</h3>
+              <p>Control unificado de fallas de infraestructura y soporte interno con reportes ejecutivos exportables.</p>
+            </article>
+            <article class="triad-card" data-audience="ops">
+              <span class="triad-tag">Operadores y Personal</span>
+              <h3>Paridad Red ↔ Tickets</h3>
+              <p>Mismo peso operativo para el NOC en wallboard, la cola de mesa de ayuda y el portal <code>/report</code> con PIN.</p>
+            </article>
+            <article class="triad-card" data-audience="tech">
+              <span class="triad-tag">Equipo Técnico</span>
+              <h3>Rust + Axum + PostgreSQL</h3>
+              <p>Binario único con frontend embebido, SSE en tiempo real, bitácora WORM SHA-256 y agente ligero.</p>
+            </article>
+          </div>
+        </div>
+
+        <div class="hero-visual surface-card">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 180 180" class="health-ring" aria-hidden="true">
+              <circle cx="90" cy="90" r="74" class="ring-track" />
+              <circle cx="90" cy="90" r="74" class="ring-arc-ok" />
+              <circle cx="90" cy="90" r="58" class="ring-inner" />
+            </svg>
+            <div class="ring-center">
+              <span class="ring-kicker">INVENTARIO DE CÓDIGO</span>
+              <strong class="mono">100%</strong>
+              <span>Auditado sin ficción</span>
+            </div>
+          </div>
+
+          <div class="verified-metrics-grid">
+            <div class="metric-box" data-audience="ops exec">
+              <span class="metric-val mono">14</span>
+              <span class="metric-lbl">Secciones en 2 entornos</span>
+            </div>
+            <div class="metric-box" data-audience="ops exec">
+              <span class="metric-val mono">4</span>
+              <span class="metric-lbl">Superficies (App, Report, Control, Widget)</span>
+            </div>
+            <div class="metric-box" data-audience="tech">
+              <span class="metric-val mono">40</span>
+              <span class="metric-lbl">Tablas PostgreSQL 16</span>
+            </div>
+            <div class="metric-box" data-audience="tech">
+              <span class="metric-val mono">114</span>
+              <span class="metric-lbl">Rutas HTTP / API + SSE</span>
+            </div>
+            <div class="metric-box" data-audience="tech ops">
+              <span class="metric-val mono">31</span>
+              <span class="metric-lbl">Permisos RBAC granulares</span>
+            </div>
+            <div class="metric-box" data-audience="exec">
+              <span class="metric-val mono">0</span>
+              <span class="metric-lbl">Dependencias cloud obligatorias</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PROBLEMA Y VISIÓN GLOBAL -->
+    <section class="slide" data-slide="1" data-chapter="1,2" aria-label="Problema y Visión Global">
+      <div class="slide-inner">
+        <div class="slide-head">
+          <div>
+            <span class="section-kicker">CAPÍTULOS 1 &amp; 2 · PROPÓSITO DEL PRODUCTO</span>
+            <h2>Del caos en herramientas aisladas a una sola consola operable en &lt; 2 segundos</h2>
+          </div>
+          <div class="segmented-control" id="problemToggle" role="tablist">
+            <button type="button" class="seg-btn is-active" data-problem-mode="compare">Comparativa</button>
+            <button type="button" class="seg-btn" data-problem-mode="silos">Sin MON-RED (Silos)</button>
+            <button type="button" class="seg-btn" data-problem-mode="unified">Con MON-RED 2.0</button>
+          </div>
+        </div>
+
+        <div class="compare-grid" id="compareGrid" data-mode="compare">
+          <div class="surface-card compare-col col-pain" data-audience="exec ops">
+            <div class="col-header">
+              <span class="status-chip danger">Operación Fragmentada</span>
+              <h3>El problema cotidiano en la LAN</h3>
+            </div>
+            <ul class="clean-list">
+              <li><strong>Fallas silenciosas o tardías:</strong> el personal avisa por chat o llamada cuando la caja o impresora ya se detuvo.</li>
+              <li><strong>Tormenta de alertas:</strong> si cae un enlace principal, 30 equipos detrás disparan avisos por separado.</li>
+              <li><strong>Cero trazabilidad unificada:</strong> tickets en planillas sueltas, diagnósticos sin historial y cambios sin registro verificable.</li>
+              <li><strong>Riesgo de red invisible:</strong> equipos intrusos, cambios de MAC o certificados SSL vencidos pasan desapercibidos.</li>
+            </ul>
+          </div>
+
+          <div class="surface-card compare-col col-solution" data-audience="exec ops tech">
+            <div class="col-header">
+              <span class="status-chip ok">Enfoque MON-RED 2.0</span>
+              <h3>Paridad Red ↔ Mesa de Servicio</h3>
+            </div>
+            <ul class="clean-list">
+              <li><strong>Respuesta inmediata en <code>/app/overview</code>:</strong> anillo de salud, incidentes raíz y cola de tickets en una sola mirada.</li>
+              <li><strong>Correlación padre-hijo:</strong> detecta el nodo raíz (<code>root_incident_id</code>) y suprime ruido en cascada.</li>
+              <li><strong>Portal ciudadano <code>/report</code> con PIN:</strong> empleados reportan en segundos sin ver paneles técnicos de red.</li>
+              <li><strong>100% On-Premise y auditable:</strong> corre en tu LAN/VPN con PostgreSQL, cifrado AES-256-GCM y bitácora WORM.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="surfaces-strip surface-card" data-audience="ops tech">
+          <div class="strip-title">4 Superficies reales servidas desde el mismo binario (<code>rust-embed</code>)</div>
+          <div class="surfaces-row">
+            <div class="surface-pill"><code>/app/*</code><span>14 secciones staff (Red + Tickets) + <code>Ctrl+K</code></span></div>
+            <div class="surface-pill"><code>/report</code><span>Portal público con PIN Argon2 y límite por IP</span></div>
+            <div class="surface-pill"><code>/widget</code><span>Monitor compacto (400×560) o TV (<code>?fs=1</code>)</span></div>
+            <div class="surface-pill"><code>/control</code><span>Control local solo loopback (<code>PeerIp</code>)</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: MAPA COMPLETO E INTERACTIVO DE MÓDULOS -->
+    <section class="slide" data-slide="2" data-chapter="3,4,5,6" aria-label="Mapa Interactivo de Módulos">
+      <div class="slide-inner">
+        <div class="slide-head">
+          <div>
+            <span class="section-kicker">CAPÍTULOS 3 – 6 · MAPA FUNCIONAL COMPLETO</span>
+            <h2>Mapa Interactivo de Módulos (clic para inspeccionar entradas, salidas y roles)</h2>
+          </div>
+          <div class="filter-pills" id="moduleFilterBar">
+            <button type="button" class="pill-btn is-active" data-mod-filter="all">Todos (14)</button>
+            <button type="button" class="pill-btn" data-mod-filter="red">Red &amp; NOC</button>
+            <button type="button" class="pill-btn" data-mod-filter="incidents">Incidentes &amp; Alertas</button>
+            <button type="button" class="pill-btn" data-mod-filter="tickets">Mesa de Servicio</button>
+            <button type="button" class="pill-btn" data-mod-filter="security">Auditoría &amp; Sistema</button>
+          </div>
+        </div>
+
+        <div class="workbench-split">
+          <div class="modules-grid" id="modulesGrid"></div>
+          <aside class="surface-card module-inspector" id="moduleInspector" aria-live="polite"></aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: FLUJOS OPERATIVOS DE EXTREMO A EXTREMO -->
+    <section class="slide" data-slide="3" data-chapter="3,4,5,6,8" aria-label="Flujos Operativos">
+      <div class="slide-inner">
+        <div class="slide-head">
+          <div>
+            <span class="section-kicker">RECORRIDO PASO A PASO · LÓGICA DE NEGOCIO REAL</span>
+            <h2>Flujos Operativos de Extremo a Extremo</h2>
+          </div>
+          <div class="flow-tabs" id="flowTabs"></div>
+        </div>
+
+        <div class="surface-card flow-stage">
+          <div class="flow-controls">
+            <div class="flow-meta">
+              <h3 id="flowTitle"></h3>
+              <p id="flowSubtitle"></p>
+            </div>
+            <div class="flow-btns">
+              <button type="button" class="btn-ui" id="flowPrev">Paso anterior</button>
+              <button type="button" class="btn-ui primary" id="flowPlay">Reproducir flujo</button>
+              <button type="button" class="btn-ui" id="flowNext">Siguiente paso</button>
+            </div>
+          </div>
+
+          <div class="flow-pipeline" id="flowPipeline"></div>
+
+          <div class="flow-detail-box" id="flowDetailBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: ARQUITECTURA TÉCNICA INTERACTIVA (SVG CLICABLE) -->
+    <section class="slide" data-slide="4" data-chapter="7" aria-label="Arquitectura Técnica Interactiva">
+      <div class="slide-inner">
+        <div class="slide-head">
+          <div>
+            <span class="section-kicker">CAPÍTULO 7 · ARQUITECTURA INTERNA</span>
+            <h2>Diagrama Técnico Interactivo por Capas (clic en cada capa)</h2>
+          </div>
+          <span class="status-chip info">Single-Binary Rust + PostgreSQL 16</span>
+        </div>
+
+        <div class="arch-layout">
+          <div class="surface-card arch-diagram-wrap">
+            <svg viewBox="0 0 640 430" class="arch-svg" id="archSvg" role="img" aria-label="Diagrama de capas de MON-RED">
+              <defs>
+                <marker id="arrowHead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#0a84ff" />
+                </marker>
+              </defs>
+
+              <!-- Líneas de flujo -->
+              <line x1="320" y1="74" x2="320" y2="96" class="arch-link" marker-end="url(#arrowHead)" />
+              <line x1="320" y1="158" x2="320" y2="180" class="arch-link" marker-end="url(#arrowHead)" />
+              <line x1="230" y1="248" x2="230" y2="270" class="arch-link" marker-end="url(#arrowHead)" />
+              <line x1="410" y1="248" x2="410" y2="270" class="arch-link" marker-end="url(#arrowHead)" />
+              <line x1="320" y1="336" x2="320" y2="358" class="arch-link" marker-end="url(#arrowHead)" />
+
+              <!-- Capa 1: UI -->
+              <g class="arch-layer is-selected" data-layer="ui" tabindex="0">
+                <rect x="28" y="14" width="584" height="60" rx="10" />
+                <text x="48" y="39" class="layer-title">1. Capa UI Web Embebida (rust-embed)</text>
+                <text x="48" y="59" class="layer-sub">React 19 · TypeScript · Vite 6 · Tailwind v4 · /app/* · /report · /widget · /control · SSE</text>
+              </g>
+
+              <!-- Capa 2: API + Auth -->
+              <g class="arch-layer" data-layer="api" tabindex="0">
+                <rect x="28" y="98" width="584" height="60" rx="10" />
+                <text x="48" y="123" class="layer-title">2. Capa API HTTP &amp; Seguridad (Axum 0.8 + Tower)</text>
+                <text x="48" y="143" class="layer-sub">114 rutas · Argon2 + TOTP MFA + LDAP · RBAC (31 permisos) · SSE Broadcast · SSRF Guard · Headers</text>
+              </g>
+
+              <!-- Capa 3: Motores Tokio -->
+              <g class="arch-layer" data-layer="engines" tabindex="0">
+                <rect x="28" y="182" width="584" height="66" rx="10" />
+                <text x="48" y="207" class="layer-title">3. Motores Asíncronos en Segundo Plano (Tokio Runtime)</text>
+                <text x="48" y="227" class="layer-sub">Monitor ICMP/TCP/HTTP/TLS · SNMP v2c/v3 · Escáner CIDR /22 · Syslog UDP 5140 · Cola Alertas · Reportes</text>
+              </g>
+
+              <!-- Capa 4: Persistencia y Cripto -->
+              <g class="arch-layer" data-layer="db" tabindex="0">
+                <rect x="28" y="272" width="584" height="64" rx="10" />
+                <text x="48" y="297" class="layer-title">4. Persistencia PostgreSQL 16 + Cifrado en Reposo</text>
+                <text x="48" y="317" class="layer-sub">SQLx Pool (40 tablas, migrations_pg) · Bitácora WORM SHA-256 · SecretBox AES-256-GCM · Media WebP</text>
+              </g>
+
+              <!-- Capa 5: Integraciones y Agente -->
+              <g class="arch-layer" data-layer="integrations" tabindex="0">
+                <rect x="28" y="360" width="584" height="58" rx="10" />
+                <text x="48" y="384" class="layer-title">5. Agente Remoto &amp; Integraciones Externas</text>
+                <text x="48" y="403" class="layer-sub">mon-red-agent.exe (mra_…) · WhatsApp WebJS · Telegram · SMTP · Webhooks · RDP/SSH/AnyDesk/RustDesk</text>
+              </g>
+            </svg>
+          </div>
+
+          <aside class="surface-card arch-inspector" id="archInspector" aria-live="polite"></aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: SEGURIDAD, AUDITORÍA, RENDIMIENTO Y STACK VERIFICADO -->
+    <section class="slide" data-slide="5" data-chapter="7,8" aria-label="Seguridad y Stack Verificado">
+      <div class="slide-inner">
+        <div class="slide-head">
+          <div>
+            <span class="section-kicker">CAPÍTULOS 7 &amp; 8 · RIGOR TÉCNICO Y TRANSPARENCIA</span>
+            <h2>Seguridad, Bitácora Inmutable (WORM) y Stack Verificado en Código</h2>
+          </div>
+          <span class="status-chip ok">Cero métricas inventadas</span>
+        </div>
+
+        <div class="security-stack-grid">
+          <div class="surface-card sec-panel" data-audience="tech exec">
+            <h3>Controles de Seguridad Verificados</h3>
+            <div class="sec-items">
+              <div class="sec-item">
+                <strong>Bitácora WORM + Hash Chain SHA-256</strong>
+                <p>Triggers PostgreSQL (<code>audit_logs_forbid_update/delete</code>) impiden modificar o borrar eventos; cada fila encadena <code>prev_hash</code> → <code>entry_hash</code> verificable en <code>/api/audit-logs/verify</code>.</p>
+              </div>
+              <div class="sec-item">
+                <strong>Identidad: Argon2, MFA TOTP y LDAP</strong>
+                <p>Hashes Argon2 para claves y PINs; sesiones en cookie <code>HttpOnly</code> + <code>SameSite=Lax</code>; TOTP exigible por rol (<code>require_mfa_roles</code>) y bind LDAP/LDAPS opcional.</p>
+              </div>
+              <div class="sec-item">
+                <strong>SecretBox AES-256-GCM y Respaldos <code>MRB1</code></strong>
+                <p>Credenciales SMTP, SNMP y canales se cifran con prefijo <code>enc:v1:</code> usando clave de 32 bytes (<code>mon-red.key</code> o <code>MON_RED_SECRET_KEY</code>). Los <code>pg_dump</code> automáticos se guardan cifrados.</p>
+              </div>
+              <div class="sec-item">
+                <strong>Defensa de Red, SSRF y Loopback</strong>
+                <p><code>ssrf.rs</code> bloquea metadatos cloud (<code>169.254.169.254</code>) e IPs decimales; <code>/api/local/*</code> valida <code>PeerIp</code> TCP real ignorando <code>X-Forwarded-For</code>; límite de envíos persistente en DB.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-card stack-panel" data-audience="tech ops">
+            <h3>Stack Tecnológico Verificado</h3>
+            <div class="stack-badges">
+              <div class="stack-group">
+                <span class="stack-label">Backend &amp; Agente (<code>Cargo.toml</code>)</span>
+                <div class="chip-wrap">
+                  <span class="tech-chip">Rust 2021 (LTO Release)</span>
+                  <span class="tech-chip">Axum 0.8 + axum-server</span>
+                  <span class="tech-chip">Tokio 1 (async)</span>
+                  <span class="tech-chip">SQLx 0.8 (PostgreSQL)</span>
+                  <span class="tech-chip">rust-embed 8</span>
+                  <span class="tech-chip">argon2 + aes-gcm + sha2</span>
+                  <span class="tech-chip">totp-rs 6 + lettre 0.11</span>
+                  <span class="tech-chip">image + webp + rust_xlsxwriter</span>
+                  <span class="tech-chip">sysinfo 0.33 (Agente)</span>
+                </div>
+              </div>
+              <div class="stack-group">
+                <span class="stack-label">Frontend (<code>package.json</code>)</span>
+                <div class="chip-wrap">
+                  <span class="tech-chip">React 19.1</span>
+                  <span class="tech-chip">TypeScript 5.8</span>
+                  <span class="tech-chip">Vite 6.3</span>
+                  <span class="tech-chip">Tailwind CSS 4.1</span>
+                  <span class="tech-chip">lucide-react + morphicons</span>
+                  <span class="tech-chip">cmdk 1.1</span>
+                  <span class="tech-chip">Playwright E2E + axe-core</span>
+                </div>
+              </div>
+              <div class="stack-group">
+                <span class="stack-label">Transparencia de Auditoría (Estado de módulos)</span>
+                <div class="audit-note">
+                  <p><strong>PostgreSQL vs docs antiguos:</strong> el binario actual compila y migra exclusivamente sobre <code>PostgreSQL 16+</code> (<code>migrations_pg/</code>), superando referencias antiguas a SQLite en <code>PRODUCT.md</code>.</p>
+                  <p><strong>Licenciamiento <code>.lic</code>:</strong> <code>license.rs</code> mantiene verificación Ed25519 como legado, pero los middlewares están en modo <em>siempre permitir</em> (controlado 100% por RBAC).</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: CAPÍTULOS DEL VIDEO, CORTE EJECUTIVO Y GUÍA DE CLIPS -->
+    <section class="slide" data-slide="6" data-chapter="8" aria-label="Capítulos y Guía de Grabación">
+      <div class="slide-inner">
+        <div class="slide-head">
+          <div>
+            <span class="section-kicker">PLAN MAESTRO DE VIDEO · 11 MIN 15 SEG (1,434 PALABRAS)</span>
+            <h2>Capítulos del Video Máster, Corte Ejecutivo y Clips Reales</h2>
+          </div>
+          <div class="exec-cut-bar">
+            <button type="button" class="btn-ui" id="btnToggleExecCut">Resaltar Corte Ejecutivo (3:30)</button>
+          </div>
+        </div>
+
+        <div class="production-grid">
+          <div class="surface-card chapters-panel">
+            <h3>Estructura de Capítulos (135–138 ppm)</h3>
+            <div class="table-scroll">
+              <table class="chapters-table" id="chaptersTable">
+                <thead>
+                  <tr>
+                    <th>Cap.</th>
+                    <th>Tiempo</th>
+                    <th>Tema</th>
+                    <th>Palabras</th>
+                    <th>Fuente Visual</th>
+                    <th>Corte 3:30</th>
+                  </tr>
+                </thead>
+                <tbody id="chaptersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="surface-card clips-panel">
+            <h3>Tomas Reales a Grabar (<code>T01 – T14</code>)</h3>
+            <p class="clips-hint">Grabar en silencio (OBS / Clipchamp, 1080p60 o 4K60). Pulsa <kbd>N</kbd> para ver el guion completo de voz y cronómetro.</p>
+            <div class="clips-list" id="clipsList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra de progreso inferior y navegación -->
+  <footer class="bottom-bar" id="bottomBar">
+    <div class="nav-controls">
+      <button type="button" class="btn-ui" id="btnPrevSlide" aria-label="Diapositiva anterior">← Anterior</button>
+      <span class="slide-counter mono" id="slideCounter">1 / 7</span>
+      <button type="button" class="btn-ui primary" id="btnNextSlide" aria-label="Siguiente diapositiva">Siguiente →</button>
+    </div>
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="shortcut-hints">
+      <span><kbd>←</kbd><kbd>→</kbd> Navegar</span>
+      <span><kbd>N</kbd> Guion</span>
+      <span><kbd>O</kbd> Índice</span>
+      <span><kbd>F</kbd> Grabar limpio</span>
+    </div>
+  </footer>
+
+  <!-- Panel lateral de Guion de Locución y Cronómetro [N / T] -->
+  <aside class="notes-drawer" id="notesDrawer" aria-hidden="true">
+    <div class="notes-head">
+      <div>
+        <span class="section-kicker">TELEPROMPTER &amp; CLIP CUE</span>
+        <h3 id="notesTitle">Guion del capítulo</h3>
+      </div>
+      <button type="button" class="icon-close" id="btnCloseNotes" aria-label="Cerrar panel de guion">✕</button>
+    </div>
+
+    <div class="timer-bar">
+      <div class="timer-display mono" id="timerDisplay">00:00</div>
+      <div class="timer-actions">
+        <button type="button" class="btn-ui sm primary" id="btnTimerToggle">Iniciar</button>
+        <button type="button" class="btn-ui sm" id="btnTimerReset">Reiniciar</button>
+      </div>
+    </div>
+
+    <div class="notes-body" id="notesBody"></div>
+  </aside>
+
+  <!-- Modal Índice de Diapositivas [O] -->
+  <div class="overview-modal" id="overviewModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Índice de diapositivas">
+    <div class="overview-backdrop" id="overviewBackdrop"></div>
+    <div class="overview-dialog surface-card">
+      <div class="overview-head">
+        <h3>Índice de la Presentación</h3>
+        <button type="button" class="icon-close" id="btnCloseOverview" aria-label="Cerrar índice">✕</button>
+      </div>
+      <div class="overview-grid" id="overviewGrid"></div>
+    </div>
+  </div>
+
+  <!-- Aviso sutil al activar Modo Grabación [F] -->
+  <div class="record-toast" id="recordToast" aria-live="polite">Modo grabación limpio activo — Pulsa <kbd>F</kbd> o <kbd>Esc</kbd> para mostrar controles</div>
+
+  <script src="app.js"></script>
+</body>
+</html>

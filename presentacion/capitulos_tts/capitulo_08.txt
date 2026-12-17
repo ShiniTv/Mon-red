@@ -1,0 +1,11 @@
+Todo este sistema se despliega en tu propia red sin depender de terceros en internet.
+
+En servidores Windows funciona de forma portable junto a PostgreSQL nativo, ideal para operar veinticuatro horas sin carga extra, o en laboratorio con contenedores. Además incluye un panel de control exclusivo accesible solo desde el servidor local, para verificar la salud previa al arranque, gestionar el inicio automático con Windows o detener el proceso ordenadamente.
+
+Para servidores y estaciones críticas que requieren métricas internas, MON-RED cuenta con un agente ligero también escrito en Rust. Envía uso de procesador, memoria, discos y estado de servicios mediante un token único que puede caducar y vincularse a una sola dirección IP.
+
+Desde el panel central, el técnico incluso puede enviar órdenes puntuales al agente, restringidas estrictamente a consultar información del sistema, limpiar caché de nombres o reiniciar un servicio autorizado, siempre registrando el motivo.
+
+De esta forma, MON-RED une en un solo lugar la visibilidad de la infraestructura, el orden de la mesa de ayuda y la trazabilidad que exige una operación moderna.
+
+Un sistema rápido, auditable y completamente bajo tu control.

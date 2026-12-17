@@ -1,0 +1,15 @@
+Veamos ahora cómo está construido MON-RED por dentro, pensado para quienes administran la infraestructura y la seguridad.
+
+Todo el servidor corre como un único ejecutable compilado en Rust con el framework web Axum y el motor asíncrono Tokio. La interfaz en React y TypeScript viaja incrustada dentro del mismo binario.
+
+Las actualizaciones de estado se transmiten en tiempo real hacia los navegadores mediante eventos del servidor, sin recargar la página.
+
+Toda la información vive en una base de datos PostgreSQL de cuarenta tablas, controlada con migraciones explícitas y verificaciones previas al arranque.
+
+En seguridad, las contraseñas y códigos de acceso se protegen con Argon2. Las sesiones usan cookies seguras de solo lectura por el navegador, y puedes exigir autenticación de dos factores con códigos temporales o validar usuarios contra un directorio LDAP corporativo. Además, el motor bloquea peticiones hacia direcciones internas de metadatos para evitar abusos de red.
+
+Los secretos sensibles se cifran en disco con algoritmo AES de doscientos cincuenta y seis bits, igual que los respaldos automáticos en caliente.
+
+Los permisos usan roles editables con treinta y un permisos granulares y excepciones por usuario.
+
+Y cada acción crítica queda en una bitácora inmutable de solo escritura, encadenada con huella digital SHA-256 verificable desde el panel.
