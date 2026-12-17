@@ -18,8 +18,10 @@ import {
   User,
   WifiOff,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { Modal } from '../../components/ui/Primitives';
 import type { ServiceCategory, ServicePriority } from '../../types';
 
 type UrgencyUi = 'normal' | 'alta' | 'critica';
@@ -137,6 +139,12 @@ function QuickIcon({ name }: { name: QuickIconName }) {
   return <Terminal className={cls} />;
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function PublicReportPage() {
   const [loading, setLoading] = useState(true);
   const [enabled, setEnabled] = useState(false);
@@ -152,6 +160,8 @@ export function PublicReportPage() {
   const [selectedShortcut, setSelectedShortcut] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<'none' | 'preview' | 'confirm'>('none');
+  const [returnToConfirm, setReturnToConfirm] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -225,9 +235,22 @@ export function PublicReportPage() {
     setUrgency('normal');
     setSelectedShortcut(null);
     setFile(null);
+    setModalMode('none');
+    setReturnToConfirm(false);
     setError(null);
     setFieldErrors({});
     setDone(null);
+  }
+
+  function openPreviewModal(fromConfirm = false) {
+    if (!file || !filePreview) return;
+    setReturnToConfirm(fromConfirm);
+    setModalMode('preview');
+  }
+
+  function closePreviewModal() {
+    setModalMode(returnToConfirm ? 'confirm' : 'none');
+    setReturnToConfirm(false);
   }
 
   function validationMessage(errs: typeof fieldErrors) {
@@ -275,6 +298,8 @@ export function PublicReportPage() {
       return;
     }
     if (!next.type.startsWith('image/')) {
+      setModalMode('none');
+      setReturnToConfirm(false);
       setError('Adjunta una captura o foto del problema (imagen).');
       return;
     }
@@ -282,7 +307,16 @@ export function PublicReportPage() {
     setFile(next);
   }
 
-  async function submit(e: React.FormEvent) {
+  function resolvedSubmitTitle(): string {
+    const detail = description.trim();
+    const trimmed = title.trim();
+    if (otrosSelected && (!trimmed || trimmed === 'Otros')) {
+      return detail.slice(0, 200);
+    }
+    return trimmed;
+  }
+
+  function handlePreSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const nextErrs: typeof fieldErrors = {};
@@ -290,13 +324,8 @@ export function PublicReportPage() {
     if (!name.trim()) nextErrs.name = true;
 
     const detail = description.trim();
-    let submitTitle = title.trim();
-    if (otrosSelected) {
-      if (!detail) nextErrs.detail = true;
-      if (!submitTitle || submitTitle === 'Otros') {
-        submitTitle = detail.slice(0, 200);
-      }
-    }
+    const submitTitle = resolvedSubmitTitle();
+    if (otrosSelected && !detail) nextErrs.detail = true;
     if (!submitTitle && !nextErrs.detail) nextErrs.title = true;
 
     setFieldErrors(nextErrs);
@@ -309,7 +338,17 @@ export function PublicReportPage() {
       return;
     }
 
+    setReturnToConfirm(false);
+    setModalMode('confirm');
+  }
+
+  async function confirmAndSend() {
+    if (saving) return;
+    const detail = description.trim();
+    const submitTitle = resolvedSubmitTitle();
+
     setSaving(true);
+    setError(null);
     try {
       const res = await api.createPublicTicket({
         pin: pin.trim(),
@@ -321,6 +360,8 @@ export function PublicReportPage() {
         issue_key: selectedShortcut || undefined,
         file,
       });
+      setModalMode('none');
+      setReturnToConfirm(false);
       setDone({
         id: res.id,
         matched: res.matched_device_name,
@@ -331,11 +372,13 @@ export function PublicReportPage() {
         hasFile: !!file,
       });
     } catch (err) {
+      setModalMode('none');
+      setReturnToConfirm(false);
       const msg = err instanceof Error ? err.message : 'No se pudo enviar el reporte';
       if (/PIN incorrecto/i.test(msg)) {
         setError('PIN incorrecto. Pide el PIN actualizado a TI e inténtalo de nuevo.');
         setFieldErrors((f) => ({ ...f, pin: true }));
-        pinRef.current?.focus();
+        window.setTimeout(() => pinRef.current?.focus(), 0);
       } else if (/desactivado/i.test(msg)) {
         setError('El portal está desactivado. Contacta a TI.');
       } else if (/Demasiados reportes/i.test(msg)) {
@@ -465,7 +508,7 @@ export function PublicReportPage() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={submit} noValidate className="report-form">
+              <form onSubmit={handlePreSubmit} noValidate className="report-form">
                 <div className="report-intro">
                   <h1>Reportar una falla</h1>
                   <p>Completa tu nombre, el PIN y elige qué ocurrió.</p>
@@ -660,14 +703,27 @@ export function PublicReportPage() {
                       }}
                     />
 
-                    {filePreview && (
+                    {filePreview && file && (
                       <div className="report-preview">
-                        <img
-                          src={filePreview}
-                          alt="Vista previa de la captura o foto"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => openPreviewModal(false)}
+                          className="report-preview-trigger"
+                          aria-label="Ver imagen adjunta en detalle"
+                        >
+                          <img
+                            src={filePreview}
+                            alt="Vista previa de la captura o foto"
+                          />
+                          <span className="report-preview-zoom">
+                            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Ver en detalle</span>
+                          </span>
+                        </button>
                         <div className="report-preview-bar">
-                          <span className="truncate">{file?.name}</span>
+                          <span className="truncate">
+                            {file.name} · {formatFileSize(file.size)}
+                          </span>
                           <button
                             type="button"
                             onClick={() => setFile(null)}
@@ -725,6 +781,156 @@ export function PublicReportPage() {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={modalMode === 'preview' && !!file && !!filePreview}
+        onClose={closePreviewModal}
+        title="Vista previa de la imagen"
+        maxWidth="max-w-3xl"
+        footer={
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  setFile(null);
+                  closePreviewModal();
+                }}
+                className="flex-1 sm:flex-initial min-h-11 px-3.5 rounded-[var(--radius-control)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-[length:var(--type-label)] font-medium cursor-pointer inline-flex items-center justify-center gap-1.5 touch-manipulation"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                Quitar
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex-1 sm:flex-initial min-h-11 px-3.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-[length:var(--type-label)] font-medium cursor-pointer inline-flex items-center justify-center gap-1.5 touch-manipulation"
+              >
+                <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                Cambiar
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={closePreviewModal}
+              className="w-full sm:w-auto min-h-11 px-4 rounded-[var(--radius-control)] bg-[var(--accent-bg)] text-[var(--accent-fg)] hover:opacity-90 text-[length:var(--type-label)] font-medium cursor-pointer inline-flex items-center justify-center gap-1.5 touch-manipulation"
+            >
+              <Check className="w-4 h-4" aria-hidden="true" />
+              {returnToConfirm ? 'Volver al resumen' : 'Imagen correcta'}
+            </button>
+          </div>
+        }
+      >
+        {file && filePreview && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--type-caption)] text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-primary)] truncate max-w-full">
+                {file.name}
+              </span>
+              <span className="font-mono-num shrink-0">{formatFileSize(file.size)}</span>
+            </div>
+            <div className="rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2 flex items-center justify-center">
+              <img
+                src={filePreview}
+                alt="Vista detallada de la captura o foto adjunta"
+                className="max-h-[58dvh] w-auto max-w-full object-contain rounded-[calc(var(--radius-panel)-4px)]"
+              />
+            </div>
+            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+              Confirma que la imagen corresponda a la falla reportada antes de enviarla al equipo técnico.
+            </p>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={modalMode === 'confirm'}
+        onClose={() => {
+          if (!saving) {
+            setModalMode('none');
+            setReturnToConfirm(false);
+          }
+        }}
+        title="Confirmar envío de reporte"
+        maxWidth="max-w-lg"
+        footer={
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setModalMode('none');
+                setReturnToConfirm(false);
+              }}
+              className="w-full sm:w-auto min-h-11 px-4 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] disabled:opacity-50 text-[var(--text-primary)] text-[length:var(--type-label)] font-medium cursor-pointer touch-manipulation"
+            >
+              Volver y corregir
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={confirmAndSend}
+              className="w-full sm:w-auto min-h-11 px-5 rounded-[var(--radius-control)] bg-[var(--accent-bg)] text-[var(--accent-fg)] hover:opacity-90 disabled:opacity-50 text-[length:var(--type-label)] font-medium cursor-pointer inline-flex items-center justify-center gap-1.5 touch-manipulation"
+            >
+              <Check className="w-4 h-4" aria-hidden="true" />
+              {saving ? 'Enviando…' : 'Confirmar y enviar'}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-[length:var(--type-body)] text-[var(--text-secondary)]">
+            Verifica los datos del ticket antes de enviarlo. ¿Estás seguro de que deseas proceder?
+          </p>
+
+          <div className="report-group report-summary apple-table-frame">
+            <div className="report-summary-row">
+              <span>Solicitante</span>
+              <span className="font-medium break-words">{name.trim()}</span>
+            </div>
+            <div className="report-summary-row">
+              <span>Incidente</span>
+              <span className="font-medium break-words">{resolvedSubmitTitle()}</span>
+            </div>
+            {otrosSelected && description.trim() && description.trim() !== resolvedSubmitTitle() && (
+              <div className="report-summary-row">
+                <span>Detalle</span>
+                <span className="break-words">{description.trim()}</span>
+              </div>
+            )}
+            <div className="report-summary-row">
+              <span>Tipo</span>
+              <span>{CATEGORY_LABELS[category] ?? category}</span>
+            </div>
+            <div className="report-summary-row">
+              <span>Urgencia</span>
+              <span>
+                {URGENCY_META[urgency].label} ({URGENCY_META[urgency].hint})
+              </span>
+            </div>
+            <div className="report-summary-row items-center">
+              <span>Evidencia</span>
+              {file && filePreview ? (
+                <button
+                  type="button"
+                  onClick={() => openPreviewModal(true)}
+                  className="inline-flex items-center gap-2 min-h-11 px-2 -mr-2 rounded-[var(--radius-control)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] cursor-pointer touch-manipulation"
+                >
+                  <img
+                    src={filePreview}
+                    alt=""
+                    className="w-8 h-8 rounded object-cover border border-[var(--border-hairline)] shrink-0"
+                  />
+                  <span className="truncate max-w-[150px] sm:max-w-[200px]">{file.name}</span>
+                  <ZoomIn className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                </button>
+              ) : (
+                <span className="text-[var(--text-muted)]">Sin captura adjunta</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </Modal>
 
       {toast && (
         <div

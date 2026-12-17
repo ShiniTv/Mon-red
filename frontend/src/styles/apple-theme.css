@@ -301,6 +301,10 @@ kbd {
   }
 
   .phone-topbar-action {
+    background-color: transparent;
+  }
+
+  .phone-topbar-action::before {
     background-color: color-mix(in srgb, var(--bg-hover) 70%, transparent);
   }
 }

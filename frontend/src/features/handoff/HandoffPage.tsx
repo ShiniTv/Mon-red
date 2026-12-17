@@ -221,19 +221,34 @@ export function HandoffPage({
                 {s.notes}
               </p>
             ) : null}
-            <div className="border-t border-[var(--border-hairline)] pt-2 space-y-1.5 text-[length:var(--type-caption)] text-[var(--text-secondary)]">
-              <p className="inline-flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                Sin dueño: <span className="font-mono-num font-semibold">{s.unassigned_open}</span>
-              </p>
-              <p className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                SLA en 30 min: <span className="font-mono-num font-semibold">{s.sla_at_risk}</span>
-              </p>
-              <p className="inline-flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-warn-fg)]" />
-                Abiertos: <span className="font-mono-num font-semibold">{s.open_incidents}</span>
-              </p>
+            <div className="border-t border-[var(--border-hairline)] pt-2.5 flex flex-col gap-2 text-[length:var(--type-caption)] text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Users className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                  <span className="truncate">Sin dueño</span>
+                </span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)] tabular-nums shrink-0">
+                  {s.unassigned_open}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                  <span className="truncate">SLA en 30 min</span>
+                </span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)] tabular-nums shrink-0">
+                  {s.sla_at_risk}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--status-warn-fg)] shrink-0" />
+                  <span className="truncate">Abiertos</span>
+                </span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)] tabular-nums shrink-0">
+                  {s.open_incidents}
+                </span>
+              </div>
             </div>
           </PanelShell>
         </WorkbenchRail>

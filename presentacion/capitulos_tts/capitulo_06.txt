@@ -1,9 +1,0 @@
-Más allá de saber si un equipo responde, una red corporativa cambia todos los días. Por eso MON-RED integra un módulo de auditoría y descubrimiento de red.
-
-Puedes lanzar escaneos bajo demanda o programarlos de forma periódica sobre tus subredes o rangos IP, con un tope máximo de direcciones por escaneo para no saturar el tráfico interno.
-
-Cada escaneo guarda una fotografía de los equipos y puertos activos, y la compara contra la captura anterior. Si aparece un equipo no autorizado, cambia la dirección física de una tarjeta de red o se abre un puerto inesperado, el sistema genera un hallazgo de seguridad y puede validar políticas de subredes o fabricantes permitidos.
-
-A esto se suma un receptor integrado de registros de eventos por red. Escucha mensajes de routers, firewalls o servidores, los filtra por orígenes permitidos y dispara alertas según reglas configuradas.
-
-Finalmente, cuando hace falta intervenir un equipo, el técnico cuenta con diagnóstico directo desde el navegador, incluyendo pruebas de ruta, DNS y comparación con vecinos. También lanza sesiones remotas hacia acceso nativo, SSH, TeamViewer, AnyDesk o RustDesk, registrando siempre el motivo.

@@ -1,9 +1,0 @@
-El corazón del monitoreo vive en el inventario de equipos. Aquí puedes registrar servidores, routers, switches, firewalls, antenas, sistemas de energía ininterrumpida, cámaras, impresoras fiscales o puntos de venta. Incluso puedes importar lotes completos desde archivos CSV o usar plantillas predefinidas.
-
-Cada equipo se evalúa con múltiples métodos de prueba. Sondeos de ping en ráfaga para medir latencia, variación y pérdida de paquetes. Verificación de puertos clave, peticiones web con validación de certificados digitales y consultas periódicas por protocolo de red.
-
-Al abrir la ficha de un dispositivo, ves su historial de latencia en el tiempo, sus servicios asociados y los días que faltan para que venza un certificado de seguridad.
-
-Si el equipo usa monitoreo avanzado por agente o protocolo SNMP versión dos o tres, también muestra procesador, memoria, disco, nivel de tóner, temperatura o batería. Incluso el tráfico y los errores por cada puerto de red.
-
-Pero lo más útil está en la vista de topología. Allí defines qué equipo depende de otro. Si cae el enlace principal de internet, MON-RED entiende quién es el padre y evita falsas alarmas en cascada.

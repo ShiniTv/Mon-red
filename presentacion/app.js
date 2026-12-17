@@ -1,1017 +1,945 @@
 (() => {
   'use strict';
 
-  /* ─── Datos reales auditados desde ShiniTv/Mon-red ─── */
-
-  const SLIDE_META = [
-    { index: 0, title: 'Portada de Impacto', chapters: [1], desc: 'Propuesta de valor, triple audiencia y métricas reales del código.' },
-    { index: 1, title: 'Problema y Visión Global', chapters: [1, 2], desc: 'Silos operativos vs. paridad Red ↔ Tickets en 4 superficies.' },
-    { index: 2, title: 'Mapa Interactivo de Módulos', chapters: [3, 4, 5, 6], desc: '14 módulos reales con entradas, salidas, permisos y conexiones.' },
-    { index: 3, title: 'Flujos Operativos E2E', chapters: [3, 4, 5, 6, 8], desc: 'Recorrido animado paso a paso de los 4 procesos principales.' },
-    { index: 4, title: 'Arquitectura Técnica SVG', chapters: [7], desc: 'Diagrama clicable por capas: UI, Axum, Tokio, PostgreSQL y Agente.' },
-    { index: 5, title: 'Seguridad, WORM y Stack', chapters: [7, 8], desc: 'Bitácora SHA-256, AES-256-GCM, Argon2, SSRF y stack verificado.' },
-    { index: 6, title: 'Plan de Video y Tomas Reales', chapters: [8], desc: '8 capítulos (11:15), corte ejecutivo (3:30) y runbook T01–T14.' }
+  /* ─── Índice maestro de láminas ─── */
+  const SLIDE_INFO = [
+    { title: 'Bienvenida Oficial', tag: 'LÁMINA 01 · PORTADA', desc: 'Lanzamiento oficial en Grupo de Empresas SAN JUAN, C.A.' },
+    { title: 'Identidad B.U.H.O', tag: 'LÁMINA 02 · ACRÓNIMO', desc: 'Significado de B.U.H.O, logo de Tecnología y motor MON-RED 2.0.' },
+    { title: 'Qué es y Finalidad', tag: 'LÁMINA 03 · PROPÓSITO', desc: 'Problema que resuelve, soberanía on-premise y beneficios.' },
+    { title: 'Stack Tecnológico', tag: 'LÁMINA 04 · INGENIERÍA', desc: 'Rust, PostgreSQL 16, React 19 y seguridad criptográfica.' },
+    { title: 'Mapa de Módulos', tag: 'LÁMINA 05 · ECOSISTEMA', desc: 'Los 4 pilares integrados de Tickets, Red, Incidentes y Auditoría.' },
+    { title: 'Secuencia de Arranque (24s)', tag: 'LÁMINA 06 · ARRANQUE', desc: 'Pantalla cinematográfica de inicialización del sistema B.U.H.O.' },
+    { title: 'Arranque y Centro de Mando', tag: 'LÁMINA 07 · SISTEMA REAL', desc: 'Setup inicial, perfil Empresa, Overview, NOC y /control.' },
+    { title: 'Portal de Tickets (/report)', tag: 'LÁMINA 08 · FOCO PRINCIPAL', desc: 'Cómo reporta fallas cualquier colaborador en 15 segundos con PIN.' },
+    { title: 'Mesa de Servicio TI', tag: 'LÁMINA 09 · FOCO PRINCIPAL', desc: 'Cola SLA, clasificación de fallas, evidencias WebP y agenda.' },
+    { title: 'Red, Incidentes y Turnos', tag: 'LÁMINA 10 · OPERACIÓN', desc: 'Runbooks, topología anti-tormentas, entrega de turno y alertas P1–P4.' },
+    { title: 'Auditoría, Escáner y RBAC', tag: 'LÁMINA 11 · CONTROL', desc: 'Bitácora WORM SHA-256, reporte ejecutivo, escáner y permisos.' },
+    { title: 'Paso a Demostración en Vivo', tag: 'LÁMINA 12 · EN DIRECTO', desc: 'Transición directa al servidor real para configurar desde cero.' }
   ];
 
-  const MODULES = [
+  /* ─── Datos de láminas con capturas reales y modales por apartado ─── */
+  const SCREEN_SLIDES = [
+    /* Slide 7 (index 6): Arranque, Empresa y Centro de Mando */
     {
-      id: 'overview',
-      name: 'Inicio (Overview)',
-      domain: 'red',
-      route: '/app/overview',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'exec ops',
-      users: 'Admin, Técnico, Auditor',
-      brief: 'Responde en <2 s si la red está sana o qué cola requiere atención.',
-      does: 'Consolida anillo de salud, equipos por estado, incidentes abiertos, tickets pendientes y sparklines de tendencia.',
-      inputs: ['GET /api/overview', 'Stream SSE /api/events', 'Estado de check_results y incidents'],
-      outputs: ['Vista ejecutiva inmediata', 'Accesos rápidos a DeviceDrawer e IncidentDrawer'],
-      connects: ['NOC', 'Equipos', 'Incidentes', 'Tickets']
-    },
-    {
-      id: 'noc',
-      name: 'NOC & Widget / TV',
-      domain: 'red',
-      route: '/app/noc · /widget',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops exec',
-      users: 'Operadores NOC, Monitores TV',
-      brief: 'Wallboard de vigilancia continua y vista compacta para monitor secundario.',
-      does: 'Muestra tarjetas de equipos críticos, latencia tabular en tiempo real y modo pantalla completa (/widget?fs=1).',
-      inputs: ['GET /api/overview', 'SSE /api/events'],
-      outputs: ['Tablero de sala de operaciones', 'Alertas visuales y sonoras opcionales'],
-      connects: ['Inicio', 'Incidentes', 'Equipos']
-    },
-    {
-      id: 'devices',
-      name: 'Equipos, Sondas y SNMP',
-      domain: 'red',
-      route: '/app/devices',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops tech',
-      users: 'Admin, Técnico, Auditor (lectura)',
-      brief: 'Inventario de 15 tipos de equipo con monitoreo multi-protocolo y acceso remoto.',
-      does: 'Sondea ICMP en ráfaga, TCP, HTTP/HTTPS (con vencimiento TLS), SNMP v2c/v3 (interfaces, tóner, UPS, MikroTik) y métricas del agente. Soporta importación CSV y diagnóstico directo.',
-      inputs: ['CSV / Formulario / Plantillas', 'Sondas Tokio Semaphore (32)', 'SNMP v2c/v3 & Agente mra_…'],
-      outputs: ['check_results', 'daily_uptime_stats', 'device_metrics', 'device_interfaces'],
-      connects: ['Topología', 'Incidentes', 'Agente', 'Conocimiento']
-    },
-    {
-      id: 'topology',
-      name: 'Topología Padre-Hijo',
-      domain: 'red',
-      route: '/app/topology',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops tech',
-      users: 'Admin, Técnico, Auditor',
-      brief: 'Jerarquía de dependencias de red para suprimir falsas alarmas en cascada.',
-      does: 'Relaciona cada dispositivo con parent_device_id; si el padre cae, los hijos dependientes marcan unreachable y agrupan alertas bajo root_incident_id.',
-      inputs: ['GET /api/topology', 'devices.parent_device_id'],
-      outputs: ['Árbol visual de dependencias', 'Supresión automática de alertas hijas'],
-      connects: ['Equipos', 'Incidentes']
-    },
-    {
-      id: 'scanner',
-      name: 'Escáner y Auditoría de Red',
-      domain: 'red',
-      route: '/app/scanner',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops tech',
-      users: 'Admin, Técnico, Auditor (lectura)',
-      brief: 'Descubrimiento CIDR (hasta /22, máx. 1024 IPs) y diff de seguridad.',
-      does: 'Escanea bajo demanda o por cron, guarda scan_snapshots y compara con el anterior para detectar rogue_host, mac_change, port_drift e ip_conflict contra network_policies.',
-      inputs: ['CIDR o rango IP-IP (≤1024 IPs)', 'scan_schedules', 'network_policies'],
-      outputs: ['scan_snapshots', 'network_findings', 'Alertas P3 de seguridad'],
-      connects: ['Equipos', 'Notificaciones']
-    },
-    {
-      id: 'syslog',
-      name: 'Receptor Syslog UDP',
-      domain: 'red',
-      route: '/app/syslog',
-      status: 'Configurable',
-      statusClass: 'warn',
-      audience: 'tech ops',
-      users: 'Admin, Técnico, Auditor',
-      brief: 'Escucha UDP (puerto 5140/514) para eventos de MikroTik, Cisco y Windows.',
-      does: 'Parsea prioridad/facility/severity, filtra por allowed_sources (IP/CIDR) y evalúa reglas regex en syslog_rules para disparar incidentes o notificaciones.',
-      inputs: ['Paquetes UDP :5140', 'syslog.allowed_sources', 'syslog_rules (regex)'],
-      outputs: ['syslog_events', 'Alertas syslog_alert'],
-      connects: ['Equipos', 'Notificaciones']
-    },
-    {
-      id: 'incidents',
-      name: 'Incidentes, SLA y Runbooks',
-      domain: 'incidents',
-      route: '/app/incidents',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops exec',
-      users: 'Admin, Técnico, Auditor (lectura)',
-      brief: 'Ciclo de vida de incidentes con tiempos objetivo SLA y listas de verificación.',
-      does: 'Gestiona estados open → acknowledged → resolved, asignaciones, checklists interactivos (RunbooksPanel), artículos de conocimiento y exportación individual.',
-      inputs: ['Fallos de monitor/SNMP/Syslog/Scanner', 'sla targets', 'runbooks'],
-      outputs: ['incidents', 'incident_runbook_checks', 'Reportes de disponibilidad'],
-      connects: ['Topología', 'Notificaciones', 'Entrega de Turno', 'Conocimiento']
-    },
-    {
-      id: 'notifications',
-      name: 'Notificaciones y Políticas P1–P4',
-      domain: 'incidents',
-      route: '/app/notifications',
-      status: 'Configurable',
-      statusClass: 'warn',
-      audience: 'ops tech',
-      users: 'Admin, Técnico',
-      brief: 'Enrutamiento inteligente multicanal con reintentos y ventanas de silencio.',
-      does: 'Evalúa políticas P1 (activa por defecto) y P2–P4 (opcionales), aplica plantillas {{var}}, respeta maintenance_windows y encola entregas en alert_deliveries (hasta 4 intentos).',
-      inputs: ['Telegram / SMTP / Webhook / WhatsApp WebJS', 'alert_policies', 'maintenance_windows'],
-      outputs: ['alert_deliveries (sent/failed)', 'Reportes programados diarios/semanales'],
-      connects: ['Incidentes', 'Tickets', 'Escáner']
-    },
-    {
-      id: 'handoff',
-      name: 'Entrega de Turno (Handoff)',
-      domain: 'incidents',
-      route: '/app/handoff',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops exec',
-      users: 'Admin, Técnico, Auditor',
-      brief: 'Resumen operativo para cambio de guardia sin perder contexto.',
-      does: 'Consolida guardias activas (duty_shifts), incidentes abiertos o recientes y tickets pendientes o con SLA próximo a vencer.',
-      inputs: ['GET /api/handoff', 'duty_shifts', 'incidents & service_records'],
-      outputs: ['Tablero de relevo de turno'],
-      connects: ['Incidentes', 'Tickets']
-    },
-    {
-      id: 'tickets',
-      name: 'Mesa de Servicio y Tickets',
-      domain: 'tickets',
-      route: '/app/tickets · /app/services',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops exec',
-      users: 'Admin, Técnico, Auditor (lectura)',
-      brief: 'Helpdesk completo: cola por SLA, agenda, comentarios y evidencias WebP.',
-      does: 'Administra solicitudes (hardware, red, impresora, cámara, facturación, caja, software, otro), citas programadas y adjuntos comprimidos a WebP con hash SHA-256.',
-      inputs: ['Creación interna o desde /report', 'service_sla targets', 'Imágenes antes/durante/después'],
-      outputs: ['service_records', 'service_media (WebP + thumb)', 'Reportes ejecutivos XLSX/HTML'],
-      connects: ['Portal Público', 'Equipos', 'Notificaciones']
-    },
-    {
-      id: 'portal',
-      name: 'Portal Público con PIN',
-      domain: 'tickets',
-      route: '/report',
-      status: 'Configurable',
-      statusClass: 'warn',
-      audience: 'exec ops',
-      users: 'Empleados (sin cuenta staff)',
-      brief: 'Ventanilla simple para empleados protegida por PIN Argon2 y rate limit.',
-      does: 'Permite reportar fallas rápidas por departamento y ubicación; limita a 20 envíos/hora por IP y escala automáticamente a critical si se superan umbrales por IP/MAC.',
-      inputs: ['POST /api/public/tickets', 'PIN Argon2', 'IP/MAC cliente'],
-      outputs: ['Ticket directo en /app/tickets', 'Aviso opcional P4'],
-      connects: ['Mesa de Servicio', 'Notificaciones']
-    },
-    {
-      id: 'knowledge',
-      name: 'Base de Conocimiento',
-      domain: 'tickets',
-      route: '/app/knowledge',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'ops tech',
-      users: 'Admin, Técnico, Auditor',
-      brief: 'Guías internas vinculadas por equipo, tipo de dispositivo o fabricante.',
-      does: 'Muestra artículos sugeridos automáticamente dentro de DeviceDrawer e IncidentDrawer para acelerar diagnósticos repetitivos.',
-      inputs: ['knowledge_articles', 'Filtros device_id / device_type / vendor'],
-      outputs: ['Asistencia contextual en incidentes y fichas'],
-      connects: ['Equipos', 'Incidentes']
-    },
-    {
-      id: 'audit',
-      name: 'Bitácora WORM y Reportes',
-      domain: 'security',
-      route: '/app/audit',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'exec tech',
-      users: 'Admin, Auditor, Técnico (consulta)',
-      brief: 'Registro inmutable con cadena SHA-256 y exportaciones gerenciales.',
-      does: 'Registra diffs before/after en PostgreSQL bloqueado contra UPDATE/DELETE por triggers; verifica integridad de la cadena y exporta XLSX, HTML y CSV.',
-      inputs: ['Eventos de auth, red, tickets, roles y sistema'],
-      outputs: ['Verificación SHA-256 OK/FAIL', 'executive.xlsx / executive.html / CSV'],
-      connects: ['Configuración', 'Acceso Remoto', 'Tickets']
-    },
-    {
-      id: 'settings',
-      name: 'Configuración, RBAC y Control Local',
-      domain: 'security',
-      route: '/app/settings · /control',
-      status: 'Activo',
-      statusClass: 'ok',
-      audience: 'tech exec',
-      users: 'Admin (y localhost en /control)',
-      brief: 'Roles editables (31 permisos), Empresa, MFA, respaldos cifrados y autostart.',
-      does: 'Gestiona usuarios, roles + overrides grant/deny, perfil Empresa, TOTP MFA, política de sesión única, backups cifrados MRB1, poda de disco y control loopback (/control).',
-      inputs: ['roles / user_permission_overrides', 'mon-red.toml', 'PeerIp loopback'],
-      outputs: ['Control de acceso efectivo', 'Respaldos .pg.dump.enc'],
-      connects: ['Bitácora WORM', 'Agente', 'Todos los módulos']
-    }
-  ];
-
-  const FLOWS = [
-    {
-      id: 'outage',
-      tab: 'Caída + Topología',
-      title: 'Caída de enlace → Correlación padre-hijo → Runbook y Cierre',
-      subtitle: 'Cómo MON-RED evita tormentas de alertas cuando falla un nodo troncal.',
-      steps: [
+      kicker: 'RECORRIDO DEL SISTEMA · PARTE 1 DE 5',
+      title: 'Inicialización segura, identidad corporativa y Centro de Mando',
+      focusTag: null,
+      tabs: [
         {
-          title: '1. Sonda detecta fallo',
-          actor: 'Motor Tokio (cada 5 s)',
-          desc: 'La ráfaga ICMP/TCP sobre el Gateway supera el umbral fail_threshold configurado.',
-          tech: 'monitor/mod.rs → check_results INSERT + consecutive_failures',
-          audience: 'tech ops'
+          id: 'overview',
+          label: 'Centro de Mando (Overview)',
+          url: 'http://127.0.0.1:8440/app/overview',
+          img: 'assets/screens/06b_overview_dark.png',
+          apartados: [
+            {
+              x: 8, y: 8,
+              title: 'Selector Dual: Redes / Tickets',
+              route: 'Barra lateral · Entornos',
+              what: 'Conmutador principal que divide la interfaz en dos espacios de trabajo: Infraestructura de Red y Mesa de Servicio (Tickets).',
+              how: 'Con un clic cambia todas las opciones del menú lateral según el rol y permisos del operador, manteniendo el mismo estándar visual.',
+              why: 'Permite que el personal de soporte de tickets trabaje enfocado sin distraerse con menús técnicos de routers o syslog.'
+            },
+            {
+              x: 34, y: 20,
+              title: 'Anillo de Salud de Flota (< 2 s)',
+              route: 'GET /api/overview',
+              what: 'Indicador visual inmediato del estado global de equipos, disponibilidad, incidentes activos y hallazgos abiertos.',
+              how: 'Se actualiza en vivo mediante Server-Sent Events (/api/events) cada vez que una sonda o agente reporta un cambio.',
+              why: 'Cualquier gerente o técnico sabe en menos de dos segundos si la operación de la empresa está estable o requiere intervención.'
+            },
+            {
+              x: 11, y: 13,
+              title: 'Paleta Rápida de Comandos (Ctrl+K)',
+              route: 'Atajo global · cmdk',
+              what: 'Buscador universal integrado para saltar a cualquier pantalla o localizar un equipo específico sin navegar por menús.',
+              how: 'Basta presionar Ctrl+K y escribir parte del nombre, IP o sección para abrir la ficha al instante.',
+              why: 'Ahorra minutos valiosos durante emergencias operativas tanto en escritorio como en tablets o teléfonos.'
+            },
+            {
+              x: 78, y: 58,
+              title: 'Panel de Incidentes Activos en Vivo',
+              route: '/app/incidents',
+              what: 'Columna lateral que prioriza las caídas reales de infraestructura que requieren atención inmediata.',
+              how: 'Muestra severidad, tiempo transcurrido y enlace directo al detalle para asignar responsable o ejecutar diagnóstico.',
+              why: 'Evita que una falla crítica en un servidor o enlace pase inadvertida mientras el equipo atiende otras tareas.'
+            }
+          ]
         },
         {
-          title: '2. Correlación Topológica',
-          actor: 'Árbol parent_device_id',
-          desc: 'Los switches y APs hijos cuyo padre está offline pasan a estado unreachable sin abrir 30 incidentes paralelos.',
-          tech: 'incidents.root_incident_id + suppressed_children_count++',
-          audience: 'ops exec'
+          id: 'setup',
+          label: 'Setup Inicial (Solo Localhost)',
+          url: 'http://127.0.0.1:8440/',
+          img: 'assets/screens/01_setup_empty.png',
+          apartados: [
+            {
+              x: 50, y: 31,
+              title: 'Inicialización Restringida al Servidor Local',
+              route: 'POST /api/auth/setup (PeerIp loopback)',
+              what: 'Pantalla de primer arranque para crear la cuenta del administrador principal cuando la base de datos está vacía.',
+              how: 'El servidor verifica la IP TCP real (PeerIp) y bloquea el registro inicial si alguien intenta hacerlo desde otro equipo de la red.',
+              why: 'Garantiza que nadie externo tome control de B.U.H.O durante su primera puesta en marcha en Grupo San Juan.'
+            },
+            {
+              x: 50, y: 78,
+              title: 'Política de Contraseñas y Registro WORM',
+              route: 'Argon2 + audit_logs (system.setup)',
+              what: 'Validación mínima de 8 caracteres cifrada con Argon2 y creación inmediata del primer sello en la bitácora inmutable.',
+              how: 'Al pulsar Inicializar MON-RED se crea la cookie de sesión HttpOnly y queda trazado el origen de la instalación.',
+              why: 'Establece trazabilidad y cumplimiento desde el minuto cero de operación.'
+            }
+          ]
         },
         {
-          title: '3. Política P1 y Alerta',
-          actor: 'Worker alert_deliveries',
-          desc: 'Si no hay ventana de mantenimiento activa, P1 envía aviso único a Telegram, Email o puente WhatsApp.',
-          tech: 'alert_policies (P1) → cola con máx. 4 reintentos',
-          audience: 'exec ops'
+          id: 'company',
+          label: 'Identidad B.U.H.O (Empresa)',
+          url: 'http://127.0.0.1:8440/app/settings (Empresa)',
+          img: 'assets/screens/05_settings_company.png',
+          apartados: [
+            {
+              x: 72, y: 31,
+              title: 'Nombre del Sistema: B.U.H.O',
+              route: 'PUT /api/company · product_name',
+              what: 'Campo configurable donde el Departamento de Tecnología define el nombre visible del sistema en barra lateral, login y reportes.',
+              how: 'Al escribir B.U.H.O y los datos de Grupo de Empresas SAN JUAN, C.A., toda la interfaz adopta nuestra identidad institucional.',
+              why: 'Separa el motor técnico subyacente (MON-RED) de la marca interna cercana y reconocible por los colaboradores.'
+            },
+            {
+              x: 52, y: 40,
+              title: 'Logos Corporativo y del Sistema',
+              route: 'POST /api/company/logo & system-logo',
+              what: 'Permite cargar el emblema de Grupo San Juan para portadas e informes y el búho de Tecnología para el panel.',
+              how: 'Se almacenan de forma local en data/media y aparecen automáticamente en reportes ejecutivos XLSX y HTML/PDF.',
+              why: 'Cada informe entregado a gerencia lleva membrete oficial, RIF/NIT y pie institucional verificable.'
+            }
+          ]
         },
         {
-          title: '4. Runbook y Diagnóstico',
-          actor: 'Técnico en IncidentDrawer',
-          desc: 'El operador sigue los pasos del runbook, lanza ping/traceroute y consulta artículos vinculados.',
-          tech: 'POST /api/incidents/{id}/steps + POST /api/devices/{id}/diagnose',
-          audience: 'ops'
-        },
-        {
-          title: '5. Recuperación y WORM',
-          actor: 'Cierre + Bitácora SHA-256',
-          desc: 'Al volver el enlace se registra recovery, nota de resolución y sello criptográfico en audit_logs.',
-          tech: 'SSE broadcast → UI en vivo + entry_hash encadenado',
-          audience: 'exec tech'
+          id: 'control',
+          label: 'Consola Local (/control)',
+          url: 'http://127.0.0.1:8440/control',
+          img: 'assets/screens/28_local_control.png',
+          apartados: [
+            {
+              x: 50, y: 29,
+              title: 'Estado del Servidor y Migraciones v4/v4',
+              route: 'GET /api/local/status (solo 127.0.0.1)',
+              what: 'Utilidad exclusiva del equipo servidor para comprobar salud de PostgreSQL, esquema al día y URL activa.',
+              how: 'Solo responde a conexiones locales del propio servidor; cualquier petición remota en la LAN es rechazada.',
+              why: 'Simplifica el mantenimiento técnico sin tener que memorizar comandos ni abrir consolas negras.'
+            },
+            {
+              x: 50, y: 78,
+              title: 'Inicio Automático y Apagado Seguro',
+              route: 'POST /api/local/autostart & shutdown',
+              what: 'Botones para registrar el arranque con Windows, podar respaldos antiguos y detener el servidor ordenadamente.',
+              how: 'Cierra conexiones abiertas a PostgreSQL y motores Tokio de forma limpia evitando corrupción de sesiones.',
+              why: 'Asegura continuidad operativa 24/7 ante reinicios programados o cortes eléctricos.'
+            }
+          ]
         }
       ]
     },
+
+    /* Slide 8 (index 7): PARÉNTESIS PRINCIPAL 1 — PORTAL /report */
     {
-      id: 'ticket',
-      tab: 'Portal /report + SLA',
-      title: 'Empleado reporta con PIN → Cola Tickets + SLA → Evidencia WebP',
-      subtitle: 'Flujo completo de mesa de servicio sin fricción para el personal.',
-      steps: [
+      kicker: 'PARÉNTESIS PRINCIPAL · USO PARA TODO EL PERSONAL DE GRUPO SAN JUAN',
+      title: 'Portal de Reportes (/report): cómo pide soporte cualquier colaborador',
+      focusTag: 'FOCO PRINCIPAL · PORTAL DE TICKETS',
+      tabs: [
         {
-          title: '1. Acceso a /report',
-          actor: 'Empleado (sin usuario)',
-          desc: 'Abre la URL interna, elige falla rápida (ej. facturadora), departamento e ingresa el PIN numérico.',
-          tech: 'GET /api/public/report-config + verificación Argon2',
-          audience: 'exec ops'
+          id: 'report_form',
+          label: 'Formulario de Reporte (/report)',
+          url: 'http://IP-SERVIDOR:8440/report',
+          img: 'assets/screens/18_public_report_filled.png',
+          apartados: [
+            {
+              x: 56, y: 25,
+              title: 'Identificación Simple y PIN de Acceso',
+              route: 'Portal /report · Validación con PIN Argon2',
+              what: 'El trabajador solo escribe su nombre y el código PIN interno de la empresa, sin crear cuentas ni recordar contraseñas.',
+              how: 'El servidor valida el PIN contra el hash Argon2 configurado por TI y registra la IP de origen para trazabilidad.',
+              why: 'Elimina barreras de adopción: cualquier persona en caja, almacén, ventas o administración puede reportar en segundos.'
+            },
+            {
+              x: 24, y: 36,
+              title: 'Botones de Falla Rápida (Un Clic)',
+              route: 'Portal /report · Plantillas de falla frecuente',
+              what: 'Opciones predefinidas para los problemas reales del día a día: facturadora, red/Wi-Fi, PC lenta, sistema de ventas, impresora o facturación.',
+              how: 'Al pulsar una tarjeta se preselecciona automáticamente la categoría y la urgencia sugerida para acelerar la carga.',
+              why: 'Estandariza cómo llegan las solicitudes a TI y permite medir qué falla se repite más en la empresa.'
+            },
+            {
+              x: 68, y: 66,
+              title: 'Adjuntar Captura o Foto del Problema',
+              route: 'Portal /report · Evidencia WebP optimizada',
+              what: 'Permite tomar una foto desde el teléfono o subir una captura de pantalla del error antes de enviar el ticket.',
+              how: 'El backend procesa la imagen, la convierte a WebP liviano y genera miniatura automáticamente.',
+              why: 'Una foto evita llamadas largas explicando mensajes de error: el técnico ve exactamente qué ocurrió.'
+            },
+            {
+              x: 63, y: 74,
+              title: 'Urgencia y Compromiso SLA Visible',
+              route: 'Normal < 2h · Alta < 45m · Crítica < 15m',
+              what: 'Selector claro de prioridad con el tiempo objetivo de respuesta visible en pantalla para alinear expectativas.',
+              how: 'Además, si llegan múltiples reportes críticos desde la misma IP o MAC en pocas horas, el sistema los detecta y escala.',
+              why: 'Da transparencia al usuario y protege la operación cuando una falla impacta áreas críticas como facturación o caja.'
+            },
+            {
+              x: 64, y: 81,
+              title: 'Envío Protegido Anti-Abuso',
+              route: 'Portal /report · Límite 20 envíos/hora por IP',
+              what: 'Botón final de envío con protección persistente en base de datos contra envíos masivos o duplicados accidentales.',
+              how: 'Crea el ticket en PostgreSQL, calcula su fecha límite SLA y notifica en tiempo real al tablero de TI.',
+              why: 'Garantiza orden en la cola de soporte incluso en momentos de alta demanda.'
+            }
+          ]
         },
         {
-          title: '2. Protección y Escalado',
-          actor: 'Backend public_report.rs',
-          desc: 'Aplica límite de 20 envíos/hora por IP y escala automáticamente a critical si hay reportes repetidos por IP/MAC.',
-          tech: 'login_rate_limits (pubreport:{ip}) + app_settings límites',
-          audience: 'tech'
-        },
-        {
-          title: '3. Cola y Temporizador SLA',
-          actor: 'Técnico en /app/tickets',
-          desc: 'El ticket entra en vivo al tablero ordenado por prioridad y fecha límite sla_due_at.',
-          tech: 'service_records INSERT + cálculo sla::service_minutes_for',
-          audience: 'ops'
-        },
-        {
-          title: '4. Evidencia WebP',
-          actor: 'Técnico en campo / escritorio',
-          desc: 'Sube fotos antes/durante/después; el servidor redimensiona, comprime a WebP y guarda SHA-256.',
-          tech: 'POST /api/service-records/{id}/media (image + webp crates)',
-          audience: 'ops tech'
-        },
-        {
-          title: '5. Cierre y Reporte Gerencial',
-          actor: 'Directivos / Auditoría',
-          desc: 'El historial alimenta indicadores de reincidencia y se exporta a XLSX o HTML corporativo.',
-          tech: 'GET /api/reports/executive.xlsx | .html',
-          audience: 'exec'
+          id: 'report_sent',
+          label: 'Confirmación y Número de Ticket',
+          url: 'http://IP-SERVIDOR:8440/report (Enviado)',
+          img: 'assets/screens/19_public_report_sent.png',
+          apartados: [
+            {
+              x: 38, y: 47,
+              title: 'Código Único de Seguimiento (#Ticket)',
+              route: 'UUID corto trazable + botón copiar',
+              what: 'Comprobante inmediato con el número de ticket asignado, solicitante, tipo de falla y urgencia registrada.',
+              how: 'El usuario puede copiar el código con un clic como respaldo de su solicitud.',
+              why: 'Da certeza inmediata al colaborador de que su caso ya entró formalmente a la Bitácora (B) de B.U.H.O.'
+            },
+            {
+              x: 50, y: 63,
+              title: 'Ingreso Instantáneo a Mesa de Servicio',
+              route: 'SSE Broadcast → /app/tickets',
+              what: 'Resumen verificado de la solicitud ya almacenada en PostgreSQL y visible al instante en la pantalla del equipo técnico.',
+              how: 'No requiere recargar el navegador ni esperar correos intermedios.',
+              why: 'Reduce el tiempo entre que ocurre la falla y el técnico toma acción.'
+            }
+          ]
         }
       ]
     },
+
+    /* Slide 9 (index 8): PARÉNTESIS PRINCIPAL 2 — MESA DE SERVICIO TI */
     {
-      id: 'scanner',
-      tab: 'Escáner + Diff',
-      title: 'Escaneo CIDR /22 → Snapshot Diff → Hallazgos de Seguridad',
-      subtitle: 'Detección continua de intrusos, cambios de MAC y puertos abiertos inesperados.',
-      steps: [
+      kicker: 'PARÉNTESIS PRINCIPAL · OPERACIÓN DIARIA DE SOPORTE Y TICKETS',
+      title: 'Mesa de Servicio B.U.H.O: cómo gestiona, atiende y resuelve TI',
+      focusTag: 'FOCO PRINCIPAL · GESTIÓN DE TICKETS',
+      tabs: [
         {
-          title: '1. Expansión Segura',
-          actor: 'scanner/mod.rs',
-          desc: 'Expande CIDR (máx. /22) o rango IP-IP con tope estricto de 1024 direcciones para proteger la LAN.',
-          tech: 'expand_scan_target() → cap MAX_HOSTS = 1024',
-          audience: 'tech'
+          id: 'tickets_dash',
+          label: 'Dashboard de Tickets (/app/tickets)',
+          url: 'http://127.0.0.1:8440/app/tickets',
+          img: 'assets/screens/20_tickets_dashboard.png',
+          apartados: [
+            {
+              x: 31, y: 16,
+              title: 'Anillo SLA y Estado de la Cola',
+              route: 'service_records · sla_due_at',
+              what: 'Muestra el porcentaje de cumplimiento SLA y el resumen de tickets abiertos, en progreso, vencidos y programados.',
+              how: 'Calcula en tiempo real si algún ticket está próximo a vencer su tiempo objetivo según prioridad.',
+              why: 'Permite a supervisión y TI priorizar antes de que un caso supere el tiempo comprometido.'
+            },
+            {
+              x: 55, y: 29,
+              title: 'Métricas de Flujo (Abiertos vs. Vencidos)',
+              route: 'SignalStrip · Tendencia operativa',
+              what: 'Tres tarjetas visuales que reflejan la evolución de tickets abiertos, en atención y vencimientos SLA.',
+              how: 'Actualiza los contadores en vivo conforme los técnicos toman, trabajan o cierran casos.',
+              why: 'Muestra con claridad la carga real del Departamento de Tecnología en cada jornada.'
+            },
+            {
+              x: 42, y: 50,
+              title: 'Cola Activa con Origen y Prioridad',
+              route: 'Portal público · Categoría · SLA',
+              what: 'Lista accionable donde aparece cada caso (por ejemplo el reporte recién enviado desde /report) con su badge de origen y SLA.',
+              how: 'Incluye pestañas rápidas para filtrar Todos, Míos, Sin asignar o con SLA vencido.',
+              why: 'Ningún ticket queda huérfano: todo el equipo ve quién atiende qué caso.'
+            },
+            {
+              x: 82, y: 50,
+              title: 'Panel "Qué Ocurrió" (Reincidencias)',
+              route: 'GET /api/service-records/issue-summary',
+              what: 'Agrupador lateral que cuenta automáticamente cuántas fallas hay por cada tipo (facturadora, red, PC, sistema, etc.).',
+              how: 'Al hacer clic sobre una categoría filtra de inmediato todos los casos relacionados.',
+              why: 'Ayuda a detectar problemas crónicos en un departamento o equipo para resolver la causa raíz definitiva.'
+            }
+          ]
         },
         {
-          title: '2. Descubrimiento Paralelo',
-          actor: 'Sondas ICMP + TCP + MAC',
-          desc: 'Detecta hosts vivos, puertos clave, banners y fabricante OUI asociado a la dirección física.',
-          tech: 'Semaphore concurrente → DiscoveredHost[]',
-          audience: 'tech ops'
-        },
-        {
-          title: '3. Captura de Snapshot',
-          actor: 'Tabla scan_snapshots',
-          desc: 'Almacena la foto completa de hosts y puertos activos con duración y conteo de cambios.',
-          tech: 'POST /api/scanner/scan → scan_snapshots INSERT',
-          audience: 'ops'
-        },
-        {
-          title: '4. Comparación Diff',
-          actor: 'Snapshot actual vs. previo',
-          desc: 'Contrasta contra inventario y políticas permitidas detectando rogue_host, mac_change o port_drift.',
-          tech: 'GET /api/scanner/snapshots/{id}/diff + network_policies',
-          audience: 'ops tech'
-        },
-        {
-          title: '5. Hallazgo y Alerta P3',
-          actor: 'Tabla network_findings',
-          desc: 'Crea hallazgo abierto (open/acknowledged/resolved/ignored) y notifica si P3 está habilitada.',
-          tech: 'PATCH /api/findings/{id} + audit_logs',
-          audience: 'exec ops'
+          id: 'services_queue',
+          label: 'Atención, Agenda y Evidencias (/app/services)',
+          url: 'http://127.0.0.1:8440/app/services',
+          img: 'assets/screens/21_services_evidence.png',
+          apartados: [
+            {
+              x: 45, y: 31,
+              title: 'Filtros, Agenda de Citas y Mantenimiento',
+              route: 'Filtros: categoría, prioridad, estado, fechas',
+              what: 'Barra completa para buscar por solicitante o área, filtrar por fechas o revisar citas programadas y próximos 7 días.',
+              how: 'Permite planificar mantenimientos preventivos sin mezclarlos con urgencias del día.',
+              why: 'Ordena tanto el soporte correctivo inmediato como las jornadas programadas en oficinas o sucursales.'
+            },
+            {
+              x: 46, y: 51,
+              title: 'Evidencia WebP (Antes / Durante / Después)',
+              route: 'service_media · SHA-256 + miniatura',
+              what: 'Cada ticket conserva comentarios técnicos y fotografías comprimidas en WebP con su etiqueta de etapa y hash de integridad.',
+              how: 'El técnico sube la imagen desde PC o móvil; el sistema reduce el peso automáticamente conservando nitidez.',
+              why: 'Construye el Historial (H) visual de cada reparación para futuras consultas y respaldo ante gerencia.'
+            },
+            {
+              x: 89, y: 50,
+              title: 'Ciclo Operativo en Un Clic',
+              route: 'Programado → Abierto → En progreso → Cerrado',
+              what: 'Botones directos para iniciar atención, programar cita o registrar nuevos servicios internos vinculados a un equipo.',
+              how: 'Cada transición de estado actualiza el reloj SLA y registra actor, fecha y hora en auditoría.',
+              why: 'Documenta con exactitud cuánto tomó atender y cerrar cada solicitud.'
+            }
+          ]
         }
       ]
     },
+
+    /* Slide 10 (index 9): RED, INCIDENTES, RUNBOOKS Y TURNOS */
     {
-      id: 'agent',
-      tab: 'Agente Rust',
-      title: 'Agente mon-red-agent → Métricas → Comando Remoto Allowlisted',
-      subtitle: 'Telemetría interna segura y acciones acotadas en servidores Windows/Linux.',
-      steps: [
+      kicker: 'RECORRIDO DEL SISTEMA · PARTE 4 DE 5',
+      title: 'Vigilancia de Red, Incidentes con Runbooks, Turnos y Alertas',
+      focusTag: null,
+      tabs: [
         {
-          title: '1. Token mra_… Protegido',
-          actor: 'Admin genera token',
-          desc: 'El token se guarda solo como hash SHA-256, caduca por defecto a los 90 días y se fija a la primera IP.',
-          tech: 'POST /api/devices/{id}/agent-token → bind_client_ip',
-          audience: 'tech'
+          id: 'incidents',
+          label: 'Incidentes y Runbooks',
+          url: 'http://127.0.0.1:8440/app/incidents',
+          img: 'assets/screens/15_incident_drawer_runbook.png',
+          apartados: [
+            {
+              x: 74, y: 10,
+              title: 'Clasificación, Estado y Plazo SLA',
+              route: 'incidents · root_incident_id',
+              what: 'Cabecera del incidente que indica criticidad, tipo de evento (ej. DEVICE_DOWN) y minutos restantes del SLA.',
+              how: 'Si un enlace padre cae, los equipos dependientes quedan suprimidos bajo el incidente raíz evitando avalanchas de avisos.',
+              why: 'Enfoca al equipo técnico directamente en la causa real del problema.'
+            },
+            {
+              x: 76, y: 31,
+              title: 'Motor de Causa Probable y Vecinos',
+              route: 'POST /api/devices/{id}/diagnose',
+              what: 'Analiza pérdida de paquetes y topología para sugerir el diagnóstico más probable y comparar con equipos vecinos.',
+              how: 'Con un clic en compare-neighbors comprueba si los equipos del mismo switch también fallan o si es un daño aislado.',
+              why: 'Reduce drásticamente el tiempo de diagnóstico técnico.'
+            },
+            {
+              x: 75, y: 78,
+              title: 'Diagnóstico en Vivo y Acceso Remoto',
+              route: 'Ping · Traceroute · DNS · TCP · SSH/RDP',
+              what: 'Botones integrados para ejecutar pruebas de red en el acto o abrir sesión remota auditada al equipo.',
+              how: 'Cada lanzamiento remoto (RDP, SSH, AnyDesk, RustDesk, TeamViewer) exige motivo y queda registrado en bitácora.',
+              why: 'Centraliza las herramientas del técnico en una sola ventana con control de seguridad.'
+            },
+            {
+              x: 75, y: 95,
+              title: 'Runbooks y Conocimiento Útil',
+              route: 'POST /api/incidents/{id}/steps',
+              what: 'Procedimientos paso a paso con casillas de verificación y artículos de ayuda vinculados al tipo de dispositivo.',
+              how: 'El operador marca cada paso validado antes de resolver, garantizando que no se omita ninguna revisión.',
+              why: 'Estandariza la calidad de atención sin importar qué técnico esté de guardia.'
+            }
+          ]
         },
         {
-          title: '2. Push de Telemetría',
-          actor: 'mon-red-agent.exe (sysinfo)',
-          desc: 'Envía CPU, RAM, discos por volumen, uptime y estado de servicios vigilados cada 10–600 s.',
-          tech: 'POST /api/agent/telemetry (Bearer mra_…)',
-          audience: 'ops tech'
+          id: 'devices_modal',
+          label: 'Registro de Equipos',
+          url: 'http://127.0.0.1:8440/app/devices',
+          img: 'assets/screens/10_device_create_modal.png',
+          apartados: [
+            {
+              x: 48, y: 29,
+              title: 'Plantillas e Inventario Detallado',
+              route: 'POST /api/devices · 15 tipos de activo',
+              what: 'Registro de servidores, routers, switches, UPS, impresoras fiscales, cajas POS, cámaras y estaciones con código de activo y sede.',
+              how: 'Admite carga unitaria con plantillas preconfiguradas o importación masiva mediante archivo CSV.',
+              why: 'Mantiene un inventario vivo y actualizado de todo el parque tecnológico de Grupo San Juan.'
+            },
+            {
+              x: 39, y: 49,
+              title: 'Nodo Padre (Topología Anti-Tormentas)',
+              route: 'parent_device_id · /app/topology',
+              what: 'Define qué equipo depende de otro en la red (por ejemplo, cajas o impresoras conectadas a un switch o router principal).',
+              how: 'El árbol topológico identifica dependencias y silencia alertas secundarias cuando cae el nodo superior.',
+              why: 'Evita recibir treinta notificaciones falsas por un único corte de fibra o energía.'
+            },
+            {
+              x: 48, y: 88,
+              title: 'Sondas Multi-Protocolo y Agente Rust',
+              route: 'ICMP · TCP · HTTP/TLS · SNMP · mon-red-agent',
+              what: 'Configuración flexible por equipo: ping en ráfaga, puertos TCP, certificados SSL, SNMP v2c/v3 y agente interno.',
+              how: 'El agente ligero envía CPU, memoria, discos y estado de servicios Windows/Linux con token mra_… fijado por IP.',
+              why: 'Adapta la profundidad de vigilancia según la criticidad de cada activo.'
+            }
+          ]
         },
         {
-          title: '3. Evaluación de Umbrales',
-          actor: 'metric_thresholds',
-          desc: 'Compara contra umbrales warn/crit (global o por equipo) y abre incidente si se exceden.',
-          tech: 'evaluate_metric_thresholds() → device_metrics INSERT',
-          audience: 'ops'
+          id: 'handoff',
+          label: 'Pase de Turno (Handoff)',
+          url: 'http://127.0.0.1:8440/app/handoff',
+          img: 'assets/screens/16_handoff.png',
+          apartados: [
+            {
+              x: 36, y: 17,
+              title: 'Resumen Automático de Guardia',
+              route: 'GET /api/handoff · duty_shifts',
+              what: 'Vista diseñada para el relevo entre turnos: muestra incidentes abiertos, críticos, riesgos SLA y personal de guardia.',
+              how: 'Se genera automáticamente combinando turnos programados, incidentes sin cerrar y cola de tickets.',
+              why: 'Evita que casos urgentes queden olvidados cuando cambia el personal técnico.'
+            }
+          ]
         },
         {
-          title: '4. Orden Remota Acotada',
-          actor: 'Técnico en panel',
-          desc: 'Solicita solo comandos de lista blanca (system_info, flush_dns, service_restart) con motivo obligatorio.',
-          tech: 'POST /api/devices/{id}/remote-commands → remote_command_jobs',
-          audience: 'tech ops'
+          id: 'alerts',
+          label: 'Alertas P1–P4 y Canales',
+          url: 'http://127.0.0.1:8440/app/notifications',
+          img: 'assets/screens/17_notifications.png',
+          apartados: [
+            {
+              x: 89, y: 4,
+              title: 'Canales, Plantillas y Historial de Envíos',
+              route: 'Telegram · Email SMTP · WhatsApp · Webhook',
+              what: 'Gestión de canales cifrados con AES-256-GCM, plantillas editables {{var}} y bitácora de reintentos (hasta 4 intentos).',
+              how: 'Incluye soporte para puente local de WhatsApp con espaciado anti-bloqueo y envío de pruebas.',
+              why: 'Asegura que las alertas lleguen por el canal correcto sin perder mensajes ante fallas temporales.'
+            },
+            {
+              x: 42, y: 48,
+              title: 'Políticas Escalonadas P1 a P4',
+              route: 'alert_policies (P1 activa por defecto)',
+              what: 'Filtro inteligente en 4 niveles: P1 (Crítico de negocio), P2 (Alto operativo), P3 (Seguridad) y P4 (Mesa/Mantenimiento).',
+              how: 'Por defecto solo P1 notifica de forma inmediata para proteger la atención del equipo y evitar fatiga de alertas.',
+              why: 'El teléfono suena únicamente cuando hay un impacto real en la continuidad operativa.'
+            }
+          ]
+        }
+      ]
+    },
+
+    /* Slide 11 (index 10): AUDITORÍA WORM, ESCÁNER, REPORTES Y RBAC */
+    {
+      kicker: 'RECORRIDO DEL SISTEMA · PARTE 5 DE 5',
+      title: 'Auditoría WORM SHA-256, Reportes Ejecutivos, Escáner y RBAC',
+      focusTag: null,
+      tabs: [
+        {
+          id: 'audit_worm',
+          label: 'Bitácora WORM SHA-256',
+          url: 'http://127.0.0.1:8440/app/audit',
+          img: 'assets/screens/24_audit_worm.png',
+          apartados: [
+            {
+              x: 91, y: 28,
+              title: 'Verificación Criptográfica de Integridad',
+              route: 'GET /api/audit-logs/verify',
+              what: 'Botón que recorre toda la bitácora recalculando cada huella SHA-256 en cadena (prev_hash → entry_hash).',
+              how: 'Además, PostgreSQL tiene triggers (audit_logs_forbid_update/delete) que impiden borrar o alterar registros.',
+              why: 'Garantía absoluta ante auditorías internas o gerencia: la historia registrada en B.U.H.O es inmutable.'
+            },
+            {
+              x: 56, y: 55,
+              title: 'Trazabilidad Completa con IP y Detalle',
+              route: 'audit_logs (WORM)',
+              what: 'Cada login, creación de usuario, cambio de rol, ticket público, evidencia subida o escaneo queda sellado con usuario, IP y hora.',
+              how: 'Permite filtrar por actor, acción, equipo o mostrar únicamente sesiones remotas lanzadas.',
+              why: 'Materializa la H (Historial) y B (Bitácora) con rigor forense.'
+            }
+          ]
         },
         {
-          title: '5. Ejecución y Reporte',
-          actor: 'Agente → Servidor',
-          desc: 'El agente ejecuta sin shell arbitrario, devuelve stdout y exit_code, y queda auditado.',
-          tech: 'POST /api/agent/jobs/{id}/complete + audit_logs',
-          audience: 'tech exec'
+          id: 'exec_report',
+          label: 'Reporte Ejecutivo SLA',
+          url: 'http://127.0.0.1:8440/app/audit (Reporte SLA)',
+          img: 'assets/screens/25_audit_report.png',
+          apartados: [
+            {
+              x: 88, y: 4,
+              title: 'Exportación Excel (.xlsx), PDF/HTML y CSV',
+              route: '/api/reports/executive.xlsx & .html',
+              what: 'Genera informes gerenciales listos para entregar en directorio con marca Grupo San Juan y métricas de 7, 30 o 90 días.',
+              how: 'También admite envíos automáticos diarios o semanales programados hacia canales configurados.',
+              why: 'Convierte el trabajo técnico diario en indicadores claros para la toma de decisiones ejecutivas.'
+            },
+            {
+              x: 56, y: 42,
+              title: 'Disponibilidad, MTTR y Hallazgos',
+              route: 'GET /api/reports/executive',
+              what: 'Consolida equipos online/offline, porcentaje de SLA, tiempo medio de reparación (MTTR) y hallazgos de seguridad abiertos.',
+              how: 'Calcula estadísticas reales desde daily_uptime_stats, incidents y network_findings.',
+              why: 'Permite evaluar objetivamente la estabilidad tecnológica de la empresa mes a mes.'
+            }
+          ]
+        },
+        {
+          id: 'scanner',
+          label: 'Escáner de Red y Hallazgos',
+          url: 'http://127.0.0.1:8440/app/scanner',
+          img: 'assets/screens/22_scanner.png',
+          apartados: [
+            {
+              x: 48, y: 48,
+              title: 'Detección de Intrusos y Cambios (Diff)',
+              route: 'POST /api/scanner/scan · máx. /22 (1024 IPs)',
+              what: 'Escanea subredes locales y compara capturas (snapshots) para detectar equipos no autorizados, cambios de MAC o puertos nuevos.',
+              how: 'Aplica tope estricto de 1024 direcciones por destino para no saturar la red corporativa y genera network_findings.',
+              why: 'Protege la red interna de dispositivos desconocidos o exposiciones accidentales de servicios.'
+            },
+            {
+              x: 88, y: 46,
+              title: 'Gestión de Hallazgos y Syslog UDP',
+              route: 'PATCH /api/findings/{id} · Syslog :5140',
+              what: 'Permite reconocer, resolver o ignorar hallazgos, complementado por el receptor Syslog UDP para routers y servidores.',
+              how: 'Las reglas regex en Syslog detectan caídas de enlace, intentos de login fallidos o discos llenos.',
+              why: 'Suma seguridad preventiva activa sobre toda la red de Grupo San Juan.'
+            }
+          ]
+        },
+        {
+          id: 'rbac',
+          label: 'Roles, 31 Permisos y MFA',
+          url: 'http://127.0.0.1:8440/app/settings (Roles)',
+          img: 'assets/screens/26_roles_rbac.png',
+          apartados: [
+            {
+              x: 38, y: 36,
+              title: 'Roles Base y Roles Personalizados',
+              route: 'Administrador · Técnico · Auditor · Reportero',
+              what: 'Cuatro roles de sistema protegidos más capacidad de crear nuevos roles a medida según el organigrama.',
+              how: 'Incluye bloqueo de seguridad para impedir dejar el sistema sin administradores activos.',
+              why: 'Cada colaborador accede únicamente a lo que necesita para su función.'
+            },
+            {
+              x: 68, y: 52,
+              title: 'Matriz de 31 Permisos y MFA TOTP',
+              route: 'user_permission_overrides + TOTP / LDAP',
+              what: 'Control granular por acción (ver, operar, remoto, escanear, tickets, auditoría) más excepciones grant/deny por usuario y MFA 2FA.',
+              how: 'Puede exigir autenticación de dos factores (TOTP) por rol o validar claves contra directorio LDAP corporativo.',
+              why: 'Mantiene el equilibrio perfecto entre facilidad de uso para empleados y control estricto en cuentas privilegiadas.'
+            }
+          ]
         }
       ]
     }
   ];
 
-  const ARCH_LAYERS = {
-    ui: {
-      title: '1. Capa UI Web Embebida (rust-embed)',
-      badge: 'frontend/src/ → frontend/dist',
-      summary: 'La interfaz React 19 + TypeScript se compila con Vite 6 y viaja incrustada dentro de mon-red.exe mediante rust-embed. No requiere servidor web externo.',
-      bullets: [
-        '14 secciones en /app/* conmutables entre entorno Red y entorno Tickets.',
-        '3 superficies dedicadas: /report (portal PIN), /widget (TV/compacto) y /control (loopback).',
-        'Actualización en tiempo real por EventSource (/api/events) y paleta rápida Ctrl+K (cmdk).',
-        'Diseño Linear Operate + Apple HIG (apple-theme.css) adaptado a escritorio y móvil (<768px).'
-      ]
-    },
-    api: {
-      title: '2. Capa API HTTP & Seguridad (Axum 0.8 + Tower)',
-      badge: 'backend/src/api/mod.rs · 114 rutas',
-      summary: 'Router Axum con compresión gzip, CORS restringido a localhost por defecto, límite multipart ≥12 MiB y middleware de cabeceras de seguridad.',
-      bullets: [
-        'Auth Argon2 + cookies HttpOnly/SameSite=Lax + MFA TOTP obligatorio configurable por rol.',
-        'Bind LDAP/LDAPS simple opcional y bloqueo persistente ante fuerza bruta (login_rate_limits).',
-        'RBAC con 4 roles base + roles editables + 31 permisos + excepciones grant/deny por usuario.',
-        'SSRF Guard (ssrf.rs) y verificación de PeerIp TCP real para rutas administrativas locales.'
-      ]
-    },
-    engines: {
-      title: '3. Motores Asíncronos en Segundo Plano (Tokio)',
-      badge: 'monitor · snmp · scanner · syslog · alerts',
-      summary: 'Seis trabajadores concurrentes en Tokio ejecutan la vigilancia y automatización continua sin bloquear las peticiones de usuario.',
-      bullets: [
-        'Monitor: tick 5 s, semáforo de 32 sondas paralelas (ICMP ráfaga, TCP, HTTP/TLS, agente stale).',
-        'SNMP v2c/v3: sondeo USM (MD5/SHA-1/SHA-256 + DES/AES) para interfaces, tóner, UPS y temperatura.',
-        'Escáner CIDR (/22 máx. 1024 IPs) + Syslog UDP (:5140) con regex + reportes programados.',
-        'Cola persistente alert_deliveries con políticas P1–P4, plantillas {{var}} y reintentos.'
-      ]
-    },
-    db: {
-      title: '4. Persistencia PostgreSQL 16 + Cifrado en Reposo',
-      badge: 'migrations_pg/ · 40 tablas · SecretBox',
-      summary: 'Base PostgreSQL 16+ gestionada con SQLx y 4 migraciones explícitas, acompañada de almacenamiento local cifrado en data/.',
-      bullets: [
-        'Bitácora WORM (audit_logs): triggers impiden UPDATE/DELETE y encadenan cada fila con SHA-256.',
-        'SecretBox (AES-256-GCM): cifra secretos en JSON (enc:v1:) y respaldos pg_dump (MRB1) con mon-red.key.',
-        'Evidencias fotográficas (service_media): conversión a WebP, miniatura y huella SHA-256.',
-        'Preflight automático en cada arranque (--preflight) con reporte en data/preflight-last.json.'
-      ]
-    },
-    integrations: {
-      title: '5. Agente Remoto & Integraciones Externas',
-      badge: 'agent/ · integrations/whatsapp-webjs/',
-      summary: 'Ecosistema conectado sin depender de servicios SaaS propietarios.',
-      bullets: [
-        'mon-red-agent.exe: binario Rust ligero con telemetría push y 3 comandos allowlisted.',
-        'Puente WhatsApp local (Node + whatsapp-web.js en 127.0.0.1:3001) con cola, gap 4 s y rate limit.',
-        'Canales nativos hacia Telegram Bot API, Email SMTP (lettre TLS) y Webhooks JSON.',
-        'Lanzador auditado de acceso remoto: RDP (.rdp descargable), SSH, TeamViewer, AnyDesk y RustDesk.'
-      ]
-    }
-  };
-
-  const CHAPTERS = [
-    {
-      num: 1,
-      time: '00:00 – 01:10',
-      title: 'Gancho y Problema: Redes y Tickets en Silos',
-      words: 152,
-      source: 'HTML Slides 1–2 + Flash /app/overview',
-      exec: true,
-      clips: 'T01, T02',
-      vo: 'En muchas empresas ocurre siempre lo mismo. La red se vigila con una herramienta, y las fallas del personal llegan por otro lado. A veces por mensajes sueltos, llamadas urgentes o planillas que nadie actualiza.\n\nCuando algo falla, el equipo técnico pierde minutos valiosos buscando qué ocurrió primero. Y la gerencia tampoco tiene una vista clara de cuánto tardan en resolverse los problemas.\n\nPara resolver esa brecha existe MON-RED.\n\nMON-RED es una plataforma interna de monitoreo de red, gestión de incidentes y mesa de servicio. Todo funciona dentro de un mismo sistema, instalado en tu propio servidor y sin depender de suscripciones en la nube.\n\nEl punto clave es su equilibrio. Vigila routers, servidores, impresoras o cámaras en tiempo real. Pero al mismo tiempo atiende los reportes diarios de los empleados con la misma prioridad operativa.\n\nUna sola pantalla, un solo historial, evidencia real y control total dentro de tu red privada.'
-    },
-    {
-      num: 2,
-      time: '01:10 – 02:25',
-      title: 'Visión Global y Primer Contacto (Inicio + NOC)',
-      words: 163,
-      source: 'Sistema Real (/app/overview, /app/noc, /widget)',
-      exec: true,
-      clips: 'T02, T03',
-      vo: 'Al entrar a MON-RED, la pantalla de inicio responde una pregunta en menos de dos segundos. La red está sana, o hay una cola que requiere atención inmediata.\n\nEn la parte superior ves el anillo de salud general junto a los indicadores clave. Equipos activos, degradados, fuera de línea, incidentes abiertos y tickets pendientes.\n\nDebajo aparecen las gráficas de tendencia rápida. Muestran latencia, disponibilidad y carga reciente sin llenar la vista de ruido visual. Todo está pensado para leerse rápido, tanto en escritorio como en teléfono desde el terreno.\n\nSi trabajas en una sala de operaciones o tienes un monitor dedicado, el modo NOC convierte la pantalla en un tablero de vigilancia continua. Y si solo quieres tener el pulso de la red en una esquina, el sistema incluye un modo widget compacto y otro para televisor.\n\nPara moverte rápido, basta con presionar Control más K. Desde esa paleta de comandos puedes saltar a cualquier módulo o buscar un equipo específico al instante.'
-    },
-    {
-      num: 3,
-      time: '02:25 – 03:50',
-      title: 'Inventario, Topología y Monitoreo Multi-protocolo',
-      words: 184,
-      source: 'Sistema Real (/app/devices, Drawer, /app/topology)',
-      exec: false,
-      clips: 'T04, T05, T12',
-      vo: 'El corazón del monitoreo vive en el inventario de equipos. Aquí puedes registrar servidores, routers, switches, firewalls, antenas, sistemas de energía ininterrumpida, cámaras, impresoras fiscales o puntos de venta. Incluso puedes importar lotes completos desde archivos CSV o usar plantillas predefinidas.\n\nCada equipo se evalúa con múltiples métodos de prueba. Sondeos de ping en ráfaga para medir latencia, variación y pérdida de paquetes. Verificación de puertos clave, peticiones web con validación de certificados digitales y consultas periódicas por protocolo de red.\n\nAl abrir la ficha de un dispositivo, ves su historial de latencia en el tiempo, sus servicios asociados y los días que faltan para que venza un certificado de seguridad.\n\nSi el equipo usa monitoreo avanzado por agente o protocolo SNMP versión dos o tres, también muestra procesador, memoria, disco, nivel de tóner, temperatura o batería. Incluso el tráfico y los errores por cada puerto de red.\n\nPero lo más útil está en la vista de topología. Allí defines qué equipo depende de otro. Si cae el enlace principal de internet, MON-RED entiende quién es el padre y evita falsas alarmas en cascada.'
-    },
-    {
-      num: 4,
-      time: '03:50 – 05:10',
-      title: 'Incidentes con SLA, Runbooks y Alertas Inteligentes',
-      words: 171,
-      source: 'Sistema Real (/app/incidents, /handoff, /notifications)',
-      exec: false,
-      clips: 'T06, T07',
-      vo: 'Cuando un equipo falla de verdad, se abre un incidente con nivel de severidad y tiempo objetivo de respuesta.\n\nGracias a la correlación de topología, el sistema agrupa las caídas dependientes bajo un incidente raíz. Así, el técnico atiende la causa real del problema en lugar de perderse entre alertas repetidas.\n\nAl abrir el incidente, el operador no improvisa. Cuenta con guías paso a paso llamadas runbooks, y artículos vinculados de la base de conocimiento, donde marca cada verificación y documenta la nota de cierre.\n\nCuando cambia el turno de guardia, el módulo de entrega de turno resume automáticamente qué incidentes siguen abiertos, qué tickets están vencidos y quién está asignado en ese momento.\n\nLas notificaciones tampoco saturan el teléfono. MON-RED trabaja con políticas por niveles de prioridad. Por defecto solo envía avisos críticos del negocio, y permite habilitar canales hacia Telegram, correo electrónico, webhooks o un puente local de WhatsApp con control de frecuencia y reintentos automáticos.\n\nAdemás, puedes programar ventanas de mantenimiento recurrentes para silenciar alertas durante cambios planificados.'
-    },
-    {
-      num: 5,
-      time: '05:10 – 06:35',
-      title: 'Mesa de Servicio, Portal con PIN y Evidencias',
-      words: 189,
-      source: 'Sistema Real (/report + /app/tickets + /app/services)',
-      exec: true,
-      clips: 'T08, T09 (split-screen)',
-      vo: 'MON-RED le da exactamente el mismo peso a la mesa de ayuda que al monitoreo de red. Desde el selector del menú lateral, el equipo cambia al entorno de tickets en un clic.\n\nAllí vive el tablero de atención diaria, ordenada por prioridad, categoría y tiempo objetivo de respuesta.\n\nPara los empleados de la empresa, el sistema ofrece un portal público de reportes protegido con un código numérico personal. No necesitan recordar usuarios complejos ni ver paneles técnicos de red.\n\nEl usuario entra a la dirección de reportes, elige qué está fallando, indica su departamento y escribe el código de acceso. En segundos el ticket entra directo al tablero del técnico, con límite de envíos por dirección de red y reglas automáticas de escalamiento si se repite una falla crítica.\n\nDurante la atención, el técnico agenda citas, deja comentarios y adjunta fotografías antes, durante y después del trabajo. El sistema las convierte a formato WebP y calcula su huella digital para ahorrar espacio y garantizar integridad.\n\nPara la gerencia, los reportes ejecutivos muestran tiempos de respuesta y fallas frecuentes, listos para exportar a hojas de cálculo o documentos HTML.'
-    },
-    {
-      num: 6,
-      time: '06:35 – 08:00',
-      title: 'Auditoría de Red, Escáner, Syslog y Acceso Remoto',
-      words: 184,
-      source: 'Sistema Real (/app/scanner, /syslog, Diagnóstico/Remoto)',
-      exec: false,
-      clips: 'T10, T11',
-      vo: 'Más allá de saber si un equipo responde, una red corporativa cambia todos los días. Por eso MON-RED integra un módulo de auditoría y descubrimiento de red.\n\nPuedes lanzar escaneos bajo demanda o programarlos de forma periódica sobre tus subredes o rangos IP, con un tope máximo de direcciones por escaneo para no saturar el tráfico interno.\n\nCada escaneo guarda una fotografía de los equipos y puertos activos, y la compara contra la captura anterior. Si aparece un equipo no autorizado, cambia la dirección física de una tarjeta de red o se abre un puerto inesperado, el sistema genera un hallazgo de seguridad y puede validar políticas de subredes o fabricantes permitidos.\n\nA esto se suma un receptor integrado de registros de eventos por red. Escucha mensajes de routers, firewalls o servidores, los filtra por orígenes permitidos y dispara alertas según reglas configuradas.\n\nFinalmente, cuando hace falta intervenir un equipo, el técnico cuenta con diagnóstico directo desde el navegador, incluyendo pruebas de ruta, DNS y comparación con vecinos. También lanza sesiones remotas hacia acceso nativo, SSH, TeamViewer, AnyDesk o RustDesk, registrando siempre el motivo.'
-    },
-    {
-      num: 7,
-      time: '08:00 – 09:40',
-      title: 'Arquitectura Interna, Seguridad WORM y Stack Real',
-      words: 207,
-      source: 'HTML Slides 5–6 + /app/audit + /app/settings',
-      exec: false,
-      clips: 'T12, T13',
-      vo: 'Veamos ahora cómo está construido MON-RED por dentro, pensado para quienes administran la infraestructura y la seguridad.\n\nTodo el servidor corre como un único ejecutable compilado en Rust con el framework web Axum y el motor asíncrono Tokio. La interfaz en React y TypeScript viaja incrustada dentro del mismo binario.\n\nLas actualizaciones de estado se transmiten en tiempo real hacia los navegadores mediante eventos del servidor, sin recargar la página.\n\nToda la información vive en una base de datos PostgreSQL de cuarenta tablas, controlada con migraciones explícitas y verificaciones previas al arranque.\n\nEn seguridad, las contraseñas y códigos de acceso se protegen con Argon2. Las sesiones usan cookies seguras de solo lectura por el navegador, y puedes exigir autenticación de dos factores con códigos temporales o validar usuarios contra un directorio LDAP corporativo. Además, el motor bloquea peticiones hacia direcciones internas de metadatos para evitar abusos de red.\n\nLos secretos sensibles se cifran en disco con algoritmo AES de doscientos cincuenta y seis bits, igual que los respaldos automáticos en caliente.\n\nLos permisos usan roles editables con treinta y un permisos granulares y excepciones por usuario.\n\nY cada acción crítica queda en una bitácora inmutable de solo escritura, encadenada con huella digital SHA-256 verificable desde el panel.'
-    },
-    {
-      num: 8,
-      time: '09:40 – 11:15',
-      title: 'Despliegue On-Premise, Agente y Cierre',
-      words: 184,
-      source: 'Sistema Real (/control) + Terminal + HTML Slide 1/7',
-      exec: true,
-      clips: 'T14',
-      vo: 'Todo este sistema se despliega en tu propia red sin depender de terceros en internet.\n\nEn servidores Windows funciona de forma portable junto a PostgreSQL nativo, ideal para operar veinticuatro horas sin carga extra, o en laboratorio con contenedores. Además incluye un panel de control exclusivo accesible solo desde el servidor local, para verificar la salud previa al arranque, gestionar el inicio automático con Windows o detener el proceso ordenadamente.\n\nPara servidores y estaciones críticas que requieren métricas internas, MON-RED cuenta con un agente ligero también escrito en Rust. Envía uso de procesador, memoria, discos y estado de servicios mediante un token único que puede caducar y vincularse a una sola dirección IP.\n\nDesde el panel central, el técnico incluso puede enviar órdenes puntuales al agente, restringidas estrictamente a consultar información del sistema, limpiar caché de nombres o reiniciar un servicio autorizado, siempre registrando el motivo.\n\nDe esta forma, MON-RED une en un solo lugar la visibilidad de la infraestructura, el orden de la mesa de ayuda y la trazabilidad que exige una operación moderna.\n\nUn sistema rápido, auditable y completamente bajo tu control.'
-    }
-  ];
-
-  const CLIPS = [
-    { id: 'T01', url: 'presentacion/index.html (Slides 1–2, tecla F)', action: 'Slide 1 fija 5 s → Slide 2 → clic en comparativa (14 s)' },
-    { id: 'T02', url: '/app/overview', action: 'Hover anillo de salud + SignalStrip + Ctrl+K buscar equipo (15 s)' },
-    { id: 'T03', url: '/app/noc y /widget?fs=1', action: 'Wallboard quieto 5 s + cambio a widget pantalla completa (10 s)' },
-    { id: 'T04', url: '/app/devices + DeviceDrawer', action: 'Filtro lista → abrir ficha → scroll tendencias, servicios e interfaces (22 s)' },
-    { id: 'T05', url: '/app/topology', action: 'Árbol padre-hijo: hover en Gateway padre y equipo dependiente (10 s)' },
-    { id: 'T06', url: '/app/incidents + /app/handoff', action: 'Abrir IncidentDrawer → marcar 2 pasos Runbook → vista Handoff (20 s)' },
-    { id: 'T07', url: '/app/notifications', action: 'Mostrar canales, políticas P1–P4 y entregas recientes (10 s)' },
-    { id: 'T08', url: '/report (ventana incógnito)', action: 'Elegir falla, departamento, PIN y enviar ticket (18 s)' },
-    { id: 'T09', url: '/app/tickets y /app/services', action: 'Cambiar a entorno Tickets, abrir ticket, subir foto WebP, exportar (24 s)' },
-    { id: 'T10', url: '/app/scanner', action: 'Subred /24, ejecutar escaneo / snapshot diff y hallazgos (16 s)' },
-    { id: 'T11', url: '/app/syslog + DeviceDrawer Remoto', action: 'Reglas Syslog + prueba Ping + selector RDP/SSH/AnyDesk/RustDesk (16 s)' },
-    { id: 'T12', url: 'presentacion/index.html (Slides 3–6, F)', action: 'Clic en módulos, pasos de flujo y 5 capas SVG de arquitectura (38 s)' },
-    { id: 'T13', url: '/app/audit y /app/settings', action: 'Verificar cadena SHA-256 + pestañas Empresa, Roles y Seguridad (16 s)' },
-    { id: 'T14', url: '/control + PowerShell + Slide 1', action: 'Control loopback, .\mon-red.exe --preflight OK y cierre (15 s)' }
-  ];
-
-  /* ─── Estado Global ─── */
+  /* ─── Estado ─── */
   const state = {
     slide: 0,
-    totalSlides: SLIDE_META.length,
-    audience: 'all',
-    moduleFilter: 'all',
-    selectedModuleId: 'overview',
-    flowIndex: 0,
-    flowStep: 0,
-    flowTimer: null,
-    selectedLayer: 'ui',
-    execCutHighlight: false,
-    notesOpen: false,
-    overviewOpen: false,
-    recordingMode: false,
-    timerSeconds: 0,
-    timerInterval: null
+    totalSlides: 12,
+    cleanMode: false,
+    darkMode: false,
+    activeTabs: [0, 0, 0, 0, 0], // tab activo por cada screen-slide (0..4)
+    modalCtx: null, // { screenIdx, tabIdx, apIdx }
+    cinemaFillAnim: null,
+    cinemaTimers: [],
+    cinemaDone: false
   };
 
   /* ─── Referencias DOM ─── */
   const slides = Array.from(document.querySelectorAll('.slide'));
   const slideCounter = document.getElementById('slideCounter');
   const progressFill = document.getElementById('progressFill');
-  const notesDrawer = document.getElementById('notesDrawer');
-  const notesTitle = document.getElementById('notesTitle');
-  const notesBody = document.getElementById('notesBody');
-  const overviewModal = document.getElementById('overviewModal');
-  const overviewGrid = document.getElementById('overviewGrid');
-  const recordToast = document.getElementById('recordToast');
-  const timerDisplay = document.getElementById('timerDisplay');
-  const btnTimerToggle = document.getElementById('btnTimerToggle');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const fsLabel = document.getElementById('fsLabel');
+  const btnTheme = document.getElementById('btnTheme');
+  const themeLabel = document.getElementById('themeLabel');
 
-  /* ─── Navegación de Diapositivas ─── */
+  const apartadoModal = document.getElementById('apartadoModal');
+  const indexModal = document.getElementById('indexModal');
+
+  /* ─── Tema Unificado: Modo Claro / Modo Oscuro [T] ─── */
+  function applyTheme(isDark, persist = true) {
+    state.darkMode = Boolean(isDark);
+    document.documentElement.classList.toggle('dark', state.darkMode);
+    if (themeLabel) {
+      themeLabel.textContent = state.darkMode ? 'Modo claro' : 'Modo oscuro';
+    }
+    if (btnTheme) {
+      btnTheme.setAttribute('aria-pressed', String(state.darkMode));
+    }
+    if (persist) {
+      try {
+        localStorage.setItem('buho-pres-theme', state.darkMode ? 'dark' : 'light');
+      } catch (_) {}
+    }
+  }
+
+  function initTheme() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem('buho-pres-theme');
+    } catch (_) {}
+    applyTheme(saved === 'dark', false);
+  }
+
+  /* ─── Navegación de Láminas ─── */
+  function updateNavHighlight(idx) {
+    document.querySelectorAll('.topbar-center .nav-pill').forEach((btn) => {
+      const jump = Number(btn.dataset.jump);
+      let active = false;
+      if (jump === 0 && idx === 0) active = true;
+      else if (jump === 1 && (idx === 1 || idx === 2)) active = true;
+      else if (jump === 3 && (idx === 3 || idx === 4)) active = true;
+      else if (jump === 5 && (idx === 5 || idx === 6)) active = true;
+      else if (jump === 7 && (idx === 7 || idx === 8)) active = true;
+      else if (jump === 9 && idx >= 9) active = true;
+      btn.classList.toggle('is-active', active);
+    });
+  }
+
   function goToSlide(idx) {
     const clamped = Math.max(0, Math.min(state.totalSlides - 1, idx));
     state.slide = clamped;
     slides.forEach((s, i) => s.classList.toggle('is-active', i === clamped));
-    slideCounter.textContent = `${clamped + 1} / ${state.totalSlides}`;
+    slideCounter.textContent = `${String(clamped + 1).padStart(2, '0')} / ${state.totalSlides}`;
     progressFill.style.width = `${((clamped + 1) / state.totalSlides) * 100}%`;
-    document.getElementById('btnPrevSlide').disabled = clamped === 0;
-    document.getElementById('btnNextSlide').disabled = clamped === state.totalSlides - 1;
-    renderNotes();
-    renderOverviewGrid();
-  }
+    btnPrev.disabled = clamped === 0;
+    btnNext.disabled = clamped === state.totalSlides - 1;
+    updateNavHighlight(clamped);
 
-  /* ─── Audiencia ─── */
-  function setAudience(mode) {
-    state.audience = mode;
-    if (mode === 'all') {
-      document.body.removeAttribute('data-audience-filter');
+    if (clamped === 5) {
+      runCinemaSequence();
     } else {
-      document.body.setAttribute('data-audience-filter', mode);
+      stopCinemaSequence();
     }
-    document.querySelectorAll('.aud-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.audienceBtn === mode);
-    });
   }
 
-  /* ─── Slide 2: Problema vs Solución ─── */
-  document.getElementById('problemToggle').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-problem-mode]');
-    if (!btn) return;
-    const mode = btn.dataset.problemMode;
-    document.getElementById('compareGrid').dataset.mode = mode;
-    document.querySelectorAll('#problemToggle .seg-btn').forEach((b) => {
-      b.classList.toggle('is-active', b === btn);
-    });
+  /* ─── Acrónimos interactivos (Lámina 2) ─── */
+  const acronymStack = document.getElementById('acronymStack');
+  acronymStack.addEventListener('click', (e) => {
+    const card = e.target.closest('.acronym-card');
+    if (!card) return;
+    acronymStack.querySelectorAll('.acronym-card').forEach((c) => c.classList.toggle('is-active', c === card));
   });
 
-  /* ─── Slide 3: Mapa de Módulos ─── */
-  function renderModules() {
-    const grid = document.getElementById('modulesGrid');
-    const visible = MODULES.filter((m) => state.moduleFilter === 'all' || m.domain === state.moduleFilter);
-    if (!visible.some((m) => m.id === state.selectedModuleId) && visible.length) {
-      state.selectedModuleId = visible[0].id;
+  /* ─── Secuencia Cinematográfica de Arranque (Compositor GPU 60fps · ~24s totales) ─── */
+  function stopCinemaSequence() {
+    if (state.cinemaFillAnim) {
+      state.cinemaFillAnim.cancel();
+      state.cinemaFillAnim = null;
+    }
+    while (state.cinemaTimers.length) {
+      clearTimeout(state.cinemaTimers.pop());
+    }
+  }
+
+  function runCinemaSequence() {
+    stopCinemaSequence();
+    const subline = document.getElementById('cinemaSubline');
+    const fill = document.getElementById('cinemaProgressFill');
+    const checks = Array.from(document.querySelectorAll('#bootChecks .boot-check'));
+
+    checks.forEach((c) => c.classList.remove('is-ready'));
+    if (subline) {
+      subline.classList.remove('is-fading');
+      subline.textContent = 'Inicializando entorno operativo…';
     }
 
-    grid.innerHTML = visible
-      .map(
-        (m) => `
-      <button type="button" class="mod-card ${m.id === state.selectedModuleId ? 'is-selected' : ''}" data-mod-id="${m.id}" data-audience="${m.audience}">
-        <div class="mod-top">
-          <span class="mod-name">${m.name}</span>
-          <span class="status-chip ${m.statusClass}">${m.status}</span>
-        </div>
-        <span class="mod-route mono">${m.route}</span>
-        <p class="mod-brief">${m.brief}</p>
-      </button>`
-      )
-      .join('');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fillDuration = reduced ? 1600 : 22000;
+    const totalDuration = reduced ? 2400 : 24000;
+    state.cinemaDone = false;
 
-    const current = MODULES.find((m) => m.id === state.selectedModuleId) || visible[0];
-    if (current) {
-      document.getElementById('moduleInspector').innerHTML = `
-        <div class="insp-head">
+    if (fill) {
+      fill.style.transform = 'scaleX(0)';
+      if (typeof fill.animate === 'function') {
+        state.cinemaFillAnim = fill.animate(
+          [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+          {
+            duration: fillDuration,
+            easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+            fill: 'forwards'
+          }
+        );
+      } else {
+        fill.style.transition = `transform ${fillDuration}ms linear`;
+        requestAnimationFrame(() => {
+          fill.style.transform = 'scaleX(1)';
+        });
+      }
+    }
+
+    function setSublineSmooth(nextText) {
+      if (!subline || subline.textContent === nextText) return;
+      subline.classList.add('is-fading');
+      const tSwap = setTimeout(() => {
+        if (state.slide !== 5) return;
+        subline.textContent = nextText;
+        subline.classList.remove('is-fading');
+      }, 240);
+      state.cinemaTimers.push(tSwap);
+    }
+
+    const k = reduced ? 0.08 : 1;
+    const scheduleStep = (ms, fn) => {
+      state.cinemaTimers.push(
+        setTimeout(() => {
+          if (state.slide === 5) fn();
+        }, Math.round(ms * k))
+      );
+    };
+
+    scheduleStep(3800, () => {
+      checks[0]?.classList.add('is-ready');
+      setSublineSmooth('Verificando núcleo Rust y base de datos PostgreSQL 16…');
+    });
+    scheduleStep(8000, () => {
+      checks[1]?.classList.add('is-ready');
+    });
+    scheduleStep(12200, () => {
+      checks[2]?.classList.add('is-ready');
+      setSublineSmooth('Cargando módulos de B.U.H.O · Bitácora, Usuario, Historial y Operación');
+    });
+    scheduleStep(16400, () => {
+      checks[3]?.classList.add('is-ready');
+    });
+    scheduleStep(20200, () => {
+      setSublineSmooth('Sistema listo · Bitácora, Tickets y Red en línea');
+    });
+
+    state.cinemaTimers.push(
+      setTimeout(() => {
+        state.cinemaDone = true;
+        if (state.slide === 5) goToSlide(6);
+      }, totalDuration)
+    );
+  }
+
+  /* ─── Render de Láminas con Capturas Reales + Hotspots (Láminas 7–11) ─── */
+  function renderScreenSlide(screenIdx) {
+    const slideEl = document.querySelector(`.slide[data-screen-slide="${screenIdx}"]`);
+    const cfg = SCREEN_SLIDES[screenIdx];
+    const tabIdx = state.activeTabs[screenIdx] || 0;
+    const tab = cfg.tabs[tabIdx];
+
+    slideEl.innerHTML = `
+      <div class="tour-shell">
+        <div class="tour-top">
           <div>
-            <span class="section-kicker mono">${current.route}</span>
-            <h3>${current.name}</h3>
+            ${cfg.focusTag ? `<div class="focus-banner">★ ${cfg.focusTag}</div><br/>` : ''}
+            <span class="kicker-red">${cfg.kicker}</span>
+            <h2>${cfg.title}</h2>
           </div>
-          <span class="status-chip ${current.statusClass}">${current.status}</span>
+          <div class="screen-tabs">
+            ${cfg.tabs
+              .map(
+                (t, i) => `<button type="button" class="screen-tab-btn ${i === tabIdx ? 'is-active' : ''}" data-tab-idx="${i}">${t.label}</button>`
+              )
+              .join('')}
+          </div>
         </div>
-        <div class="insp-block">
-          <span class="insp-label">Qué hace (verificado en código)</span>
-          <p>${current.does}</p>
+
+        <div class="tour-workspace">
+          <div class="browser-frame">
+            <div class="browser-bar">
+              <div class="browser-dots"><span></span><span></span><span></span></div>
+              <span class="mono">${tab.url}</span>
+              <span>Sistema Real B.U.H.O</span>
+            </div>
+            <div class="screen-stage">
+              <img src="${tab.img}" alt="${tab.label}" />
+              ${tab.apartados
+                .map(
+                  (ap, i) => `
+                <button type="button" class="hotspot-pin" style="left:${ap.x}%; top:${ap.y}%;" data-ap-idx="${i}" title="${ap.title}">
+                  ${i + 1}
+                </button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <aside class="apartados-rail">
+            <div class="rail-title">Apartados en esta vista (${tab.apartados.length})</div>
+            <p class="rail-hint">Haz clic sobre cualquier número de la pantalla o en la lista para abrir su explicación.</p>
+            ${tab.apartados
+              .map(
+                (ap, i) => `
+              <button type="button" class="apartado-btn" data-ap-idx="${i}">
+                <span class="ap-num">${i + 1}</span>
+                <div class="ap-info">
+                  <strong>${ap.title}</strong>
+                  <span>${ap.route}</span>
+                </div>
+              </button>`
+              )
+              .join('')}
+          </aside>
         </div>
-        <div class="insp-block">
-          <span class="insp-label">Quién lo usa</span>
-          <p>${current.users}</p>
-        </div>
-        <div class="insp-block">
-          <span class="insp-label">Entradas reales</span>
-          <ul>${current.inputs.map((i) => `<li><code>${i}</code></li>`).join('')}</ul>
-        </div>
-        <div class="insp-block">
-          <span class="insp-label">Salidas / Persistencia</span>
-          <ul>${current.outputs.map((o) => `<li><code>${o}</code></li>`).join('')}</ul>
-        </div>
-        <div class="insp-block">
-          <span class="insp-label">Conexiones con otros módulos</span>
-          <div class="conn-chips">${current.connects.map((c) => `<span class="conn-chip">${c}</span>`).join('')}</div>
-        </div>
-      `;
-    }
-  }
-
-  document.getElementById('moduleFilterBar').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-mod-filter]');
-    if (!btn) return;
-    state.moduleFilter = btn.dataset.modFilter;
-    document.querySelectorAll('#moduleFilterBar .pill-btn').forEach((b) => {
-      b.classList.toggle('is-active', b === btn);
-    });
-    renderModules();
-  });
-
-  document.getElementById('modulesGrid').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-mod-id]');
-    if (!card) return;
-    state.selectedModuleId = card.dataset.modId;
-    renderModules();
-  });
-
-  /* ─── Slide 4: Flujos Operativos E2E ─── */
-  function stopFlowPlay() {
-    if (state.flowTimer) {
-      clearInterval(state.flowTimer);
-      state.flowTimer = null;
-      document.getElementById('flowPlay').textContent = 'Reproducir flujo';
-    }
-  }
-
-  function renderFlows() {
-    const tabsEl = document.getElementById('flowTabs');
-    tabsEl.innerHTML = FLOWS.map(
-      (f, i) => `<button type="button" class="pill-btn ${i === state.flowIndex ? 'is-active' : ''}" data-flow-idx="${i}">${f.tab}</button>`
-    ).join('');
-
-    const flow = FLOWS[state.flowIndex];
-    document.getElementById('flowTitle').textContent = flow.title;
-    document.getElementById('flowSubtitle').textContent = flow.subtitle;
-
-    const pipe = document.getElementById('flowPipeline');
-    pipe.innerHTML = flow.steps
-      .map((s, idx) => {
-        const cls = idx === state.flowStep ? 'is-current' : idx < state.flowStep ? 'is-done' : '';
-        return `
-        <button type="button" class="flow-step-card ${cls}" data-step-idx="${idx}" data-audience="${s.audience}">
-          <span class="step-num mono">PASO ${idx + 1}/5</span>
-          <span class="step-title">${s.title.replace(/^\d+\.\s*/, '')}</span>
-          <span class="step-actor">${s.actor}</span>
-        </button>`;
-      })
-      .join('');
-
-    const step = flow.steps[state.flowStep];
-    document.getElementById('flowDetailBox').innerHTML = `
-      <div>
-        <h4>${step.title} — <span class="accent-text">${step.actor}</span></h4>
-        <p>${step.desc}</p>
-      </div>
-      <div>
-        <span class="insp-label">Traza en el código real</span>
-        <p><code>${step.tech}</code></p>
       </div>
     `;
-  }
 
-  document.getElementById('flowTabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-flow-idx]');
-    if (!btn) return;
-    stopFlowPlay();
-    state.flowIndex = Number(btn.dataset.flowIdx);
-    state.flowStep = 0;
-    renderFlows();
-  });
-
-  document.getElementById('flowPipeline').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-step-idx]');
-    if (!card) return;
-    stopFlowPlay();
-    state.flowStep = Number(card.dataset.stepIdx);
-    renderFlows();
-  });
-
-  document.getElementById('flowPrev').addEventListener('click', () => {
-    stopFlowPlay();
-    state.flowStep = Math.max(0, state.flowStep - 1);
-    renderFlows();
-  });
-
-  document.getElementById('flowNext').addEventListener('click', () => {
-    stopFlowPlay();
-    const max = FLOWS[state.flowIndex].steps.length - 1;
-    state.flowStep = Math.min(max, state.flowStep + 1);
-    renderFlows();
-  });
-
-  document.getElementById('flowPlay').addEventListener('click', () => {
-    if (state.flowTimer) {
-      stopFlowPlay();
-      return;
-    }
-    document.getElementById('flowPlay').textContent = 'Pausar flujo';
-    state.flowTimer = setInterval(() => {
-      const max = FLOWS[state.flowIndex].steps.length - 1;
-      state.flowStep = state.flowStep >= max ? 0 : state.flowStep + 1;
-      renderFlows();
-    }, 2200);
-  });
-
-  /* ─── Slide 5: Arquitectura SVG ─── */
-  function renderArchInspector() {
-    const info = ARCH_LAYERS[state.selectedLayer];
-    document.querySelectorAll('.arch-layer').forEach((g) => {
-      g.classList.toggle('is-selected', g.dataset.layer === state.selectedLayer);
+    slideEl.querySelectorAll('.screen-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTabs[screenIdx] = Number(btn.dataset.tabIdx);
+        renderScreenSlide(screenIdx);
+      });
     });
-    document.getElementById('archInspector').innerHTML = `
-      <div>
-        <span class="section-kicker mono">${info.badge}</span>
-        <h3>${info.title}</h3>
-      </div>
-      <p style="margin:0; font-size:13.5px; color:var(--text-secondary)">${info.summary}</p>
-      <div class="insp-block">
-        <span class="insp-label">Detalles verificados en el código</span>
-        <ul>${info.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
-      </div>
-    `;
+
+    slideEl.querySelectorAll('[data-ap-idx]').forEach((el) => {
+      el.addEventListener('click', () => {
+        openApartadoModal(screenIdx, tabIdx, Number(el.dataset.apIdx));
+      });
+    });
   }
 
-  document.getElementById('archSvg').addEventListener('click', (e) => {
-    const layer = e.target.closest('.arch-layer');
-    if (!layer) return;
-    state.selectedLayer = layer.dataset.layer;
-    renderArchInspector();
-  });
-  document.getElementById('archSvg').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      const layer = e.target.closest('.arch-layer');
-      if (!layer) return;
-      e.preventDefault();
-      state.selectedLayer = layer.dataset.layer;
-      renderArchInspector();
-    }
-  });
+  /* ─── Modal Explicativo de Apartado ─── */
+  function openApartadoModal(screenIdx, tabIdx, apIdx) {
+    state.modalCtx = { screenIdx, tabIdx, apIdx };
+    const list = SCREEN_SLIDES[screenIdx].tabs[tabIdx].apartados;
+    const ap = list[apIdx];
 
-  /* ─── Slide 7: Capítulos y Clips ─── */
-  function renderProductionSlide() {
-    const tbody = document.getElementById('chaptersTbody');
-    tbody.innerHTML = CHAPTERS.map((ch) => {
-      const dim = state.execCutHighlight && !ch.exec ? 'is-dimmed' : '';
-      const execRow = state.execCutHighlight && ch.exec ? 'is-exec' : '';
-      return `
-        <tr class="${dim} ${execRow}">
-          <td class="mono"><strong>#${ch.num}</strong></td>
-          <td class="mono">${ch.time}</td>
-          <td>${ch.title}</td>
-          <td class="mono">${ch.words}</td>
-          <td>${ch.source}</td>
-          <td>${ch.exec ? '<span class="status-chip ok">Incluido</span>' : '<span class="status-chip info">Máster</span>'}</td>
-        </tr>`;
-    }).join('');
+    document.getElementById('modalRoute').textContent = ap.route;
+    document.getElementById('modalTitle').textContent = `${apIdx + 1}. ${ap.title}`;
+    document.getElementById('modalWhat').textContent = ap.what;
+    document.getElementById('modalHow').textContent = ap.how;
+    document.getElementById('modalWhy').textContent = ap.why;
+    document.getElementById('modalCount').textContent = `Apartado ${apIdx + 1} de ${list.length}`;
 
-    document.getElementById('clipsList').innerHTML = CLIPS.map(
-      (c) => `
-      <div class="clip-row">
-        <div class="clip-row-top"><span>${c.id}</span><code>${c.url}</code></div>
-        <div style="color:var(--text-secondary)">${c.action}</div>
-      </div>`
-    ).join('');
+    document.getElementById('btnModalPrev').disabled = apIdx === 0;
+    document.getElementById('btnModalNext').disabled = apIdx === list.length - 1;
+
+    apartadoModal.classList.add('is-open');
+    apartadoModal.setAttribute('aria-hidden', 'false');
   }
 
-  document.getElementById('btnToggleExecCut').addEventListener('click', (e) => {
-    state.execCutHighlight = !state.execCutHighlight;
-    e.currentTarget.classList.toggle('primary', state.execCutHighlight);
-    e.currentTarget.textContent = state.execCutHighlight ? 'Mostrar todos (11:15)' : 'Resaltar Corte Ejecutivo (3:30)';
-    renderProductionSlide();
-  });
-
-  /* ─── Panel de Guion y Cronómetro [N / T] ─── */
-  function renderNotes() {
-    const meta = SLIDE_META[state.slide];
-    notesTitle.textContent = `Diapositiva ${meta.index + 1}: ${meta.title}`;
-    const chaps = CHAPTERS.filter((c) => meta.chapters.includes(c.num));
-    notesBody.innerHTML = chaps
-      .map(
-        (ch) => `
-      <article class="vo-card">
-        <div class="vo-card-head">
-          <span>CAPÍTULO ${ch.num} · ${ch.title}</span>
-          <span class="mono">${ch.time} (${ch.words} pal.)</span>
-        </div>
-        <p class="vo-text">${ch.vo}</p>
-        <div class="vo-cues">
-          <strong>Tomas reales:</strong> <code>${ch.clips}</code> · <strong>Visual:</strong> ${ch.source}
-        </div>
-      </article>`
-      )
-      .join('');
+  function closeApartadoModal() {
+    apartadoModal.classList.remove('is-open');
+    apartadoModal.setAttribute('aria-hidden', 'true');
+    state.modalCtx = null;
   }
 
-  function toggleNotes(force) {
-    state.notesOpen = typeof force === 'boolean' ? force : !state.notesOpen;
-    notesDrawer.classList.toggle('is-open', state.notesOpen);
-    notesDrawer.setAttribute('aria-hidden', String(!state.notesOpen));
-  }
-
-  function formatTime(sec) {
-    const m = String(Math.floor(sec / 60)).padStart(2, '0');
-    const s = String(sec % 60).padStart(2, '0');
-    return `${m}:${s}`;
-  }
-
-  btnTimerToggle.addEventListener('click', () => {
-    if (state.timerInterval) {
-      clearInterval(state.timerInterval);
-      state.timerInterval = null;
-      btnTimerToggle.textContent = 'Reanudar';
-    } else {
-      btnTimerToggle.textContent = 'Pausar';
-      state.timerInterval = setInterval(() => {
-        state.timerSeconds += 1;
-        timerDisplay.textContent = formatTime(state.timerSeconds);
-      }, 1000);
-    }
+  document.getElementById('btnCloseModal').addEventListener('click', closeApartadoModal);
+  document.getElementById('apartadoBackdrop').addEventListener('click', closeApartadoModal);
+  document.getElementById('btnModalPrev').addEventListener('click', () => {
+    if (!state.modalCtx) return;
+    const { screenIdx, tabIdx, apIdx } = state.modalCtx;
+    if (apIdx > 0) openApartadoModal(screenIdx, tabIdx, apIdx - 1);
+  });
+  document.getElementById('btnModalNext').addEventListener('click', () => {
+    if (!state.modalCtx) return;
+    const { screenIdx, tabIdx, apIdx } = state.modalCtx;
+    const max = SCREEN_SLIDES[screenIdx].tabs[tabIdx].apartados.length - 1;
+    if (apIdx < max) openApartadoModal(screenIdx, tabIdx, apIdx + 1);
   });
 
-  document.getElementById('btnTimerReset').addEventListener('click', () => {
-    if (state.timerInterval) {
-      clearInterval(state.timerInterval);
-      state.timerInterval = null;
-    }
-    state.timerSeconds = 0;
-    timerDisplay.textContent = '00:00';
-    btnTimerToggle.textContent = 'Iniciar';
-  });
-
-  /* ─── Índice de Diapositivas [O] ─── */
-  function renderOverviewGrid() {
-    overviewGrid.innerHTML = SLIDE_META.map(
-      (s) => `
-      <button type="button" class="ov-card ${s.index === state.slide ? 'is-current' : ''}" data-ov-idx="${s.index}">
-        <span class="section-kicker mono">DIAPOSITIVA ${s.index + 1} · CAP. ${s.chapters.join(', ')}</span>
+  /* ─── Modal Índice de Láminas [O] ─── */
+  function renderIndexGrid() {
+    document.getElementById('indexGrid').innerHTML = SLIDE_INFO.map(
+      (s, i) => `
+      <button type="button" class="idx-item ${i === state.slide ? 'is-current' : ''}" data-idx-go="${i}">
+        <span>${s.tag}</span>
         <strong>${s.title}</strong>
-        <span style="font-size:12px; color:var(--text-secondary)">${s.desc}</span>
+        <span>${s.desc}</span>
       </button>`
     ).join('');
   }
-
-  function toggleOverview(force) {
-    state.overviewOpen = typeof force === 'boolean' ? force : !state.overviewOpen;
-    overviewModal.classList.toggle('is-open', state.overviewOpen);
-    overviewModal.setAttribute('aria-hidden', String(!state.overviewOpen));
+  function toggleIndex(force) {
+    const open = typeof force === 'boolean' ? force : !indexModal.classList.contains('is-open');
+    if (open) renderIndexGrid();
+    indexModal.classList.toggle('is-open', open);
+    indexModal.setAttribute('aria-hidden', String(!open));
   }
-
-  overviewGrid.addEventListener('click', (e) => {
-    const card = e.target.closest('[data-ov-idx]');
-    if (!card) return;
-    goToSlide(Number(card.dataset.ovIdx));
-    toggleOverview(false);
+  document.getElementById('indexGrid').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-idx-go]');
+    if (!item) return;
+    goToSlide(Number(item.dataset.idxGo));
+    toggleIndex(false);
   });
+  document.getElementById('btnIndex').addEventListener('click', () => toggleIndex());
+  document.getElementById('btnCloseIndex').addEventListener('click', () => toggleIndex(false));
+  document.getElementById('indexBackdrop').addEventListener('click', () => toggleIndex(false));
 
-  /* ─── Modo Grabación Limpio [F] ─── */
-  let toastTimeout = null;
-  function toggleRecordingMode(force) {
-    state.recordingMode = typeof force === 'boolean' ? force : !state.recordingMode;
-    document.body.classList.toggle('recording-mode', state.recordingMode);
-    if (state.recordingMode) {
-      toggleOverview(false);
-      toggleNotes(false);
-      recordToast.classList.add('is-visible');
-      clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => recordToast.classList.remove('is-visible'), 2600);
+  /* ─── Pantalla Completa [F] y Modo Limpio [H] ─── */
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
     } else {
-      recordToast.classList.remove('is-visible');
+      document.exitFullscreen?.().catch(() => {});
     }
   }
-
-  /* ─── Eventos UI y Teclado ─── */
-  document.querySelector('.audience-switch').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-audience-btn]');
-    if (btn) setAudience(btn.dataset.audienceBtn);
+  document.addEventListener('fullscreenchange', () => {
+    const active = !!document.fullscreenElement;
+    fsLabel.textContent = active ? 'Salir pantalla completa' : 'Pantalla completa';
   });
 
-  document.getElementById('btnPrevSlide').addEventListener('click', () => goToSlide(state.slide - 1));
-  document.getElementById('btnNextSlide').addEventListener('click', () => goToSlide(state.slide + 1));
-  document.getElementById('btnNotes').addEventListener('click', () => toggleNotes());
-  document.getElementById('btnCloseNotes').addEventListener('click', () => toggleNotes(false));
-  document.getElementById('btnOverview').addEventListener('click', () => toggleOverview());
-  document.getElementById('btnCloseOverview').addEventListener('click', () => toggleOverview(false));
-  document.getElementById('overviewBackdrop').addEventListener('click', () => toggleOverview(false));
-  document.getElementById('btnRecordMode').addEventListener('click', () => toggleRecordingMode());
+  function toggleCleanMode(force) {
+    state.cleanMode = typeof force === 'boolean' ? force : !state.cleanMode;
+    document.body.classList.toggle('clean-mode', state.cleanMode);
+  }
 
-  document.getElementById('btnTheme').addEventListener('click', () => {
-    const isDark = document.documentElement.classList.toggle('dark');
-    document.getElementById('themeLabel').textContent = isDark ? 'Claro' : 'Oscuro';
+  if (btnTheme) {
+    btnTheme.addEventListener('click', () => applyTheme(!state.darkMode));
+  }
+  document.getElementById('btnFullscreen').addEventListener('click', toggleFullscreen);
+  document.getElementById('btnCleanMode').addEventListener('click', () => toggleCleanMode());
+  document.getElementById('btnRestoreChrome').addEventListener('click', () => toggleCleanMode(false));
+
+  /* ─── Controles Globales y Teclado ─── */
+  document.getElementById('btnStartPres').addEventListener('click', () => goToSlide(1));
+  btnPrev.addEventListener('click', () => goToSlide(state.slide - 1));
+  btnNext.addEventListener('click', () => goToSlide(state.slide + 1));
+
+  document.querySelectorAll('.topbar-center .nav-pill').forEach((btn) => {
+    btn.addEventListener('click', () => goToSlide(Number(btn.dataset.jump)));
   });
 
   document.addEventListener('keydown', (e) => {
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const hasApartado = apartadoModal.classList.contains('is-open');
+    const hasIndex = indexModal.classList.contains('is-open');
 
-    if (e.key === 'ArrowRight' || (e.key === ' ' && tag !== 'BUTTON')) {
+    if (e.key === 'Escape') {
+      if (hasApartado) closeApartadoModal();
+      else if (hasIndex) toggleIndex(false);
+      else if (state.cleanMode) toggleCleanMode(false);
+      return;
+    }
+
+    if (hasApartado) {
+      if (e.key === 'ArrowRight') document.getElementById('btnModalNext').click();
+      if (e.key === 'ArrowLeft') document.getElementById('btnModalPrev').click();
+      return;
+    }
+
+    if (hasIndex) return;
+
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && e.target.tagName !== 'BUTTON')) {
       e.preventDefault();
       goToSlide(state.slide + 1);
-    } else if (e.key === 'ArrowLeft') {
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
       e.preventDefault();
       goToSlide(state.slide - 1);
     } else if (e.key === 'Home') {
       goToSlide(0);
     } else if (e.key === 'End') {
       goToSlide(state.totalSlides - 1);
+    } else if (e.key === 't' || e.key === 'T') {
+      e.preventDefault();
+      applyTheme(!state.darkMode);
     } else if (e.key === 'f' || e.key === 'F') {
       e.preventDefault();
-      toggleRecordingMode();
-    } else if (e.key === 'n' || e.key === 'N' || e.key === 't' || e.key === 'T') {
+      toggleFullscreen();
+    } else if (e.key === 'h' || e.key === 'H') {
       e.preventDefault();
-      toggleNotes();
+      toggleCleanMode();
     } else if (e.key === 'o' || e.key === 'O') {
       e.preventDefault();
-      toggleOverview();
-    } else if (e.key === 'Escape') {
-      if (state.overviewOpen) toggleOverview(false);
-      else if (state.notesOpen) toggleNotes(false);
-      else if (state.recordingMode) toggleRecordingMode(false);
-    } else if (/^[1-7]$/.test(e.key)) {
-      goToSlide(Number(e.key) - 1);
+      toggleIndex();
     }
   });
 
   /* ─── Inicialización ─── */
-  renderModules();
-  renderFlows();
-  renderArchInspector();
-  renderProductionSlide();
+  initTheme();
+  for (let i = 0; i < SCREEN_SLIDES.length; i++) {
+    renderScreenSlide(i);
+  }
   goToSlide(0);
 })();

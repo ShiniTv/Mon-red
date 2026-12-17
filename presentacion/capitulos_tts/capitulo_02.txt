@@ -1,9 +1,0 @@
-Al entrar a MON-RED, la pantalla de inicio responde una pregunta en menos de dos segundos. La red está sana, o hay una cola que requiere atención inmediata.
-
-En la parte superior ves el anillo de salud general junto a los indicadores clave. Equipos activos, degradados, fuera de línea, incidentes abiertos y tickets pendientes.
-
-Debajo aparecen las gráficas de tendencia rápida. Muestran latencia, disponibilidad y carga reciente sin llenar la vista de ruido visual. Todo está pensado para leerse rápido, tanto en escritorio como en teléfono desde el terreno.
-
-Si trabajas en una sala de operaciones o tienes un monitor dedicado, el modo NOC convierte la pantalla en un tablero de vigilancia continua. Y si solo quieres tener el pulso de la red en una esquina, el sistema incluye un modo widget compacto y otro para televisor.
-
-Para moverte rápido, basta con presionar Control más K. Desde esa paleta de comandos puedes saltar a cualquier módulo o buscar un equipo específico al instante.
