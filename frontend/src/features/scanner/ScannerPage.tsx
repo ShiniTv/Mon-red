@@ -340,6 +340,15 @@ export function ScannerPage({
   }, [result, onlyUnregistered, hostSearch, typeFilter, portFilter]);
 
   const fillManualWorkbench = tab === 'manual' && Boolean(result);
+  const compactManualMode = tab === 'manual' && Boolean(result);
+
+  function clearHostFilters() {
+    setHostSearch('');
+    setTypeFilter('all');
+    setPortFilter('');
+    setOnlyUnregistered(false);
+    saveOnlyUnregistered(false);
+  }
 
   return (
     <PageRoot>
@@ -351,74 +360,105 @@ export function ScannerPage({
         />
       </div>
 
-      <PageSituation
-        variant="strip"
-        eyebrow="Descubrimiento"
-        title={result ? 'Último escaneo' : 'Sin escaneos'}
-        detail={
-          result
-            ? `${result.cidr} · ${result.active_hosts.length}/${result.scanned_hosts} activos · ${(result.duration_ms / 1000).toFixed(1)} s`
-            : 'Introduce IP, CIDR o rango para auditar la red local.'
-        }
-        chips={[
-          {
-            label: 'Hallazgos',
-            value: openFindingsCount,
-            tone: openFindingsCount > 0 ? 'warn' : 'ok',
-            onClick: openFindingsCount > 0 ? () => setTab('findings') : undefined,
-          },
-          {
-            label: 'Sin registrar',
-            value: unregisteredCount,
-            tone: unregisteredCount > 0 ? 'warn' : 'neutral',
-          },
-          {
-            label: 'Programadas',
-            value: schedules.length,
-            tone: 'neutral',
-            onClick: schedules.length > 0 ? () => setTab('schedules') : undefined,
-          },
-        ]}
-      />
+      {!compactManualMode && (
+        <PageSituation
+          variant="strip"
+          eyebrow="Descubrimiento"
+          title={result ? 'Último escaneo' : 'Sin escaneos'}
+          detail={
+            result
+              ? `${result.cidr} · ${result.active_hosts.length}/${result.scanned_hosts} activos · ${(result.duration_ms / 1000).toFixed(1)} s`
+              : 'Introduce IP, CIDR o rango para auditar la red local.'
+          }
+          chips={[
+            {
+              label: 'Hallazgos',
+              value: openFindingsCount,
+              tone: openFindingsCount > 0 ? 'warn' : 'ok',
+              onClick: openFindingsCount > 0 ? () => setTab('findings') : undefined,
+            },
+            {
+              label: 'Sin registrar',
+              value: unregisteredCount,
+              tone: unregisteredCount > 0 ? 'warn' : 'neutral',
+            },
+            {
+              label: 'Programadas',
+              value: schedules.length,
+              tone: 'neutral',
+              onClick: schedules.length > 0 ? () => setTab('schedules') : undefined,
+            },
+          ]}
+        />
+      )}
 
-      {/* Tabs */}
-      <SegmentedTabs
-        className="shrink-0 border-b border-[var(--border-hairline)] pb-1.5"
-        tabs={[
-          { id: 'manual', label: 'Escaneo' },
-          {
-            id: 'findings',
-            label: 'Hallazgos',
-            badge: openFindingsCount > 0 ? openFindingsCount : null,
-          },
-          {
-            id: 'schedules',
-            label: 'Programadas',
-            badge: schedules.length > 0 ? schedules.length : null,
-          },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      {/* Tabs + resumen compacto en línea cuando hay resultados */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-1.5">
+        <SegmentedTabs
+          tabs={[
+            { id: 'manual', label: 'Escaneo' },
+            {
+              id: 'findings',
+              label: 'Hallazgos',
+              badge: openFindingsCount > 0 ? openFindingsCount : null,
+            },
+            {
+              id: 'schedules',
+              label: 'Programadas',
+              badge: schedules.length > 0 ? schedules.length : null,
+            },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+
+        {compactManualMode && result && (
+          <div className="hidden md:flex items-center gap-3 text-[length:var(--type-caption)] text-[var(--text-muted)]">
+            <span>
+              Último escaneo:{' '}
+              <span className="font-mono-num font-medium text-[var(--text-primary)]">{result.cidr}</span>{' '}
+              ({result.active_hosts.length}/{result.scanned_hosts} · {(result.duration_ms / 1000).toFixed(1)} s)
+            </span>
+            <button
+              type="button"
+              onClick={() => setTab('findings')}
+              className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <span>Hallazgos</span>
+              <span className={`font-mono-num font-semibold ${openFindingsCount > 0 ? 'text-[var(--status-warn-fg)]' : 'text-[var(--status-ok-fg)]'}`}>
+                {openFindingsCount}
+              </span>
+            </button>
+            <span className="inline-flex items-center gap-1">
+              <span>Sin registrar</span>
+              <span className={`font-mono-num font-semibold ${unregisteredCount > 0 ? 'text-[var(--status-warn-fg)]' : 'text-[var(--text-primary)]'}`}>
+                {unregisteredCount}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
 
       {/* TAB 1: MANUAL SCAN */}
       {tab === 'manual' && (
         <WorkbenchGrid layout="full" fill={fillManualWorkbench}>
           <div
-            className={`min-w-0 flex flex-col gap-2 md:gap-2.5 ${
+            className={`min-w-0 flex flex-col gap-2 ${
               fillManualWorkbench ? 'flex-1 min-h-0 md:flex-1 md:min-h-0' : ''
             }`}
           >
           <form
             onSubmit={handleScan}
-            className={`shrink-0 surface-card rounded-[var(--radius-panel)] p-3 space-y-2 ${
-              result && !scanFormExpanded ? 'max-md:py-2' : ''
+            className={`shrink-0 surface-card rounded-[var(--radius-panel)] ${
+              result && !scanFormExpanded ? 'px-2.5 py-2' : 'p-3 space-y-2'
             }`}
           >
             <div className="flex flex-wrap items-end gap-2">
               <Field
                 label="IP, subred CIDR o rango"
-                className="flex-1 min-w-[160px] [&_label]:max-md:!sr-only"
+                className={`flex-1 min-w-[180px] ${
+                  result && !scanFormExpanded ? '[&_label]:sr-only' : '[&_label]:max-md:!sr-only'
+                }`}
               >
                 <TextInput
                   required
@@ -426,70 +466,90 @@ export function ScannerPage({
                   value={cidr}
                   onChange={(e) => setCidr(e.target.value)}
                   placeholder="192.168.1.50 · 10.10.0.0/24 · 10.10.0.1-10.10.0.50"
+                  aria-label="IP, subred CIDR o rango"
                   className="font-mono-num"
                 />
               </Field>
+              {result && !scanFormExpanded && defaults.length > 0 && (
+                <div className="hidden xl:flex items-center gap-1">
+                  {defaults.slice(0, 3).map((sub) => (
+                    <Button
+                      key={sub}
+                      type="button"
+                      variant={cidr === sub ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() => setCidr(sub)}
+                      className="font-mono-num"
+                      title={`Usar subred sugerida ${sub}`}
+                    >
+                      {sub}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <Button type="submit" variant="primary" size="sm" disabled={!canOperate || scanning}>
                 <Radar className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
                 {scanning ? 'Escaneando...' : 'Escanear'}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="w-11 px-0 md:hidden"
-                onClick={() => setScanFormExpanded((v) => !v)}
-                title={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
-                aria-label={scanFormExpanded ? 'Ocultar opciones' : 'Más opciones'}
-              >
-                {scanFormExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              </Button>
+              {result && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="w-11 md:w-auto px-0 md:px-2"
+                  onClick={() => setScanFormExpanded((v) => !v)}
+                  title={scanFormExpanded ? 'Compactar barra de escaneo' : 'Mostrar sugeridas y ayuda'}
+                  aria-label={scanFormExpanded ? 'Compactar barra de escaneo' : 'Mostrar sugeridas y ayuda'}
+                  aria-expanded={scanFormExpanded}
+                >
+                  {scanFormExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  <span className="hidden md:inline text-[length:var(--type-caption)]">
+                    {scanFormExpanded ? 'Menos' : 'Sugeridas'}
+                  </span>
+                </Button>
+              )}
             </div>
 
-            <p
-              className={`text-[length:var(--type-caption)] text-[var(--text-muted)] ${
-                scanFormExpanded ? 'block' : 'hidden'
-              } md:block`}
-            >
-              Para sondear un host concreto escribe solo su IP (ej.{' '}
-              <span className="font-mono-num">192.168.1.50</span>). También acepta CIDR y rangos{' '}
-              <span className="font-mono-num">IP_INICIO-IP_FIN</span>.
-            </p>
+            {(!result || scanFormExpanded) && (
+              <>
+                <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                  Para sondear un host concreto escribe solo su IP (ej.{' '}
+                  <span className="font-mono-num">192.168.1.50</span>). También acepta CIDR y rangos{' '}
+                  <span className="font-mono-num">IP_INICIO-IP_FIN</span>.
+                </p>
 
-            {defaults.length > 0 && (
-              <div
-                className={`items-center gap-1.5 flex-wrap ${
-                  scanFormExpanded ? 'flex' : 'hidden'
-                } md:flex`}
-              >
-                <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] shrink-0">
-                  Sugeridas:
-                </span>
-                {defaults.map((sub) => (
-                  <Button
-                    key={sub}
-                    type="button"
-                    variant={cidr === sub ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={() => setCidr(sub)}
-                    className="font-mono-num"
-                  >
-                    {sub}
-                  </Button>
-                ))}
-              </div>
+                {defaults.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[length:var(--type-caption)] text-[var(--text-muted)] shrink-0">
+                      Sugeridas:
+                    </span>
+                    {defaults.map((sub) => (
+                      <Button
+                        key={sub}
+                        type="button"
+                        variant={cidr === sub ? 'primary' : 'secondary'}
+                        size="sm"
+                        onClick={() => setCidr(sub)}
+                        className="font-mono-num"
+                      >
+                        {sub}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </form>
 
           {result ? (
-            <div className="surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-0 flex flex-col">
-              <div className="shrink-0 px-3 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+            <div className="surface-card rounded-[var(--radius-panel)] overflow-hidden flex-1 min-h-[300px] md:min-h-0 flex flex-col">
+              <div className="shrink-0 px-3 py-1.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-[length:var(--type-caption)] flex-wrap min-w-0">
                   <span className="font-semibold font-mono-num truncate max-w-[40vw] md:max-w-none">
                     {result.cidr}
                   </span>
                   <span className="text-[var(--text-muted)]">
-                    {result.active_hosts.length}/{result.scanned_hosts} ·{' '}
+                    {result.active_hosts.length}/{result.scanned_hosts} activos ·{' '}
                     {(result.duration_ms / 1000).toFixed(1)}s
                   </span>
                   {unregisteredCount > 0 && (
@@ -530,7 +590,7 @@ export function ScannerPage({
                 </div>
               </div>
 
-              <div className="shrink-0 px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40">
+              <div className="shrink-0 px-3 py-1.5 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40">
                 <div className="flex md:hidden items-center gap-2">
                   <div className="relative flex-1 min-w-0">
                     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -609,8 +669,17 @@ export function ScannerPage({
               {/* Phone: compact host cards */}
               <div className="md:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain p-2">
                 {hosts.length === 0 ? (
-                  <div className="px-1 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]">
-                    Ningún equipo coincide con la búsqueda o filtros.
+                  <div className="px-2 py-6 text-center space-y-2 text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                    <p>
+                      {result.active_hosts.length === 0
+                        ? `No se detectaron equipos activos en ${result.cidr} (0/${result.scanned_hosts} sondas).`
+                        : 'Ningún equipo coincide con la búsqueda o filtros.'}
+                    </p>
+                    {result.active_hosts.length > 0 && (
+                      <Button type="button" variant="secondary" size="sm" onClick={clearHostFilters}>
+                        Limpiar filtros
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <DataList>
@@ -701,9 +770,20 @@ export function ScannerPage({
                       <tr>
                         <td
                           colSpan={6}
-                          className="px-3 py-2 text-left text-[length:var(--type-caption)] text-[var(--text-muted)]"
+                          className="px-4 py-8 text-center text-[length:var(--type-caption)] text-[var(--text-muted)]"
                         >
-                          Ningún equipo coincide con la búsqueda o filtros.
+                          <div className="flex flex-col items-center gap-2">
+                            <span>
+                              {result.active_hosts.length === 0
+                                ? `No se detectaron equipos activos en ${result.cidr} (0/${result.scanned_hosts} sondas).`
+                                : 'Ningún equipo coincide con la búsqueda o filtros.'}
+                            </span>
+                            {result.active_hosts.length > 0 && (
+                              <Button type="button" variant="secondary" size="sm" onClick={clearHostFilters}>
+                                Limpiar filtros
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ) : null}

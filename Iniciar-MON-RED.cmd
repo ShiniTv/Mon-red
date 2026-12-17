@@ -2,7 +2,7 @@
 title MON-RED - Iniciar sistema
 cd /d "%~dp0"
 echo.
-echo  Iniciando MON-RED (Docker + Postgres + panel)...
+echo  Iniciando MON-RED (Postgres + servidor + panel)...
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\iniciar-sistema.ps1"
 if errorlevel 1 (
