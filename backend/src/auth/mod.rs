@@ -1,4 +1,4 @@
-﻿mod ldap;
+mod ldap;
 
 use crate::audit::{record_audit, record_audit_with_diff};
 use crate::error::{AppError, AppResult};
@@ -967,7 +967,10 @@ pub async fn create_user(
     .await;
 
     if let Err(sqlx::Error::Database(db_err)) = res {
-        if db_err.message().contains("UNIQUE") {
+        if db_err.is_unique_violation()
+            || db_err.code().as_deref() == Some("23505")
+            || db_err.message().to_ascii_uppercase().contains("UNIQUE")
+        {
             return Err(AppError::Conflict("El nombre de usuario ya existe".to_string()));
         }
         return Err(AppError::Database(sqlx::Error::Database(db_err)));

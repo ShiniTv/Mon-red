@@ -1,4 +1,4 @@
-﻿use crate::alerts::{dispatch_incident_notifications, render_alert_message};
+use crate::alerts::{dispatch_incident_notifications, render_alert_message};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use crate::audit::record_audit;
@@ -55,7 +55,7 @@ async fn authenticate_agent(
     let mut dev = sqlx::query_as::<_, AgentDeviceRow>(
         r#"
         SELECT id, display_name, device_type, department, ip_address, criticality,
-               COALESCE(agent_interval_sec, 30) AS agent_interval_sec,
+               COALESCE(agent_interval_sec, 30)::bigint AS agent_interval_sec,
                agent_token_expires_at, agent_token_bound_ip
         FROM devices
         WHERE agent_token_hash = $1 AND is_enabled = 1

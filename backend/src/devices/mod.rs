@@ -263,7 +263,7 @@ SELECT
     d.id, d.asset_tag, d.hostname, d.display_name, d.device_type, d.ip_address,
     d.mac_address, d.vendor, d.os_info, d.department, d.location, d.site_name, d.assigned_user,
     d.criticality, d.status, d.check_method, d.tcp_ports_json, d.expected_ports_json,
-    d.check_interval_sec, COALESCE(d.agent_interval_sec, 30) AS agent_interval_sec,
+    d.check_interval_sec, COALESCE(d.agent_interval_sec, 30)::bigint AS agent_interval_sec,
     d.fail_threshold, d.degraded_latency_ms, d.packet_loss_threshold_pct,
     d.consecutive_failures, d.flapping_count, d.last_seen_at, d.last_checked_at,
     d.last_latency_ms, d.last_jitter_ms, d.last_packet_loss_pct, d.last_method_used,
@@ -704,6 +704,8 @@ pub async fn create_device(
     let is_enabled = if payload.is_enabled.unwrap_or(true) { 1 } else { 0 };
     let snmp_enabled = if payload.snmp_enabled.unwrap_or(false) { 1 } else { 0 };
 
+    let mut tx = state.pool.begin().await?;
+
     let res = sqlx::query(
         r#"
         INSERT INTO devices (
@@ -748,11 +750,14 @@ pub async fn create_device(
     .bind(is_enabled)
     .bind(&now)
     .bind(&now)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await;
 
     if let Err(sqlx::Error::Database(db_err)) = res {
-        if db_err.message().contains("UNIQUE") {
+        if db_err.is_unique_violation()
+            || db_err.code().as_deref() == Some("23505")
+            || db_err.message().to_ascii_uppercase().contains("UNIQUE")
+        {
             return Err(AppError::Conflict(
                 "Ya existe un equipo con esa dirección IP o código de activo".to_string(),
             ));
@@ -822,8 +827,10 @@ pub async fn create_device(
     .bind(ad_pass)
     .bind(rd_pass)
     .bind(&now)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await?;
+
+    tx.commit().await?;
 
     let created = get_device_by_id(&state, &id).await?;
     record_audit_with_diff(
@@ -971,7 +978,10 @@ pub async fn update_device(
     .await;
 
     if let Err(sqlx::Error::Database(db_err)) = res {
-        if db_err.message().contains("UNIQUE") {
+        if db_err.is_unique_violation()
+            || db_err.code().as_deref() == Some("23505")
+            || db_err.message().to_ascii_uppercase().contains("UNIQUE")
+        {
             return Err(AppError::Conflict(
                 "Ya existe otro equipo con esa IP o código de activo".to_string(),
             ));

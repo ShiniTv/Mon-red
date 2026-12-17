@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type {
   CheckMethod,
@@ -90,6 +90,13 @@ export function DeviceFormModal({
   const [error, setError] = useState<string | null>(null);
   const [templates, setTemplates] = useState<DeviceTemplate[]>([]);
   const [templateId, setTemplateId] = useState('');
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -305,7 +312,9 @@ export function DeviceFormModal({
     >
       <form id="device-form-modal" onSubmit={handleSubmit} className="space-y-6">
         {error && (
-          <div className="callout callout-danger">{error}</div>
+          <div ref={errorRef} role="alert" className="callout callout-danger">
+            {error}
+          </div>
         )}
 
         {!editingDevice && templates.length > 0 && (
@@ -390,7 +399,6 @@ export function DeviceFormModal({
                 options={[
                   { id: 'critical', label: 'Crítico (Core / Servidores)' },
                   { id: 'high', label: 'Alto (Operación clave)' },
-                  { id: 'warning', label: 'Alerta (Seguimiento)' },
                   { id: 'normal', label: 'Normal (Estándar)' },
                 ]}
               />
@@ -528,7 +536,7 @@ export function DeviceFormModal({
                 className="font-mono-num"
               />
             </Field>
-            <Field label="Puertos esperados (Auditoría)" className="col-span-2">
+            <Field label="Puertos esperados (Auditoría)" className="sm:col-span-2">
               <TextInput
                 value={expectedPortsStr}
                 onChange={(e) => setExpectedPortsStr(e.target.value)}

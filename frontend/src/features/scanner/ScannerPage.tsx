@@ -857,6 +857,8 @@ export function ScannerPage({
                             onClick={() =>
                               onAdoptHost({
                                 ip_address: f.ip_address!,
+                                hostname: f.ip_address!,
+                                display_name: `Equipo-${f.ip_address!.split('.').pop()}`,
                                 mac_address: f.mac_address ?? undefined,
                               })
                             }
