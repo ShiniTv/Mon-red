@@ -52,11 +52,13 @@ export function HandoffPage({
   onSelectIncident,
   onSelectDevice,
   onToast,
+  onOpenShifts,
 }: {
   incidents: IncidentDto[];
   onSelectIncident: (id: string) => void;
   onSelectDevice: (id: string) => void;
   onToast: (msg: string, tone?: 'info' | 'success' | 'error') => void;
+  onOpenShifts?: () => void;
 }) {
   const [summary, setSummary] = useState<HandoffSummary | null>(null);
   const [sla, setSla] = useState<SlaTargets>({ critical: 15, high: 60, warning: 240, normal: 480 });
@@ -118,9 +120,16 @@ export function HandoffPage({
           title="Pase de turno"
           subtitle="Resumen operativo para relevo: incidentes abiertos, riesgo SLA y operadores de guardia."
           actions={
-            <p className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
-              {loading ? 'Actualizando…' : `Generado ${formatRelativeTime(s.generated_at)}`}
-            </p>
+            <div className="flex items-center gap-2 justify-end">
+              {onOpenShifts && (
+                <Button type="button" variant="secondary" size="sm" onClick={onOpenShifts}>
+                  Programar turno
+                </Button>
+              )}
+              <p className="text-[length:var(--type-caption)] font-mono-num text-[var(--text-muted)]">
+                {loading ? 'Actualizando…' : `Generado ${formatRelativeTime(s.generated_at)}`}
+              </p>
+            </div>
           }
         />
       </div>
@@ -135,7 +144,7 @@ export function HandoffPage({
         detail={
           s.on_duty.length > 0
             ? s.on_duty.map((o) => `${o.shift_label}${o.site_scope ? ` · ${o.site_scope}` : ''}`).join(' · ')
-            : 'Registra el turno en ajustes de guardia para el relevo.'
+            : 'Nadie está de guardia ahora. El turno se programa en Incidentes → Turnos.'
         }
         chips={[
           {
@@ -197,9 +206,17 @@ export function HandoffPage({
             bodyClassName="px-3 py-2 space-y-1.5"
           >
             {s.on_duty.length === 0 ? (
-              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
-                No hay turno activo registrado ahora.
-              </p>
+              <div className="space-y-2">
+                <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                  No hay turno activo registrado ahora. Esta pantalla solo muestra quién está de
+                  guardia; no se configura en Sistema.
+                </p>
+                {onOpenShifts && (
+                  <Button type="button" variant="secondary" size="sm" onClick={onOpenShifts}>
+                    Programar turno
+                  </Button>
+                )}
+              </div>
             ) : (
               <ul className="flex flex-wrap gap-1.5">
                 {s.on_duty.map((op) => (

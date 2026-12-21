@@ -285,6 +285,27 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, ready });
 });
 
+app.get('/groups', checkApiKey, async (_req, res) => {
+  try {
+    if (!ready) {
+      return res.status(503).json({ error: 'WhatsApp no listo: escanea el QR' });
+    }
+    const chats = await client.getChats();
+    const groups = chats
+      .filter((chat) => chat.isGroup)
+      .map((chat) => ({
+        id: chat.id?._serialized || String(chat.id || ''),
+        name: chat.name || 'Grupo sin nombre',
+      }))
+      .filter((group) => group.id)
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    res.json({ groups });
+  } catch (e) {
+    console.error('[wwebjs] groups error:', e.message || e);
+    res.status(500).json({ error: e.message || String(e) });
+  }
+});
+
 async function handleSend(req, res) {
   try {
     const number = req.body?.number || req.body?.phone || req.body?.to;

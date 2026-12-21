@@ -95,6 +95,8 @@ pub fn build_router(state: AppState) -> Router {
             delete(devices::delete_device_service),
         )
         .route("/devices/{id}/agent-token", post(devices::generate_agent_token))
+        .route("/agent-runtime", get(crate::runtime_info::get_agent_runtime))
+        .route("/agent-command", post(crate::runtime_info::post_agent_command))
         .route("/devices/{id}/diagnose", post(diagnose::diagnose_device))
         // Remote Access
         .route(
@@ -227,6 +229,7 @@ pub fn build_router(state: AppState) -> Router {
             patch(alerts::update_alert_channel).delete(alerts::delete_alert_channel),
         )
         .route("/alert-channels/{id}/test", post(alerts::test_alert_channel))
+        .route("/whatsapp/setup", get(alerts::whatsapp_setup))
         .route(
             "/alert-rules",
             get(alerts::list_alert_rules).post(alerts::create_alert_rule),

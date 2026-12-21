@@ -8,12 +8,12 @@ BEGIN
   BEGIN
     BLOCK "040904E4"
     BEGIN
-      VALUE "CompanyName", "MON-RED"
-      VALUE "FileDescription", "MON-RED 2.0 - Auditoria y Monitoreo Integral de Red"
+      VALUE "CompanyName", "GRUPO SAN JUAN"
+      VALUE "FileDescription", "B.U.H.O"
       VALUE "FileVersion", "2.0.0.0"
       VALUE "InternalName", "mon-red"
       VALUE "OriginalFilename", "mon-red.exe"
-      VALUE "ProductName", "MON-RED"
+      VALUE "ProductName", "B.U.H.O"
       VALUE "ProductVersion", "2.0.0.0"
     END
   END

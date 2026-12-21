@@ -353,7 +353,7 @@ mod win_tray {
             nid.u_callback_message = WM_TRAYICON;
             nid.h_icon = hicon;
 
-            let tip = format!("MON-RED 2.0 — http://localhost:{}", port);
+            let tip = format!("B.U.H.O — http://localhost:{}", port);
             for (i, ch) in tip.encode_utf16().take(127).enumerate() {
                 nid.sz_tip[i] = ch;
             }

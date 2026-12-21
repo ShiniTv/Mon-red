@@ -1184,6 +1184,45 @@ input.input-field[type='date']::-webkit-calendar-picker-indicator {
   }
 }
 
+.theme-toggle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-subtle);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.theme-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.theme-toggle:active {
+  transform: scale(0.92) rotate(-18deg);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent-bg);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle,
+  .theme-toggle:active {
+    transition: none;
+    transform: none;
+  }
+}
+
 .report-shell {
   --report-danger: var(--status-danger-fg);
   --report-success: var(--status-ok-fg);

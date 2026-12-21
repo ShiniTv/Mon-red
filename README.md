@@ -3,13 +3,14 @@
 Sistema **Windows portable**: un PC servidor corre `mon-red.exe`; el resto abre el panel en el navegador (`http://IP:8440`).
 
 **Arranque en un clic (PC servidor):** doble clic en [`Iniciar-MON-RED.cmd`](Iniciar-MON-RED.cmd)  
-(también: `Detener-MON-RED.cmd`, `Limpiar-caches-MON-RED.cmd`).
+(también: `Detener-MON-RED.cmd`, `Verificar-BD-MON-RED.cmd`, `Respaldar-BD-MON-RED.cmd`, `Modo-Dev-MON-RED.cmd`, `Compilar-MON-RED.cmd`, `Empaquetar-Instalador-MON-RED.cmd`, `Limpiar-caches-MON-RED.cmd`).
 
 **Puerta única de operación → [`ops.ps1`](ops.ps1)** · **Docs → [`docs/README.md`](docs/README.md)** · **Arranque → [`docs/ARRANQUE-Y-LIMPIEZA.md`](docs/ARRANQUE-Y-LIMPIEZA.md)**
 
 | Doc / archivo | Para qué |
 |---------------|----------|
-| [Iniciar-MON-RED.cmd](Iniciar-MON-RED.cmd) | Docker + Postgres + mon-red + navegador |
+| [Iniciar-MON-RED.cmd](Iniciar-MON-RED.cmd) | Postgres nativo/Docker + mon-red + navegador |
+| [docs/OPERACION-LOCAL.md](docs/OPERACION-LOCAL.md) | **Guía maestra:** ejecutar, desarrollar, instalar, BD y limpieza |
 | [docs/ARRANQUE-Y-LIMPIEZA.md](docs/ARRANQUE-Y-LIMPIEZA.md) | Arrancar, detener, limpiar (detalle) |
 | [docs/GUIA-INSTALACION.md](docs/GUIA-INSTALACION.md) | Instalar sin ser desarrollador |
 | [docs/LIMPIEZA-DISCO.md](docs/LIMPIEZA-DISCO.md) | Qué borrar / qué no |

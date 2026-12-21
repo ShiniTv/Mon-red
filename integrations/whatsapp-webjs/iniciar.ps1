@@ -39,12 +39,7 @@ if (-not (Test-Path "$here\node_modules\whatsapp-web.js")) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-$apiLine = (Get-Content "$here\.env" | Where-Object { $_ -match '^AUTHENTICATION_API_KEY=' } | Select-Object -First 1)
-Write-Host "Arrancando whatsapp-web.js..." -ForegroundColor Cyan
-Write-Host "Deja esta ventana abierta." -ForegroundColor Yellow
-Write-Host "Status: http://127.0.0.1:3001/status" -ForegroundColor Green
-Write-Host "URL MON-RED: http://127.0.0.1:3001/message/sendText/monred" -ForegroundColor Green
-if ($apiLine) { Write-Host $apiLine -ForegroundColor DarkGray }
-Write-Host ""
-
-node server.js
+Write-Host "Arrancando whatsapp-web.js en segundo plano..." -ForegroundColor Cyan
+Write-Host "Puedes cerrar esta ventana. El puente sigue corriendo." -ForegroundColor Yellow
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here "arrancar-fondo.ps1")
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

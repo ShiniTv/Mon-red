@@ -83,11 +83,25 @@ if ($BuildArtifacts) {
     # Restos antiguos (antes de unificar en build\)
     $total += Remove-DirSafe (Join-Path $root "backend\target") "backend\target (legado)"
     $total += Remove-DirSafe (Join-Path $root "agent\target") "agent\target (legado)"
+    $total += Remove-DirSafe (Join-Path $root "target") "target\ (legado)"
     $total += Remove-DirSafe (Join-Path $root "frontend\dist") "frontend\dist (intermedio Vite)"
+    $total += Remove-DirSafe (Join-Path $root "frontend\.vite") "frontend\.vite (cache Vite)"
+    $tsBuildInfo = Join-Path $root "frontend\tsconfig.tsbuildinfo"
+    if (Test-Path -LiteralPath $tsBuildInfo) {
+        $tsMb = [Math]::Round((Get-Item -LiteralPath $tsBuildInfo).Length / 1MB, 2)
+        if ($WhatIf) {
+            Write-Host "  [WhatIf] frontend\tsconfig.tsbuildinfo ~${tsMb} MB" -ForegroundColor Yellow
+        } else {
+            Remove-Item -LiteralPath $tsBuildInfo -Force -ErrorAction SilentlyContinue
+            Write-Host "  OK frontend\tsconfig.tsbuildinfo elimino ~${tsMb} MB" -ForegroundColor Green
+        }
+        $total += $tsMb
+    }
     # Lab CARGO_TARGET_DIR=backend\build\cargo — borra debug (suelen ser varios GB).
     # No toca release\ para no romper un mon-red-server.exe en marcha.
     $dbg = Join-Path $root "backend\build\cargo\debug"
     $total += Remove-DirSafe $dbg "backend\build\cargo\debug (cache lab)"
+    Write-Host "  (nota) release-out\ y frontend\node_modules se conservan (usa -NodeModules para node_modules)." -ForegroundColor DarkGray
 }
 
 if ($NodeModules) {
@@ -97,6 +111,10 @@ if ($NodeModules) {
 
 if ($OldBackups) {
     Write-Host "`n[OldBackups]" -ForegroundColor Cyan
+    $rootManual = Join-Path $root "backups-manual"
+    if (Test-Path -LiteralPath $rootManual) {
+        $total += Prune-KeepNewest $rootManual "*" $ManualKeep "backups-manual (raiz)"
+    }
     $dataCandidates = @(
         (Join-Path $root "dist\data"),
         (Join-Path $root "backend\data")
@@ -113,55 +131,70 @@ if ($OldBackups) {
 
 if ($OrphanMedia) {
     Write-Host "`n[OrphanMedia]" -ForegroundColor Cyan
-    $sqliteCandidates = @(
-        (Join-Path $root ".tools\sqlite3.exe"),
-        "sqlite3"
-    )
-    $sqlite = $null
-    foreach ($c in $sqliteCandidates) {
-        if ($c -eq "sqlite3") {
-            $cmd = Get-Command sqlite3 -ErrorAction SilentlyContinue
-            if ($cmd) { $sqlite = $cmd.Source; break }
-        } elseif (Test-Path $c) {
-            $sqlite = $c
-            break
+    $mediaDir = Join-Path $root "dist\data\media"
+    if (-not (Test-Path -LiteralPath $mediaDir)) {
+        Write-Host "  (omitido) no existe $mediaDir" -ForegroundColor DarkGray
+    } else {
+        $tomlPath = Join-Path $root "dist\mon-red.toml"
+        if (-not (Test-Path -LiteralPath $tomlPath)) { $tomlPath = Join-Path $root "mon-red.toml" }
+        $psql = $null
+        $pgDirs = Get-ChildItem "C:\Program Files\PostgreSQL\*\bin" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
+        foreach ($d in $pgDirs) {
+            $cand = Join-Path $d.FullName "psql.exe"
+            if (Test-Path -LiteralPath $cand) { $psql = $cand; break }
         }
-    }
-
-    $pairs = @(
-        @{ Db = (Join-Path $root "dist\data\mon-red.db"); Media = (Join-Path $root "dist\data\media") },
-        @{ Db = (Join-Path $root "backend\data\mon-red.db"); Media = (Join-Path $root "backend\data\media") }
-    )
-
-    foreach ($p in $pairs) {
-        if (-not (Test-Path $p.Media)) { continue }
-        if (-not (Test-Path $p.Db)) {
-            Write-Host "  (omitido) media sin DB: $($p.Media)" -ForegroundColor DarkGray
-            continue
+        if (-not $psql) {
+            $cmd = Get-Command psql.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $psql = $cmd.Source }
         }
-        if (-not $sqlite) {
-            Write-Host "  (omitido) OrphanMedia requiere sqlite3.exe (.tools\ o PATH). Usa la UI admin o API." -ForegroundColor Yellow
-            break
-        }
-        $listed = & $sqlite $p.Db "SELECT storage_path FROM service_media UNION SELECT thumb_path FROM service_media WHERE thumb_path IS NOT NULL AND thumb_path != '';"
-        $known = New-Object 'System.Collections.Generic.HashSet[string]'
-        foreach ($line in $listed) {
-            if ($line) { [void]$known.Add(($line -replace '\\', '/').Trim()) }
-        }
-        $files = Get-ChildItem -LiteralPath $p.Media -Recurse -File -ErrorAction SilentlyContinue
-        $orphans = @()
-        foreach ($f in $files) {
-            $rel = $f.FullName.Substring($p.Media.Length).TrimStart('\', '/').Replace('\', '/')
-            if (-not $known.Contains($rel)) { $orphans += $f }
-        }
-        $mb = if ($orphans.Count) { [Math]::Round(($orphans | Measure-Object Length -Sum).Sum / 1MB, 2) } else { 0 }
-        if ($WhatIf) {
-            Write-Host ("  [WhatIf] {0} - {1} huerfano(s) ~{2} MB" -f $p.Media, $orphans.Count, $mb) -ForegroundColor Yellow
-            $total += $mb
+        if (-not $psql -or -not (Test-Path -LiteralPath $tomlPath)) {
+            Write-Host "  (omitido) OrphanMedia requiere psql.exe y dist\mon-red.toml. No se borro nada." -ForegroundColor Yellow
         } else {
-            foreach ($o in $orphans) { Remove-Item -LiteralPath $o.FullName -Force -ErrorAction SilentlyContinue }
-            Write-Host ("  OK {0} - elimino {1} ~{2} MB" -f $p.Media, $orphans.Count, $mb) -ForegroundColor Green
-            $total += $mb
+            $raw = Get-Content -LiteralPath $tomlPath -Raw
+            if ($raw -notmatch '(?m)^\s*url\s*=\s*"postgres(?:ql)?://([^:@/]+)(?::([^@/]*))?@([^:/?#]+)(?::(\d+))?/([^?#]+)"') {
+                Write-Host "  (omitido) No se pudo leer [database].url en $tomlPath. No se borro nada." -ForegroundColor Yellow
+            } else {
+                $dbUser = [System.Uri]::UnescapeDataString($Matches[1])
+                $dbPass = if ($Matches[2]) { [System.Uri]::UnescapeDataString($Matches[2]) } else { "" }
+                $dbHost = $Matches[3]
+                $dbPort = if ($Matches[4]) { $Matches[4] } else { "5432" }
+                $dbName = [System.Uri]::UnescapeDataString($Matches[5])
+                $prevPass = $env:PGPASSWORD
+                $hadPrev = Test-Path Env:PGPASSWORD
+                if ($dbPass) { $env:PGPASSWORD = $dbPass }
+                try {
+                    $listed = & $psql -h $dbHost -p $dbPort -U $dbUser -d $dbName -X -v ON_ERROR_STOP=1 -t -A -c "SELECT storage_path FROM service_media WHERE storage_path IS NOT NULL AND storage_path != '' UNION SELECT thumb_path FROM service_media WHERE thumb_path IS NOT NULL AND thumb_path != '';" 2>&1
+                    $exitCode = $LASTEXITCODE
+                } finally {
+                    if ($hadPrev) { $env:PGPASSWORD = $prevPass } else { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
+                }
+                if ($exitCode -ne 0) {
+                    Write-Host "  (omitido) Error consultando service_media en PostgreSQL (exit $exitCode). No se borro nada." -ForegroundColor Yellow
+                } else {
+                    $known = New-Object 'System.Collections.Generic.HashSet[string]'
+                    foreach ($line in $listed) {
+                        if ($line) { [void]$known.Add(($line -replace '\\', '/').Trim()) }
+                    }
+                    $files = Get-ChildItem -LiteralPath $mediaDir -Recurse -File -ErrorAction SilentlyContinue
+                    $orphans = @()
+                    foreach ($f in $files) {
+                        $rel = $f.FullName.Substring($mediaDir.Length).TrimStart('\', '/').Replace('\', '/')
+                        # Proteger logos de empresa/sistema (no se registran en service_media)
+                        if ($rel -like 'company/*') { continue }
+                        if (-not $known.Contains($rel)) { $orphans += $f }
+                    }
+                    $mb = if ($orphans.Count) { [Math]::Round(($orphans | Measure-Object Length -Sum).Sum / 1MB, 2) } else { 0 }
+                    if ($WhatIf) {
+                        Write-Host ("  [WhatIf] {0} - {1} huerfano(s) ~{2} MB (company/ protegido)" -f $mediaDir, $orphans.Count, $mb) -ForegroundColor Yellow
+                        foreach ($o in $orphans) { Write-Host ("    - " + $o.FullName.Substring($mediaDir.Length).TrimStart('\', '/')) -ForegroundColor DarkYellow }
+                        $total += $mb
+                    } else {
+                        foreach ($o in $orphans) { Remove-Item -LiteralPath $o.FullName -Force -ErrorAction SilentlyContinue }
+                        Write-Host ("  OK {0} - elimino {1} ~{2} MB (company/ protegido)" -f $mediaDir, $orphans.Count, $mb) -ForegroundColor Green
+                        $total += $mb
+                    }
+                }
+            }
         }
     }
 }

@@ -64,7 +64,7 @@ Equivale a arrancar con el binario en `backend\build\cargo\release\` (requiere h
 3. `Copy-Item config.example.toml mon-red.toml` y ajustar `[database].url` si hace falta.  
 4. Compilar una vez: `ops.ps1 build` (o release lab).  
 5. Doble clic **`Iniciar-MON-RED.cmd`**.  
-6. Crear admin en `http://127.0.0.1:8440`.
+6. Crear admin en la URL que imprime el arranque (`http://127.0.0.1:8440`, o la IP LAN si localhost esta ocupado).
 
 Detalle instalación: [GUIA-INSTALACION.md](GUIA-INSTALACION.md).
 

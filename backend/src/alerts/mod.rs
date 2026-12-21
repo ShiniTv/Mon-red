@@ -801,7 +801,7 @@ pub async fn create_alert_channel(
         return Err(AppError::BadRequest("Criticidad mínima inválida".into()));
     }
     let config = if payload.channel_type == "whatsapp" {
-        normalize_whatsapp_config(payload.config)
+        apply_whatsapp_local_defaults(payload.config)
     } else {
         payload.config
     };
@@ -938,7 +938,7 @@ pub async fn update_alert_channel(
             }
         }
         let incoming = if existing.channel_type == "whatsapp" {
-            normalize_whatsapp_config(incoming)
+            apply_whatsapp_local_defaults(incoming)
         } else {
             incoming
         };
@@ -2218,7 +2218,7 @@ pub async fn send_to_channel(
             })?;
             let text = format!("*{}*\n\n{}", subject, body);
 
-            let mut req = http.post(api_url).json(&json!({
+            let mut req = http.post(&api_url).json(&json!({
                 "number": phone,
                 "text": text,
                 "message": text,
@@ -2227,7 +2227,24 @@ pub async fn send_to_channel(
             if !api_key.is_empty() {
                 req = req.header("apikey", api_key).bearer_auth(api_key);
             }
-            let resp = req.send().await?;
+            let resp = match req.send().await {
+                Ok(resp) => resp,
+                Err(err) if err.is_connect() => {
+                    let _ = tokio::task::spawn_blocking(ensure_local_whatsapp_bridge).await;
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    let mut retry = http.post(&api_url).json(&json!({
+                        "number": phone,
+                        "text": text,
+                        "message": text,
+                        "source": "MON-RED"
+                    }));
+                    if !api_key.is_empty() {
+                        retry = retry.header("apikey", api_key).bearer_auth(api_key);
+                    }
+                    retry.send().await?
+                }
+                Err(err) => return Err(err.into()),
+            };
             if !resp.status().is_success() {
                 let status = resp.status();
                 let detail = resp.text().await.unwrap_or_default();
@@ -2310,6 +2327,237 @@ pub async fn send_to_channel(
     }
 
     Ok(())
+}
+
+struct LocalWhatsAppBridge {
+    url: String,
+    key: Option<String>,
+    port: u16,
+}
+
+fn whatsapp_bridge_dir() -> Option<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            dirs.push(dir.join("integrations").join("whatsapp-webjs"));
+            if let Some(parent) = dir.parent() {
+                dirs.push(parent.join("integrations").join("whatsapp-webjs"));
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        dirs.push(cwd.join("integrations").join("whatsapp-webjs"));
+    }
+    dirs.into_iter()
+        .find(|dir| dir.join(".env").is_file() || dir.join("server.js").is_file())
+}
+
+fn read_env_value(contents: &str, key: &str) -> Option<String> {
+    for line in contents.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let Some((name, value)) = trimmed.split_once('=') else {
+            continue;
+        };
+        if name.trim() != key {
+            continue;
+        }
+        let mut value = value.trim().to_string();
+        if (value.starts_with('"') && value.ends_with('"'))
+            || (value.starts_with('\'') && value.ends_with('\''))
+        {
+            value = value[1..value.len() - 1].to_string();
+        }
+        if !value.is_empty() {
+            return Some(value);
+        }
+    }
+    None
+}
+
+fn bridge_port_open(port: u16) -> bool {
+    std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        Duration::from_millis(250),
+    )
+    .is_ok()
+}
+
+pub fn ensure_local_whatsapp_bridge() {
+    let Some(dir) = whatsapp_bridge_dir() else {
+        return;
+    };
+    if !dir.join("server.js").is_file() || !dir.join(".env").is_file() {
+        return;
+    }
+    let port = local_whatsapp_bridge().port;
+    if bridge_port_open(port) {
+        return;
+    }
+    let mut cmd = std::process::Command::new("node");
+    cmd.arg("server.js")
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    if dir.join(".wwebjs_auth").is_dir() {
+        cmd.env("HEADLESS", "true");
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        cmd.creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    }
+    match cmd.spawn() {
+        Ok(_) => tracing::info!("Puente WhatsApp arrancado en segundo plano"),
+        Err(err) => tracing::warn!("No se pudo arrancar el puente WhatsApp: {err}"),
+    }
+}
+
+pub fn spawn_whatsapp_bridge_watch() {
+    tokio::spawn(async move {
+        loop {
+            let _ = tokio::task::spawn_blocking(ensure_local_whatsapp_bridge).await;
+            tokio::time::sleep(Duration::from_secs(20)).await;
+        }
+    });
+}
+
+fn local_whatsapp_bridge() -> LocalWhatsAppBridge {
+    let mut port = 3001u16;
+    let mut key = None;
+    if let Some(dir) = whatsapp_bridge_dir() {
+        if let Ok(contents) = std::fs::read_to_string(dir.join(".env")) {
+            if let Some(raw_port) = read_env_value(&contents, "PORT") {
+                if let Ok(parsed) = raw_port.parse::<u16>() {
+                    port = parsed;
+                }
+            }
+            key = read_env_value(&contents, "AUTHENTICATION_API_KEY");
+        }
+    }
+    LocalWhatsAppBridge {
+        url: format!("http://127.0.0.1:{port}/message/sendText/monred"),
+        key,
+        port,
+    }
+}
+
+fn apply_whatsapp_local_defaults(config: Value) -> Value {
+    let mut config = normalize_whatsapp_config(config);
+    let local = local_whatsapp_bridge();
+    if let Some(obj) = config.as_object_mut() {
+        let url_missing = obj
+            .get("api_url")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_none();
+        if url_missing {
+            obj.insert("api_url".into(), Value::String(local.url));
+        }
+        let key_missing = obj
+            .get("api_key")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.starts_with("••••"))
+            .is_none();
+        if key_missing {
+            if let Some(key) = local.key {
+                obj.insert("api_key".into(), Value::String(key));
+            }
+        }
+    }
+    config
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct WhatsAppGroup {
+    id: String,
+    name: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct WhatsAppGroupsResponse {
+    groups: Vec<WhatsAppGroup>,
+}
+
+pub async fn whatsapp_setup(actor: AuthUser) -> AppResult<Json<Value>> {
+    actor.require_permission("incidents.manage")?;
+    let _ = tokio::task::spawn_blocking(ensure_local_whatsapp_bridge).await;
+    let local = local_whatsapp_bridge();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .build()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+
+    let mut bridge_ready = false;
+    let mut groups = Vec::new();
+    let mut message = if local.key.is_some() {
+        "Puente local encontrado.".to_string()
+    } else {
+        "No hay puente local configurado. Arranca integrations/whatsapp-webjs/iniciar.ps1 y vuelve a abrir este formulario.".to_string()
+    };
+
+    if let Some(key) = local.key.as_deref() {
+        let status_url = format!("http://127.0.0.1:{}/status", local.port);
+        match client.get(&status_url).header("apikey", key).send().await {
+            Ok(resp) if resp.status().is_success() => {
+                let body: Value = resp.json().await.unwrap_or(Value::Null);
+                bridge_ready = body.get("ready").and_then(|v| v.as_bool()).unwrap_or(false);
+                if bridge_ready {
+                    let groups_url = format!("http://127.0.0.1:{}/groups", local.port);
+                    match client.get(&groups_url).header("apikey", key).send().await {
+                        Ok(groups_resp) if groups_resp.status().is_success() => {
+                            if let Ok(parsed) = groups_resp.json::<WhatsAppGroupsResponse>().await {
+                                groups = parsed
+                                    .groups
+                                    .into_iter()
+                                    .filter(|g| !g.id.is_empty())
+                                    .map(|g| json!({ "id": g.id, "name": g.name }))
+                                    .collect();
+                            }
+                            message = if groups.is_empty() {
+                                "WhatsApp está conectado, pero no se encontraron grupos.".to_string()
+                            } else {
+                                "WhatsApp conectado. Elige el grupo.".to_string()
+                            };
+                        }
+                        Ok(groups_resp) => {
+                            message = format!(
+                                "WhatsApp conectado, pero no se pudieron listar los grupos (HTTP {}). Reinicia el puente para cargar la lista.",
+                                groups_resp.status()
+                            );
+                        }
+                        Err(_) => {
+                            message = "WhatsApp conectado, pero no se pudieron listar los grupos.".to_string();
+                        }
+                    }
+                } else {
+                    message = "El puente está en marcha, pero WhatsApp aún no está listo. Escanea el QR.".to_string();
+                }
+            }
+            Ok(_) => {
+                message = "El puente respondió, pero la clave local no coincide.".to_string();
+            }
+            Err(_) => {
+                message = "El puente de WhatsApp se está iniciando. Espera unos segundos y pulsa Actualizar grupos.".to_string();
+            }
+        }
+    }
+
+    Ok(Json(json!({
+        "bridge_url": local.url,
+        "has_local_key": local.key.is_some(),
+        "bridge_ready": bridge_ready,
+        "message": message,
+        "groups": groups,
+    })))
 }
 
 fn validate_channel_destination(channel_type: &str, config: &Value) -> AppResult<()> {

@@ -23,7 +23,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("doctor", "build", "start", "stop", "run", "preflight", "reset-admin", "factory-reset", "prune", "clean-install", "help", "")]
+    [ValidateSet("doctor", "build", "start", "stop", "run", "dev", "package", "db-check", "db-backup", "preflight", "reset-admin", "factory-reset", "prune", "clean-install", "help", "")]
     [string]$Command = "",
 
     [switch]$ConfirmYes,
@@ -36,7 +36,10 @@ param(
     [switch]$KeepBackendData,
     [switch]$NoBrowser,
     [switch]$SkipDocker,
-    [switch]$StopPostgres
+    [switch]$StopPostgres,
+    [switch]$NoBackend,
+    [switch]$NoFrontend,
+    [switch]$StopExisting
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,14 +49,18 @@ if (-not $Root) { $Root = (Get-Location).Path }
 function Show-Help {
     Write-Host "MON-RED ops - puerta unica de operacion (Windows)"
     Write-Host ""
-    Write-Host "  doctor          Diagnostico (exe, data, procesos, servicio, preflight)"
+    Write-Host "  doctor          Diagnostico (Postgres, dist\, clave, herramientas, preflight)"
     Write-Host "  build           Compilar release -> dist\  (compilar.ps1)"
-    Write-Host "  start           Arranque COMPLETO: Docker + Postgres + mon-red (+ navegador)"
+    Write-Host "  start           Arranque COMPLETO: Postgres nativo/Docker + mon-red (+ navegador)"
     Write-Host "  stop            Detener mon-red (-StopPostgres para parar compose)"
     Write-Host "  run             Arrancar portable clasico (sin levantar Docker)"
+    Write-Host "  dev             Modo desarrollo: backend Rust + frontend Vite (hot reload)"
+    Write-Host "  package         Generar ZIP portable limpio en release-out\ (sin secretos)"
+    Write-Host "  db-check        Verificar PostgreSQL, tablas, migraciones y tipos"
+    Write-Host "  db-backup       Respaldo manual pg_dump -Fc en backups-manual\"
     Write-Host "  preflight       mon-red.exe --preflight"
     Write-Host "  reset-admin     Nivel A: recrear admin (conserva inventario). Requiere -ConfirmYes"
-    Write-Host "  factory-reset   Nivel B: wipe data + rota mon-red.key. Requiere -ConfirmYes"
+    Write-Host "  factory-reset   Nivel B: wipe data + rota data.key. Requiere -ConfirmYes"
     Write-Host "  prune           Nivel C: liberar disco (prune-disk.ps1)"
     Write-Host "  clean-install   Wipe fuerte: caches + dist\data SIN archive duplicado"
     Write-Host ""
@@ -61,13 +68,18 @@ function Show-Help {
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 start"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 stop"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 doctor"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 db-check"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 db-backup"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 dev [-StopExisting]"
     Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 build"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 reset-admin -ConfirmYes"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 package"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File .\ops.ps1 prune -WhatIf -BuildArtifacts -OldBackups -OrphanMedia"
     Write-Host ""
-    Write-Host "Doble clic: Iniciar-MON-RED.cmd | Detener-MON-RED.cmd | Limpiar-caches-MON-RED.cmd"
-    Write-Host "Guia: docs\ARRANQUE-Y-LIMPIEZA.md"
-    Write-Host "Data: dist\data (portable) != data\ (lab) != ProgramData (servicio)."
+    Write-Host "Doble clic (raiz):"
+    Write-Host "  Iniciar-MON-RED.cmd | Detener-MON-RED.cmd | Verificar-BD-MON-RED.cmd | Respaldar-BD-MON-RED.cmd"
+    Write-Host "  Modo-Dev-MON-RED.cmd | Compilar-MON-RED.cmd | Empaquetar-Instalador-MON-RED.cmd | Limpiar-caches-MON-RED.cmd"
+    Write-Host "Guia: docs\OPERACION-LOCAL.md  |  docs\README.md"
+    Write-Host "Data: dist\data (runtime) != ProgramData (servicio). BD principal: PostgreSQL 16."
 }
 
 function Get-DefaultDataDir {
@@ -112,78 +124,186 @@ function Invoke-Doctor {
     Write-Host "=== MON-RED doctor ===" -ForegroundColor Cyan
     Write-Host "Root: $Root"
 
-    $node = Get-Command node -ErrorAction SilentlyContinue
-    $cargo = Get-Command cargo -ErrorAction SilentlyContinue
-    if ($node) {
-        Write-Host ("Node:  " + $node.Source)
-    } else {
-        Write-Host "Node:  no encontrado (solo hace falta para build/dev)"
+    Write-Host "`n[Herramientas]" -ForegroundColor Cyan
+    foreach ($tool in @("git", "cargo", "rustc", "node", "npm")) {
+        $cmd = Get-Command $tool -ErrorAction SilentlyContinue
+        if ($cmd) {
+            Write-Host ("  {0,-8} {1}" -f $tool, $cmd.Source) -ForegroundColor Green
+        } else {
+            Write-Host ("  {0,-8} no encontrado" -f $tool) -ForegroundColor Yellow
+        }
     }
-    if ($cargo) {
-        Write-Host ("Cargo: " + $cargo.Source)
-    } else {
-        Write-Host "Cargo: no encontrado (solo hace falta para build/dev)"
+    foreach ($pgTool in @("psql.exe", "pg_dump.exe")) {
+        $found = $null
+        $pgDirs = Get-ChildItem "C:\Program Files\PostgreSQL\*\bin" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
+        foreach ($d in $pgDirs) {
+            $cand = Join-Path $d.FullName $pgTool
+            if (Test-Path -LiteralPath $cand) { $found = $cand; break }
+        }
+        if (-not $found) {
+            $cmd = Get-Command $pgTool -ErrorAction SilentlyContinue
+            if ($cmd) { $found = $cmd.Source }
+        }
+        if ($found) {
+            Write-Host ("  {0,-8} {1}" -f $pgTool.Replace(".exe",""), $found) -ForegroundColor Green
+        } else {
+            Write-Host ("  {0,-8} no encontrado (opcional; requerido para db-check/backup)" -f $pgTool.Replace(".exe","")) -ForegroundColor Yellow
+        }
     }
 
+    Write-Host "`n[Runtime dist\]" -ForegroundColor Cyan
     $exe = Get-MonRedExe
     if ($exe) {
-        Write-Host "Exe:   $exe" -ForegroundColor Green
+        $exeInfo = Get-Item -LiteralPath $exe
+        Write-Host ("  Exe:    {0} ({1} MB, {2})" -f $exe, [Math]::Round($exeInfo.Length / 1MB, 2), $exeInfo.LastWriteTime) -ForegroundColor Green
     } else {
-        Write-Host "Exe:   no hay dist\mon-red.exe - ejecuta: ops.ps1 build" -ForegroundColor Yellow
+        Write-Host "  Exe:    no hay dist\mon-red.exe - ejecuta: ops.ps1 build" -ForegroundColor Yellow
+    }
+
+    $distToml = Join-Path $Root "dist\mon-red.toml"
+    $dbHost = "127.0.0.1"
+    $dbPort = 5432
+    if (Test-Path -LiteralPath $distToml) {
+        Write-Host "  Config: $distToml" -ForegroundColor Green
+        $raw = Get-Content -LiteralPath $distToml -Raw -ErrorAction SilentlyContinue
+        if ($raw -match 'url\s*=\s*"postgres(?:ql)?://[^"@]+@([^:/"]+):(\d+)/([^"?]+)') {
+            $dbHost = $Matches[1]
+            $dbPort = [int]$Matches[2]
+            Write-Host ("  BD URL: postgres://{0}:{1}/{2}" -f $dbHost, $dbPort, $Matches[3])
+        }
+    } else {
+        Write-Host "  Config: FALTA $distToml" -ForegroundColor Red
+    }
+
+    $dataKey = Join-Path $Root "dist\data.key"
+    if (Test-Path -LiteralPath $dataKey) {
+        $kh = (Get-FileHash -LiteralPath $dataKey -Algorithm SHA256).Hash.Substring(0, 12)
+        Write-Host "  Clave:  $dataKey (SHA256: $kh...)" -ForegroundColor Green
+    } else {
+        Write-Host "  Clave:  FALTA $dataKey (se creara una nueva al arrancar)" -ForegroundColor Yellow
     }
 
     $dd = Get-DefaultDataDir
-    Write-Host "Data:  $dd"
-    if (Test-Path (Join-Path $dd "mon-red.db")) {
-        Write-Host "       mon-red.db presente" -ForegroundColor Green
-    } else {
-        Write-Host "       sin mon-red.db (arranque una vez para crearla)" -ForegroundColor DarkGray
-    }
-    if (Test-Path (Join-Path $dd "mon-red.key")) {
-        Write-Host "       mon-red.key presente"
-    }
-    if (Test-Path (Join-Path $dd ".factory-reset-pending")) {
-        Write-Host "       FLAG factory-reset pendiente - rearranca mon-red" -ForegroundColor Yellow
+    Write-Host "  Data:   $dd"
+    $bkpCount = (Get-ChildItem -LiteralPath (Join-Path $dd "backups") -File -ErrorAction SilentlyContinue).Count
+    $mediaCount = (Get-ChildItem -LiteralPath (Join-Path $dd "media") -Recurse -File -ErrorAction SilentlyContinue).Count
+    $manualCount = (Get-ChildItem -LiteralPath (Join-Path $Root "backups-manual") -File -ErrorAction SilentlyContinue).Count
+    Write-Host ("  Backups auto: {0}  |  Backups manual (raiz): {1}  |  Media archivos: {2}" -f $bkpCount, $manualCount, $mediaCount)
+    if (Test-Path -LiteralPath (Join-Path $dd ".factory-reset-pending")) {
+        Write-Host "  FLAG factory-reset pendiente - rearranca mon-red" -ForegroundColor Yellow
     }
 
-    $backendDb = Join-Path $Root "backend\data\mon-red.db"
-    if (Test-Path $backendDb) {
-        Write-Host "Nota:  tambien existe backend\data (dev). Credenciales != portable." -ForegroundColor Yellow
+    Write-Host "`n[PostgreSQL]" -ForegroundColor Cyan
+    $pgSvcs = Get-Service -Name "postgresql*" -ErrorAction SilentlyContinue
+    if ($pgSvcs) {
+        foreach ($s in $pgSvcs) {
+            $color = if ($s.Status -eq "Running") { "Green" } else { "Yellow" }
+            Write-Host ("  Servicio {0}: {1}" -f $s.Name, $s.Status) -ForegroundColor $color
+        }
+    } else {
+        Write-Host "  Sin servicio Windows postgresql* (Docker o remoto)" -ForegroundColor DarkGray
+    }
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $client.BeginConnect($dbHost, $dbPort, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(1000, $false)) {
+            $client.EndConnect($iar) | Out-Null
+            Write-Host "  Puerto ${dbHost}:${dbPort}: ACCESIBLE" -ForegroundColor Green
+        } else {
+            Write-Host "  Puerto ${dbHost}:${dbPort}: NO RESPONDE" -ForegroundColor Red
+        }
+    } catch {
+        Write-Host "  Puerto ${dbHost}:${dbPort}: NO RESPONDE" -ForegroundColor Red
+    } finally {
+        $client.Dispose()
     }
 
-    if (Test-MonRedRunning) {
-        Write-Host "Proc:  mon-red CORRIENDO" -ForegroundColor Yellow
+    Write-Host "`n[Procesos y estado]" -ForegroundColor Cyan
+    $runtimeHelper = Join-Path $Root "scripts\panel-runtime.ps1"
+    if (Test-Path -LiteralPath $runtimeHelper) { . $runtimeHelper }
+
+    $monProcs = @(Get-CimInstance Win32_Process -Filter "Name='mon-red.exe' OR Name='mon-red-server.exe'" -ErrorAction SilentlyContinue)
+    if ($monProcs.Count -gt 0) {
+        foreach ($mp in $monProcs) {
+            $inside = $mp.ExecutablePath -and ($mp.ExecutablePath.StartsWith($Root, [System.StringComparison]::OrdinalIgnoreCase))
+            $color = if ($inside) { "Yellow" } else { "Red" }
+            Write-Host ("  Proc:   {0} pid={1}" -f $mp.ExecutablePath, $mp.ProcessId) -ForegroundColor $color
+            if (-not $inside) {
+                Write-Host "  AVISO: mon-red no corre desde esta carpeta. Usa Iniciar-MON-RED.cmd de Documents\Mon-red." -ForegroundColor Red
+            }
+        }
+        $panelPort = 8440
+        $distTomlDoctor = Join-Path $Root "dist\mon-red.toml"
+        if (Test-Path -LiteralPath $distTomlDoctor) {
+            $tomlDoctor = Get-Content -LiteralPath $distTomlDoctor -Raw -ErrorAction SilentlyContinue
+            if ($tomlDoctor -match '(?m)^port\s*=\s*(\d+)') { $panelPort = [int]$Matches[1] }
+        }
+        if (Get-Command Resolve-MonRedPanelUrl -ErrorAction SilentlyContinue) {
+            $panel = Resolve-MonRedPanelUrl -Port $panelPort -ExpectedPid ([int]$monProcs[0].ProcessId)
+            Write-PanelAccessReport -Panel $panel -Port $panelPort
+            Write-Host ("  Panel:  {0}" -f $panel.Url) -ForegroundColor Green
+        }
     } else {
-        Write-Host "Proc:  detenido"
+        Write-Host "  Proc:   detenido"
     }
     if (Test-MonRedService) {
-        Write-Host "Svc:   MON-RED activo" -ForegroundColor Yellow
+        Write-Host "  Svc:    MON-RED activo" -ForegroundColor Yellow
     } else {
-        Write-Host "Svc:   no activo / no instalado"
+        Write-Host "  Svc:    no activo / no instalado"
     }
 
     $pf = Join-Path $dd "preflight-last.json"
-    if (Test-Path $pf) {
+    if (Test-Path -LiteralPath $pf) {
         try {
-            $j = Get-Content $pf -Raw | ConvertFrom-Json
+            $j = Get-Content -LiteralPath $pf -Raw | ConvertFrom-Json
             if ($j.ok) {
-                Write-Host "Preflight last: OK" -ForegroundColor Green
+                Write-Host "  Preflight last: OK" -ForegroundColor Green
             } else {
-                Write-Host "Preflight last: FAIL - revisa $pf" -ForegroundColor Red
+                Write-Host "  Preflight last: FAIL - revisa $pf" -ForegroundColor Red
             }
         } catch {
-            Write-Host "Preflight last: no legible ($pf)"
+            Write-Host "  Preflight last: no legible ($pf)"
         }
     } else {
-        Write-Host "Preflight last: (ninguno)"
+        Write-Host "  Preflight last: (ninguno)"
     }
-    Write-Host "Doctor listo." -ForegroundColor Cyan
+    Write-Host "`nDoctor listo. Para validar migraciones y tablas: .\ops.ps1 db-check" -ForegroundColor Cyan
 }
 
 function Invoke-Build {
+    Assert-Stopped
     $script = Join-Path $Root "compilar.ps1"
     if (-not (Test-Path $script)) { throw "No existe compilar.ps1" }
     & powershell -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+function Invoke-Dev {
+    $script = Join-Path $Root "scripts\iniciar-dev.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\iniciar-dev.ps1" }
+    $scriptArgs = @()
+    if ($NoBackend) { $scriptArgs += "-NoBackend" }
+    if ($NoFrontend) { $scriptArgs += "-NoFrontend" }
+    if ($StopExisting) { $scriptArgs += "-StopExisting" }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+function Invoke-Package {
+    $script = Join-Path $Root "scripts\empaquetar-portable.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\empaquetar-portable.ps1" }
+    & powershell -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+function Invoke-DbCheck {
+    param([switch]$WithBackup)
+    $script = Join-Path $Root "scripts\verificar-bd.ps1"
+    if (-not (Test-Path $script)) { throw "No existe scripts\verificar-bd.ps1" }
+    $scriptArgs = @()
+    if ($WithBackup) { $scriptArgs += "-Backup" }
+    & powershell -ExecutionPolicy Bypass -File $script @scriptArgs
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 function Invoke-Run {
@@ -328,6 +448,10 @@ switch ($Command) {
     "start" { Invoke-Start }
     "stop" { Invoke-Stop }
     "run" { Invoke-Run }
+    "dev" { Invoke-Dev }
+    "package" { Invoke-Package }
+    "db-check" { Invoke-DbCheck }
+    "db-backup" { Invoke-DbCheck -WithBackup }
     "preflight" { Invoke-Preflight }
     "reset-admin" { Invoke-ResetAdmin }
     "factory-reset" { Invoke-FactoryReset }

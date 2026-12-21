@@ -48,10 +48,8 @@ Doble clic: `Iniciar-MON-RED.cmd` · `Detener-MON-RED.cmd` · `Limpiar-caches-MO
 Guía completa: [AGENTE-TELEMETRIA.md](AGENTE-TELEMETRIA.md) · visual: [guia-telemetria.html](guia-telemetria.html).
 
 ```powershell
-# 1) En el panel: equipo → Generar token agente (copia el comando)
-# 2) En el PC remoto, con dist\mon-red-agent.exe:
-cd C:\Tools
-.\mon-red-agent.exe --server http://IP-SERVIDOR:8440 --token mra_… --interval 15
+# 1) En el panel: equipo → Generar token agente → Copiar comando
+# 2) Pegar en PowerShell. El comando ya trae carpeta, IP actual del servidor y token.
 ```
 
 El intervalo fino se ajusta en **editar equipo → Intervalo agente**; el agente lo toma en la siguiente telemetría.

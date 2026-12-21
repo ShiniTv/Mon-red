@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Activity,
   Check,
   CheckCircle2,
   CircleHelp,
@@ -21,6 +20,8 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { BuhoMark } from '../../components/ui/BuhoMark';
+import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
 import { Modal } from '../../components/ui/Primitives';
 import type { ServiceCategory, ServicePriority } from '../../types';
 
@@ -145,7 +146,17 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function PublicReportPage() {
+export function PublicReportPage({
+  dark,
+  onToggleDark,
+  productName = 'B.U.H.O',
+  systemMarkSrc,
+}: {
+  dark: boolean;
+  onToggleDark: () => void;
+  productName?: string;
+  systemMarkSrc?: string;
+}) {
   const [loading, setLoading] = useState(true);
   const [enabled, setEnabled] = useState(false);
   const [orgName, setOrgName] = useState('MON-RED');
@@ -194,8 +205,8 @@ export function PublicReportPage() {
       try {
         const cfg = await api.publicReportConfig();
         setEnabled(cfg.enabled);
-        setOrgName(cfg.org_name || 'MON-RED');
-        document.title = 'MON-RED · Mesa IT';
+        setOrgName(cfg.org_name || productName);
+        document.title = `${productName} · Reportar una falla`;
       } catch {
         setEnabled(false);
       } finally {
@@ -402,7 +413,10 @@ export function PublicReportPage() {
 
   if (loading) {
     return (
-      <div className="report-shell h-dvh overflow-y-auto flex items-center justify-center pb-[env(safe-area-inset-bottom)]">
+      <div className="report-shell relative h-dvh overflow-y-auto flex items-center justify-center pb-[env(safe-area-inset-bottom)]">
+        <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))]">
+          <ThemeToggleButton dark={dark} onToggle={onToggleDark} />
+        </div>
         <div className="w-full max-w-[680px] px-4">
           <div className="report-card h-[280px] animate-pulse" />
         </div>
@@ -412,10 +426,13 @@ export function PublicReportPage() {
 
   if (!enabled) {
     return (
-      <div className="report-shell h-dvh overflow-y-auto flex items-center justify-center p-6 pb-[env(safe-area-inset-bottom)]">
+      <div className="report-shell relative h-dvh overflow-y-auto flex items-center justify-center p-6 pb-[env(safe-area-inset-bottom)]">
+        <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))]">
+          <ThemeToggleButton dark={dark} onToggle={onToggleDark} />
+        </div>
         <div className="max-w-sm text-center space-y-3">
-          <div className="report-mark mx-auto">
-            <LifeBuoy className="w-5 h-5" />
+          <div className="mx-auto inline-flex">
+            <BuhoMark size={48} animated={false} title={productName} src={systemMarkSrc} />
           </div>
           <h1 className="report-disabled-title">Reportes públicos desactivados</h1>
           <p className="report-group-footer">
@@ -432,15 +449,16 @@ export function PublicReportPage() {
         <div className="w-full max-w-[680px]">
           <header className="report-top">
             <div className="report-brand">
-              <span className="report-mark" aria-hidden="true">
-                <Activity className="w-4 h-4" />
-              </span>
+              <BuhoMark size={36} animated={false} title={productName} src={systemMarkSrc} />
               <div className="min-w-0">
-                <p className="report-brand-name">MON-RED</p>
-                <p className="report-brand-org">{orgName} · Mesa IT</p>
+                <p className="report-brand-name">{productName}</p>
+                <p className="report-brand-org">{orgName} · Mesa de servicio</p>
               </div>
             </div>
-            {!done && <p className="report-sla">Respuesta {sla.sla}</p>}
+            <div className="flex items-center gap-2 shrink-0">
+              {!done && <p className="report-sla">Respuesta {sla.sla}</p>}
+              <ThemeToggleButton dark={dark} onToggle={onToggleDark} />
+            </div>
           </header>
 
           <div className="report-card">

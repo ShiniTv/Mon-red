@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { BuhoMark } from '../../components/ui/BuhoMark';
 import { Button } from '../../components/ui/Button';
 import { Field, TextInput } from '../../components/ui/Field';
+import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
 import type { AuthUser } from '../../types';
 
 export function AuthScreen({
@@ -11,12 +12,16 @@ export function AuthScreen({
   organizationName,
   productName = 'MON-RED',
   systemMarkSrc,
+  dark,
+  onToggleDark,
   onAuthenticated,
 }: {
   needsSetup: boolean;
   organizationName: string;
   productName?: string;
   systemMarkSrc?: string;
+  dark: boolean;
+  onToggleDark: () => void;
   onAuthenticated: (user: AuthUser) => void;
 }) {
   const [username, setUsername] = useState(needsSetup ? 'admin' : '');
@@ -63,7 +68,10 @@ export function AuthScreen({
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="relative min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[var(--bg-canvas)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))]">
+        <ThemeToggleButton dark={dark} onToggle={onToggleDark} />
+      </div>
       <div className="w-full max-w-[400px] space-y-6">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center mb-1">

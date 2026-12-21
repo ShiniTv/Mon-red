@@ -13,7 +13,6 @@ import {
 } from '../../components/ui/Primitives';
 import { EmptyWorkbench, PageRoot } from '../../components/ui/EmptyWorkbench';
 import { PageSituation } from '../../components/ui/PageSituation';
-import { SignalStrip } from '../../components/ui/SignalStrip';
 import {
   ActiveFilterChips,
   DataCard,
@@ -283,6 +282,7 @@ export function DevicesPage({
 
       <PageSituation
         variant="strip"
+        className="!p-2 md:!p-2.5"
         eyebrow="Inventario"
         title={situationTitle}
         detail={
@@ -311,34 +311,6 @@ export function DevicesPage({
           },
         ]}
       />
-
-      {!inventoryEmpty && (
-        <SignalStrip
-          items={[
-            {
-              id: 'inv-total',
-              kind: 'kpi',
-              label: 'Equipos',
-              value: String(statusCounts.total),
-              accent: 'neutral',
-            },
-            {
-              id: 'inv-online',
-              kind: 'kpi',
-              label: 'Online',
-              value: String(statusCounts.online),
-              accent: 'ok',
-            },
-            {
-              id: 'inv-offline',
-              kind: 'kpi',
-              label: 'Offline / inalcanzables',
-              value: String(statusCounts.offline),
-              accent: statusCounts.offline > 0 ? 'danger' : 'ok',
-            },
-          ]}
-        />
-      )}
 
       <WorkbenchGrid layout="full" fill={fillWorkbench}>
         <div

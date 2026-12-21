@@ -15,6 +15,6 @@ if errorlevel 1 (
 echo.
 echo  El sistema YA esta corriendo en segundo plano.
 echo  Puedes cerrar esta ventana (o pulsar una tecla).
-echo  Panel: abre el navegador en la URL que salio arriba (suele ser http://127.0.0.1:8440).
+echo  Panel: usa la URL que salio arriba. Si 127.0.0.1 muestra otra version, abre la URL LAN.
 echo.
 pause

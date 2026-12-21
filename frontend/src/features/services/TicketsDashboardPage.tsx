@@ -7,7 +7,17 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import type { IssueSummaryRow, ServicePriority, ServiceRecordDto, ServiceStatus } from '../../types';
+import type {
+  IssueSummaryRow,
+  OperatorRow,
+  ServicePriority,
+  ServiceRecordDto,
+  ServiceStatus,
+} from '../../types';
+import {
+  AssignTicketButtons,
+  AssignTicketModal,
+} from './AssignTicketControls';
 import { Button, IconButton } from '../../components/ui/Button';
 import { formatRelativeTime } from '../../components/ui/Primitives';
 import { EmptyWorkbench, PageRoot } from '../../components/ui/EmptyWorkbench';
@@ -167,12 +177,16 @@ function inferIssueKey(row: ServiceRecordDto): string {
 export function TicketsDashboardPage({
   orgName,
   currentUserId,
+  canOperate = false,
+  onToast,
   onSelectTicket,
   onOpenQueue,
   onTvModeChange,
 }: {
   orgName: string;
   currentUserId: string;
+  canOperate?: boolean;
+  onToast?: (msg: string, tone?: 'info' | 'success' | 'error') => void;
   onSelectTicket: (id: string) => void;
   onOpenQueue: () => void;
   onTvModeChange?: (active: boolean) => void;
@@ -186,6 +200,9 @@ export function TicketsDashboardPage({
   const [issueSummary, setIssueSummary] = useState<IssueSummaryRow[]>([]);
   const [page, setPage] = useState(0);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [operators, setOperators] = useState<OperatorRow[]>([]);
+  const [assignTarget, setAssignTarget] = useState<ServiceRecordDto | null>(null);
+  const [assignBusy, setAssignBusy] = useState(false);
   const [openHistory, setOpenHistory] = useState<number[]>([]);
   const [breachedHistory, setBreachedHistory] = useState<number[]>([]);
   const [inProgressHistory, setInProgressHistory] = useState<number[]>([]);
@@ -207,6 +224,31 @@ export function TicketsDashboardPage({
       if (!silent) setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!canOperate) return;
+    api.listOperators().then(setOperators).catch(() => setOperators([]));
+  }, [canOperate]);
+
+  async function handleAssign(id: string, userId: string | null) {
+    setAssignBusy(true);
+    try {
+      await api.updateServiceRecord(id, {
+        assigned_to_user_id: userId,
+        clear_assignee: !userId,
+      });
+      const name = userId
+        ? operators.find((op) => op.id === userId)?.full_name || 'técnico'
+        : null;
+      onToast?.(name ? `Ticket asignado a ${name}` : 'Ticket sin asignar', 'success');
+      setAssignTarget(null);
+      await load(true);
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : 'No se pudo asignar el ticket', 'error');
+    } finally {
+      setAssignBusy(false);
+    }
+  }
 
   useEffect(() => {
     load();
@@ -457,6 +499,17 @@ export function TicketsDashboardPage({
               ? 'border-l-2 border-l-[var(--status-warn-border)]'
               : ''
         }
+        actions={
+          canOperate && !tvMode ? (
+            <AssignTicketButtons
+              row={row}
+              currentUserId={currentUserId}
+              busy={assignBusy}
+              onTake={() => handleAssign(row.id, currentUserId)}
+              onOpenAssign={() => setAssignTarget(row)}
+            />
+          ) : undefined
+        }
       />
     );
   }
@@ -535,7 +588,8 @@ export function TicketsDashboardPage({
       )}
 
       <PageSituation
-        className={tvMode ? '!p-4 md:!p-5' : ''}
+        variant={tvMode ? 'hero' : 'strip'}
+        className={tvMode ? '!p-4 md:!p-5' : '!p-2 md:!p-2.5'}
         eyebrow={tvMode ? undefined : `Mesa de servicio · ${orgName}`}
         title={queueTitle}
         detail={`${openCount} abiertos · ${inProgressCount} en progreso · ${breachedCount} SLA vencido · ${scheduledCount} programados`}
@@ -562,60 +616,33 @@ export function TicketsDashboardPage({
         ]}
       />
 
-      <SignalStrip
-        items={
-          tvMode
-            ? [
-                {
-                  id: 'open',
-                  kind: 'kpi',
-                  label: 'Abiertos',
-                  value: String(openCount),
-                  accent: openCount > 0 ? 'warn' : 'neutral',
-                },
-                {
-                  id: 'progress',
-                  kind: 'kpi',
-                  label: 'En progreso',
-                  value: String(inProgressCount),
-                  accent: inProgressCount > 0 ? 'warn' : 'neutral',
-                },
-                {
-                  id: 'breached',
-                  kind: 'kpi',
-                  label: 'SLA vencido',
-                  value: String(breachedCount),
-                  accent: breachedCount > 0 ? 'danger' : 'neutral',
-                },
-              ]
-            : [
-                {
-                  id: 'open-spark',
-                  kind: 'spark',
-                  label: 'Abiertos',
-                  points: openHistory.length ? openHistory : [openCount],
-                  tone: openCount > 0 ? 'warn' : 'ok',
-                  empty: 'Sin serie aún',
-                },
-                {
-                  id: 'progress-spark',
-                  kind: 'spark',
-                  label: 'En progreso',
-                  points: inProgressHistory.length ? inProgressHistory : [inProgressCount],
-                  tone: inProgressCount > 0 ? 'warn' : 'neutral',
-                  empty: 'Sin serie aún',
-                },
-                {
-                  id: 'breached-spark',
-                  kind: 'spark',
-                  label: 'SLA vencido',
-                  points: breachedHistory.length ? breachedHistory : [breachedCount],
-                  tone: breachedCount > 0 ? 'danger' : 'ok',
-                  empty: 'Sin serie aún',
-                },
-              ]
-        }
-      />
+      {tvMode && (
+        <SignalStrip
+          items={[
+            {
+              id: 'open',
+              kind: 'kpi',
+              label: 'Abiertos',
+              value: String(openCount),
+              accent: openCount > 0 ? 'warn' : 'neutral',
+            },
+            {
+              id: 'progress',
+              kind: 'kpi',
+              label: 'En progreso',
+              value: String(inProgressCount),
+              accent: inProgressCount > 0 ? 'warn' : 'neutral',
+            },
+            {
+              id: 'breached',
+              kind: 'kpi',
+              label: 'SLA vencido',
+              value: String(breachedCount),
+              accent: breachedCount > 0 ? 'danger' : 'neutral',
+            },
+          ]}
+        />
+      )}
 
       <WorkbenchGrid layout="main-rail" fill={fillWorkbench} className={tvMode ? 'md:flex-1' : ''}>
         <WorkbenchMain className="flex flex-col gap-3 min-h-0 md:h-full">
@@ -762,6 +789,19 @@ export function TicketsDashboardPage({
           )}
         </WorkbenchRail>
       </WorkbenchGrid>
+      <AssignTicketModal
+        open={Boolean(assignTarget)}
+        title={assignTarget?.title ?? ''}
+        operators={operators}
+        currentUserId={currentUserId}
+        assignedToId={assignTarget?.assigned_to_user_id}
+        busy={assignBusy}
+        onClose={() => setAssignTarget(null)}
+        onAssign={(userId) => {
+          if (!assignTarget) return;
+          return handleAssign(assignTarget.id, userId);
+        }}
+      />
     </PageRoot>
   );
 }

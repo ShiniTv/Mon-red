@@ -51,6 +51,10 @@ import {
 import { WorkbenchGrid, WorkbenchMain } from '../../components/ui/WorkbenchGrid';
 import { DateMenu } from '../../components/ui/DateMenu';
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import {
+  AssignTicketButtons,
+  AssignTicketModal,
+} from './AssignTicketControls';
 import { SERVICE_DEPARTMENTS } from './departments';
 
 function slaState(row: { status: ServiceStatus; sla_due_at?: string | null }) {
@@ -181,6 +185,7 @@ function isOverdue(row: { status: ServiceStatus; scheduled_at?: string | null })
 export function ServicesPage({
   devices,
   canOperate,
+  currentUserId,
   initialDeviceId,
   initialTicketId,
   onInitialTicketConsumed,
@@ -189,6 +194,7 @@ export function ServicesPage({
 }: {
   devices: DeviceDto[];
   canOperate: boolean;
+  currentUserId?: string;
   initialDeviceId?: string | null;
   initialTicketId?: string | null;
   onInitialTicketConsumed?: () => void;
@@ -228,6 +234,8 @@ export function ServicesPage({
   const [scheduledAt, setScheduledAt] = useState('');
   const [performedBy, setPerformedBy] = useState('');
 
+  const [assignTarget, setAssignTarget] = useState<ServiceRecordDto | null>(null);
+  const [assignBusy, setAssignBusy] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ServiceRecordDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -506,6 +514,27 @@ export function ServicesPage({
     }
   }
 
+  async function handleAssign(id: string, userId: string | null) {
+    setAssignBusy(true);
+    try {
+      await api.updateServiceRecord(id, {
+        assigned_to_user_id: userId,
+        clear_assignee: !userId,
+      });
+      const name = userId
+        ? operators.find((op) => op.id === userId)?.full_name || 'técnico'
+        : null;
+      onToast(name ? `Ticket asignado a ${name}` : 'Ticket sin asignar', 'success');
+      setAssignTarget(null);
+      await load();
+      if (detailId === id) await openDetail(id);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'No se pudo asignar el ticket', 'error');
+    } finally {
+      setAssignBusy(false);
+    }
+  }
+
   async function handleQuickStatus(id: string, next: ServiceStatus) {
     try {
       await api.updateServiceRecord(id, { status: next });
@@ -609,20 +638,30 @@ export function ServicesPage({
     </div>
   );
 
-  type AgendaTab = 'all' | ServiceAgendaFilter | 'sla';
-  const agendaTabValue: AgendaTab = slaOnlyBreached ? 'sla' : agenda || 'all';
+  type AgendaTab = 'all' | ServiceAgendaFilter | 'sla' | 'closed';
+  const agendaTabValue: AgendaTab = slaOnlyBreached
+    ? 'sla'
+    : filterStatus === 'closed' && !agenda
+      ? 'closed'
+      : agenda || 'all';
 
   function applyAgendaTab(id: AgendaTab) {
     if (id === 'sla') {
       setSlaOnlyBreached(true);
       setAgenda('');
-      load({ agenda: '' });
+      setFilterStatus('all');
+      load({ agenda: '', filterStatus: 'all' });
+      return;
+    }
+    if (id === 'closed') {
+      applyStatusChip('closed');
       return;
     }
     const next = (id === 'all' ? '' : id) as '' | ServiceAgendaFilter;
     setAgenda(next);
     setSlaOnlyBreached(false);
-    load({ agenda: next });
+    setFilterStatus('all');
+    load({ agenda: next, filterStatus: 'all' });
   }
 
   const refreshIcon = (
@@ -633,6 +672,13 @@ export function ServicesPage({
     if (!canOperate) return null;
     return (
       <>
+        <AssignTicketButtons
+          row={row}
+          currentUserId={currentUserId}
+          busy={assignBusy}
+          onTake={() => currentUserId && handleAssign(row.id, currentUserId)}
+          onOpenAssign={() => setAssignTarget(row)}
+        />
         {row.status === 'open' && (
           <Button
             type="button"
@@ -758,7 +804,8 @@ export function ServicesPage({
       </div>
 
       <PageSituation
-        eyebrow="Cola de servicios"
+        variant="strip"
+        className="!p-2 md:!p-2.5"
         title={openCount > 0 ? `${openCount} tickets activos` : 'Sin tickets activos'}
         detail={`${slaBreachedCount} SLA vencido · ${scheduledCount} programados · ${visibleRows.length} en vista`}
         chips={[
@@ -775,50 +822,13 @@ export function ServicesPage({
             onClick: () => applyStatusChip('in_progress'),
           },
           {
-            label: 'Programados',
-            value: scheduledCount,
-            tone: scheduledCount > 0 ? 'ok' : 'neutral',
-            onClick: () => applyStatusChip('scheduled'),
+            label: 'Cerrados',
+            value: rows.filter((r) => r.status === 'closed').length,
+            tone: 'ok',
+            onClick: () => applyStatusChip('closed'),
           },
         ]}
       />
-
-      <div className="shrink-0 flex flex-wrap gap-x-3 gap-y-1 items-baseline">
-        {(Object.keys(STATUS_LABELS) as ServiceStatus[]).map((s) => {
-          const count = rows.filter((r) => r.status === s).length;
-          if (count === 0 && s === 'cancelled') return null;
-          const active = filterStatus === s && !agenda && !slaOnlyBreached;
-          const tone =
-            s === 'closed'
-              ? 'text-[var(--status-ok-fg)]'
-              : s === 'in_progress'
-                ? 'text-[var(--status-warn-fg)]'
-                : s === 'scheduled'
-                  ? 'text-[var(--status-info-fg)]'
-                  : s === 'cancelled'
-                    ? 'text-[var(--text-muted)]'
-                    : 'text-[var(--text-primary)]';
-          return (
-            <button
-              key={s}
-              type="button"
-              onClick={() => applyStatusChip(s)}
-              className={`inline-flex items-baseline gap-1.5 min-h-11 md:min-h-0 py-1 px-1 -mx-1 rounded-[var(--radius-control)] touch-manipulation cursor-pointer ${
-                active ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              <span className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
-                {STATUS_LABELS[s]}
-              </span>
-              <span
-                className={`font-mono-num font-semibold text-[length:var(--type-body)] tabular-nums ${tone}`}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
 
       <WorkbenchGrid fill className="md:flex-1 md:min-h-0">
         <WorkbenchMain className="flex flex-col gap-3 min-h-0 md:h-full md:min-h-0">
@@ -832,17 +842,12 @@ export function ServicesPage({
               ['scheduled', 'Programados'],
             ] as const
           ).map(([id, label]) => {
-            const active = agenda === id && !slaOnlyBreached;
+            const active = agenda === id && !slaOnlyBreached && filterStatus === 'all';
             return (
               <button
                 key={id || 'all'}
                 type="button"
-                onClick={() => {
-                  const next = id as '' | ServiceAgendaFilter;
-                  setAgenda(next);
-                  setSlaOnlyBreached(false);
-                  load({ agenda: next });
-                }}
+                onClick={() => applyAgendaTab((id || 'all') as AgendaTab)}
                 className={`h-7 px-2 rounded-[calc(var(--radius-control)-2px)] text-[length:var(--type-caption)] font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-subtle)]'
@@ -855,11 +860,7 @@ export function ServicesPage({
           })}
           <button
             type="button"
-            onClick={() => {
-              setSlaOnlyBreached(true);
-              setAgenda('');
-              load({ agenda: '' });
-            }}
+            onClick={() => applyAgendaTab('sla')}
             className={`h-7 px-2 rounded-[calc(var(--radius-control)-2px)] text-[length:var(--type-caption)] font-medium transition-colors cursor-pointer ${
               slaOnlyBreached
                 ? 'bg-[var(--bg-surface)] text-[var(--status-danger-fg)] shadow-[var(--shadow-subtle)]'
@@ -867,6 +868,17 @@ export function ServicesPage({
             }`}
           >
             SLA vencidos
+          </button>
+          <button
+            type="button"
+            onClick={() => applyStatusChip('closed')}
+            className={`h-7 px-2 rounded-[calc(var(--radius-control)-2px)] text-[length:var(--type-caption)] font-medium transition-colors cursor-pointer ${
+              filterStatus === 'closed' && !agenda && !slaOnlyBreached
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-subtle)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Cerrados
           </button>
         </div>
 
@@ -883,6 +895,7 @@ export function ServicesPage({
               { id: 'upcoming', label: '7 días' },
               { id: 'scheduled', label: 'Programados' },
               { id: 'sla', label: 'SLA' },
+              { id: 'closed', label: 'Cerrados' },
             ]}
           />
           <div className="relative flex-1 min-w-0">
@@ -1343,6 +1356,13 @@ export function ServicesPage({
 
                   {canOperate && (
                     <div className="grid grid-cols-2 md:flex md:flex-wrap gap-2">
+                      <AssignTicketButtons
+                        row={detail}
+                        currentUserId={currentUserId}
+                        busy={assignBusy}
+                        onTake={() => currentUserId && handleAssign(detail.id, currentUserId)}
+                        onOpenAssign={() => setAssignTarget(detail)}
+                      />
                       <Button type="button" variant="secondary" size="sm" onClick={() => openEdit(detail)}>
                         Editar
                       </Button>
@@ -1803,6 +1823,19 @@ export function ServicesPage({
           </div>
         </div>
       )}
+      <AssignTicketModal
+        open={Boolean(assignTarget)}
+        title={assignTarget?.title ?? ''}
+        operators={operators}
+        currentUserId={currentUserId}
+        assignedToId={assignTarget?.assigned_to_user_id}
+        busy={assignBusy}
+        onClose={() => setAssignTarget(null)}
+        onAssign={(userId) => {
+          if (!assignTarget) return;
+          return handleAssign(assignTarget.id, userId);
+        }}
+      />
     </PageRoot>
   );
 }

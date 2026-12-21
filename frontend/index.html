@@ -10,7 +10,14 @@
     <link rel="icon" type="image/png" sizes="64x64" href="/brand/buho-icon-64.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/brand/buho-icon-180.png" />
-    <title>MON-RED — Auditoría, gestión y atención</title>
+    <title>B.U.H.O — Auditoría, gestión y atención</title>
+    <script>
+      try {
+        var savedTheme = localStorage.getItem('mon-red-theme');
+        var darkTheme = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (darkTheme) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
     <!-- San Francisco via system stack (SF Pro / SF Mono on Apple; Segoe UI / Consolas elsewhere). No Google Fonts. -->
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />

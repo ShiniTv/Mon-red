@@ -260,8 +260,6 @@ export function App() {
   const [notifPermission, setNotifPermission] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'denied'
   );
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-
   const [overview, setOverview] = useState<FleetOverview | null>(null);
   const [devices, setDevices] = useState<DeviceDto[]>([]);
   const [incidents, setIncidents] = useState<IncidentDto[]>([]);
@@ -269,7 +267,7 @@ export function App() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [incidentsInitialSubTab, setIncidentsInitialSubTab] = useState<
-    'channels' | 'templates' | 'deliveries' | 'rules' | undefined
+    'channels' | 'templates' | 'deliveries' | 'rules' | 'shifts' | undefined
   >(undefined);
   const [formOpen, setFormOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<DeviceDto | null>(null);
@@ -522,7 +520,6 @@ export function App() {
         );
         scheduleOverviewRefresh();
       } else if (ev.type === 'incident_created') {
-        setBannerDismissed(false);
         pushToast(`Alerta: ${ev.payload.title}`, 'error');
         if (soundEnabled) {
           playAlertSound(ev.payload.severity);
@@ -577,9 +574,6 @@ export function App() {
   const isAdmin = hasPermission(user, 'settings.manage') || hasPermission(user, 'incidents.manage');
   const openIncidents = incidents.filter((i) => i.status !== 'resolved');
   const openIncidentsCount = openIncidents.length;
-  const criticalOpen = openIncidents.filter(
-    (i) => i.severity === 'critical' || i.severity === 'high'
-  );
 
   async function handleEnableNotifications() {
     const res = await requestDesktopNotifications();
@@ -668,7 +662,12 @@ export function App() {
   if (appSurface === 'report') {
     return (
       <Suspense fallback={<SectionFallback />}>
-        <PublicReportPage />
+        <PublicReportPage
+          dark={dark}
+          onToggleDark={() => setDark((d) => !d)}
+          productName={productName}
+          systemMarkSrc={systemMarkSrc}
+        />
       </Suspense>
     );
   }
@@ -690,6 +689,8 @@ export function App() {
             organizationName={orgName}
             productName={productName}
             systemMarkSrc={systemMarkSrc}
+            dark={dark}
+            onToggleDark={() => setDark((d) => !d)}
             onAuthenticated={(u) => {
               setNeedsSetup(false);
               setUser(u);
@@ -1131,50 +1132,6 @@ export function App() {
 
       {/* Main Content — relative so the phone dock can float over scroll content */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative">
-        {/* Persistent Critical Alert Banner — status tokens; one compact phone row */}
-        {criticalOpen.length > 0 && !bannerDismissed && section !== 'noc' && (
-          <div className="bg-[var(--status-danger-bg)] border-b border-[var(--status-danger-border)] text-[var(--text-primary)] px-3 py-1.5 md:px-4 text-[length:var(--type-label)] flex items-center justify-between gap-2 no-print">
-            <div className="flex items-center gap-2 font-medium min-w-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-danger-fg)] animate-pulse shrink-0" />
-              <span className="min-w-0 truncate">
-                {criticalOpen.length} crítico{criticalOpen.length === 1 ? '' : 's'}
-                <span className="hidden md:inline">
-                  {' '}
-                  · {criticalOpen[0].device_name} — {criticalOpen[0].title}
-                </span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                type="button"
-                variant="danger"
-                size="sm"
-                onClick={() => navigateSection('incidents')}
-              >
-                Atender
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="hidden md:inline-flex"
-                onClick={() => navigateSection('noc')}
-              >
-                Abrir NOC
-              </Button>
-              <button
-                type="button"
-                onClick={() => setBannerDismissed(true)}
-                className="phone-icon-btn shrink-0 md:h-7 md:w-7 md:min-h-7 md:min-w-7"
-                aria-label="Ocultar aviso"
-                title="Ocultar"
-              >
-                <MorphIconToggle icon={XIcon} size={16} label="Ocultar" />
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Phone nav bar — Apple HIG; section title (pages hide PageHeader on phone) */}
         {!tvMode && (
           <header className="md:hidden phone-topbar shrink-0 no-print">
@@ -1512,6 +1469,10 @@ export function App() {
                 onSelectIncident={setSelectedIncidentId}
                 onSelectDevice={setSelectedDeviceId}
                 onToast={pushToast}
+                onOpenShifts={() => {
+                  setIncidentsInitialSubTab('shifts');
+                  navigateSection('incidents');
+                }}
               />
             </div>
           )}
@@ -1532,6 +1493,8 @@ export function App() {
               <TicketsDashboardPage
                 orgName={orgName}
                 currentUserId={user.id}
+                canOperate={hasPermission(user, 'tickets.operate')}
+                onToast={pushToast}
                 onSelectTicket={(id) => {
                   setServicesTicketFocus(id);
                   navigateSection('services');
@@ -1550,6 +1513,7 @@ export function App() {
               <ServicesPage
                 devices={devices}
                 canOperate={hasPermission(user, 'tickets.operate')}
+                currentUserId={user.id}
                 initialDeviceId={servicesDeviceFilter}
                 initialTicketId={servicesTicketFocus}
                 onInitialTicketConsumed={() => {

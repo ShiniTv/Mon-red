@@ -1,0 +1,8 @@
+# Preservar terminaciones de linea exactas en migraciones SQL (sqlx valida checksum SHA-384).
+# En .gitattributes gana la ultima regla que coincide.
+# Toda migracion nueva (0006+) usa LF. Las 0001-0004 se aplicaron en Windows con CRLF.
+backend/migrations_pg/*.sql text eol=lf
+backend/migrations_pg/0001_baseline.sql text eol=crlf
+backend/migrations_pg/0002_agent_audit_retention.sql text eol=crlf
+backend/migrations_pg/0003_integer_to_bigint.sql text eol=crlf
+backend/migrations_pg/0004_agent_interval.sql text eol=crlf

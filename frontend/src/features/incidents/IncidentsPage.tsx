@@ -163,7 +163,16 @@ export function IncidentsPage({
   const [waApiUrl, setWaApiUrl] = useState('');
   const [waToken, setWaToken] = useState('');
   const [waTo, setWaTo] = useState('');
-  const [waDestKind, setWaDestKind] = useState<'phone' | 'group'>('phone');
+  const [waDestKind, setWaDestKind] = useState<'phone' | 'group'>('group');
+  const [waManualDest, setWaManualDest] = useState(false);
+  const [waSetup, setWaSetup] = useState<{
+    bridge_url: string;
+    has_local_key: boolean;
+    bridge_ready: boolean;
+    message: string;
+    groups: Array<{ id: string; name: string }>;
+  } | null>(null);
+  const [waSetupBusy, setWaSetupBusy] = useState(false);
   const [smtpHost, setSmtpHost] = useState('');
   const [smtpPort, setSmtpPort] = useState(587);
   const [smtpTls, setSmtpTls] = useState<'starttls' | 'tls' | 'none'>('starttls');
@@ -210,7 +219,8 @@ export function IncidentsPage({
     setWaApiUrl('');
     setWaToken('');
     setWaTo('');
-    setWaDestKind('phone');
+    setWaDestKind('group');
+    setWaManualDest(false);
     setSmtpHost('');
     setSmtpPort(587);
     setSmtpTls('starttls');
@@ -224,6 +234,33 @@ export function IncidentsPage({
     resetChannelForm();
     setChannelModal(true);
   }
+
+  async function loadWhatsAppSetup() {
+    setWaSetupBusy(true);
+    try {
+      const setup = await api.getWhatsAppSetup();
+      setWaSetup(setup);
+      setWaApiUrl((prev) => prev.trim() || setup.bridge_url);
+    } catch (err) {
+      const fallback = 'http://127.0.0.1:3001/message/sendText/monred';
+      setWaApiUrl((prev) => prev.trim() || fallback);
+      setWaSetup({
+        bridge_url: fallback,
+        has_local_key: false,
+        bridge_ready: false,
+        message: err instanceof Error ? err.message : 'No se pudo leer el puente de WhatsApp',
+        groups: [],
+      });
+    } finally {
+      setWaSetupBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (channelModal && chType === 'whatsapp') {
+      void loadWhatsAppSetup();
+    }
+  }, [channelModal, chType]);
 
   function openEditChannel(ch: AlertChannelRow) {
     const cfg = parseChannelConfig(ch.config_json);
@@ -340,6 +377,10 @@ export function IncidentsPage({
 
   async function handleSaveChannel(e: React.FormEvent) {
     e.preventDefault();
+    if (chType === 'whatsapp' && !waTo.trim()) {
+      onToast(waDestKind === 'group' ? 'Elige el grupo de WhatsApp' : 'Indica el teléfono de WhatsApp', 'error');
+      return;
+    }
     setSavingCh(true);
     try {
       const config =
@@ -1241,12 +1282,18 @@ export function IncidentsPage({
       {subTab === 'shifts' && (
         <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
-              Guardia activa:{' '}
-              {onDuty.length === 0
-                ? 'nadie en turno ahora'
-                : onDuty.map((o) => `${o.full_name} (${o.shift_label})`).join(' · ')}
-            </p>
+            <div className="min-w-0 space-y-1">
+              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                Aquí se programa quién está de guardia. Pase de turno solo muestra el relevo; no se
+                configura en Sistema.
+              </p>
+              <p className="text-[length:var(--type-caption)] text-[var(--text-muted)]">
+                Guardia activa:{' '}
+                {onDuty.length === 0
+                  ? 'nadie en turno ahora'
+                  : onDuty.map((o) => `${o.full_name} (${o.shift_label})`).join(' · ')}
+              </p>
+            </div>
             {isAdmin && (
               <Button variant="primary" size="sm" onClick={() => setShiftModal(true)} className="shrink-0">
                 <Plus className="w-3.5 h-3.5" />
@@ -1504,49 +1551,99 @@ export function IncidentsPage({
 
           {chType === 'whatsapp' && (
             <div className="space-y-3">
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                Usa el puente <span className="font-mono-num">integrations/whatsapp-webjs</span>. URL típica:{' '}
-                <span className="font-mono-num">http://127.0.0.1:3001/message/sendText/monred</span>.
-                Un canal por grupo (ej. «TI Guardia»).
-              </p>
-              <TextInput
-                required
-                value={waApiUrl}
-                onChange={(e) => setWaApiUrl(e.target.value)}
-                placeholder="http://127.0.0.1:3001/message/sendText/monred"
-                className="font-mono-num"
-                aria-label="URL del puente WhatsApp"
-              />
-              <TextInput
-                required={!editingChannelId}
-                value={waToken}
-                onChange={(e) => setWaToken(e.target.value)}
-                placeholder={editingChannelId ? 'API Key (dejar •••• para no cambiar)' : 'API Key del puente (.env)'}
-                className="font-mono-num" aria-label="API Key"
-              />
+              <div className="rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)] leading-relaxed">
+                <p>{waSetupBusy ? 'Leyendo el puente de WhatsApp…' : waSetup?.message || 'Preparando el puente local…'}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadWhatsAppSetup()}
+                  className="mt-1 text-[var(--text-primary)] underline-offset-2 hover:underline min-h-11 md:min-h-0"
+                >
+                  Actualizar grupos
+                </button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <SelectMenu
                   label="Tipo de destino"
                   className="w-full"
                   value={waDestKind}
-                  onChange={(id) => setWaDestKind(id as 'phone' | 'group')}
+                  onChange={(id) => {
+                    setWaDestKind(id as 'phone' | 'group');
+                    setWaManualDest(id !== 'group');
+                    setWaTo('');
+                  }}
                   options={[
-                    { id: 'phone', label: 'Número' },
                     { id: 'group', label: 'Grupo' },
+                    { id: 'phone', label: 'Número' },
                   ]}
                 />
-                <TextInput
-                  required
-                  value={waTo}
-                  onChange={(e) => setWaTo(e.target.value)}
-                  placeholder={
-                    waDestKind === 'group'
-                      ? 'JID grupo (ej. 120363...@g.us)'
-                      : 'Teléfono E.164 (ej. 584141234567)'
-                  }
-                  className="sm:col-span-2 font-mono-num" aria-label="Destino WhatsApp"
-                />
+                {waDestKind === 'group' && !waManualDest && (waSetup?.groups.length ?? 0) > 0 ? (
+                  <SelectMenu
+                    label="Grupo de WhatsApp"
+                    className="sm:col-span-2 w-full"
+                    value={waSetup?.groups.some((g) => g.id === waTo) ? waTo : ''}
+                    onChange={(id) => {
+                      if (id === '__manual__') {
+                        setWaManualDest(true);
+                        setWaTo('');
+                        return;
+                      }
+                      setWaTo(id);
+                      if (!chName.trim()) {
+                        const group = waSetup?.groups.find((g) => g.id === id);
+                        if (group) setChName(group.name);
+                      }
+                    }}
+                    options={[
+                      { id: '', label: 'Elige un grupo' },
+                      ...(waSetup?.groups.map((g) => ({ id: g.id, label: g.name })) ?? []),
+                      { id: '__manual__', label: 'Escribir ID a mano' },
+                    ]}
+                  />
+                ) : (
+                  <TextInput
+                    required
+                    value={waTo}
+                    onChange={(e) => setWaTo(e.target.value)}
+                    placeholder={
+                      waDestKind === 'group'
+                        ? 'ID del grupo, termina en @g.us'
+                        : 'Teléfono, ej. 584141234567'
+                    }
+                    className="sm:col-span-2 font-mono-num"
+                    aria-label="Destino WhatsApp"
+                  />
+                )}
               </div>
+              {waDestKind === 'group' && !waTo && (
+                <p className="text-xs text-[var(--status-warn-fg)]">Elige el grupo al que se enviarán los avisos.</p>
+              )}
+              <details className="text-xs text-[var(--text-secondary)]">
+                <summary className="cursor-pointer min-h-11 md:min-h-0 flex items-center">Ajustes avanzados del puente</summary>
+                <div className="space-y-2 pt-2">
+                  <TextInput
+                    required
+                    value={waApiUrl}
+                    onChange={(e) => setWaApiUrl(e.target.value)}
+                    placeholder="http://127.0.0.1:3001/message/sendText/monred"
+                    className="font-mono-num"
+                    aria-label="URL del puente WhatsApp"
+                  />
+                  <TextInput
+                    required={!editingChannelId && !waSetup?.has_local_key}
+                    value={waToken}
+                    onChange={(e) => setWaToken(e.target.value)}
+                    placeholder={
+                      waSetup?.has_local_key
+                        ? 'Se usa la clave del puente local'
+                        : editingChannelId
+                          ? 'API Key (dejar •••• para no cambiar)'
+                          : 'API Key del puente (.env)'
+                    }
+                    className="font-mono-num"
+                    aria-label="API Key"
+                  />
+                </div>
+              </details>
             </div>
           )}
 

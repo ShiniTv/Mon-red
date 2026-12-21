@@ -18,17 +18,12 @@ El intervalo se configura **por equipo** en el panel (editar dispositivo → *In
 ## PowerShell en el equipo monitoreado
 
 1. Copia `mon-red-agent.exe` al PC (ej. `C:\Tools\`).
-2. En el panel, genera el token y **copia el comando** (se muestra una sola vez).
-3. Abre PowerShell en esa carpeta y pega el comando, o usa este patrón:
+2. En el panel, genera el token y pulsa **Copiar comando**. El texto ya trae la carpeta del agente, la IP actual del servidor y el token.
+3. Pega el comando en PowerShell y ejecútalo. No hace falta escribir la IP a mano.
 
-```powershell
-cd C:\Tools
+Si la IP del servidor cambia, vuelve a copiar el comando: MON-RED detecta la IP de nuevo.
 
-.\mon-red-agent.exe `
-  --server http://IP-DEL-SERVIDOR:8440 `
-  --token mra_PEGAR_TOKEN_AQUI `
-  --interval 15
-```
+Si el agente corre en **otro** PC, copia también `mon-red-agent.exe` a ese equipo y ajusta solo la ruta de la carpeta. La IP del servidor ya viene en el comando.
 
 | Parámetro | Obligatorio | Descripción |
 |-----------|-------------|-------------|

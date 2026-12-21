@@ -240,10 +240,35 @@ export const api = {
       method: 'DELETE',
     }),
   generateAgentToken: (deviceId: string) =>
-    request<{ device_id: string; agent_token: string; install_cmd_windows: string }>(
-      `/api/devices/${deviceId}/agent-token`,
-      { method: 'POST' }
-    ),
+    request<{
+      device_id: string;
+      agent_token: string;
+      install_cmd_windows: string;
+      server_url?: string;
+      lan_ip?: string | null;
+      agent_dir?: string;
+      agent_exe?: string;
+    }>(`/api/devices/${deviceId}/agent-token`, { method: 'POST' }),
+  getAgentRuntime: () =>
+    request<{
+      lan_ip: string | null;
+      port: number;
+      server_url: string;
+      agent_dir: string;
+      agent_exe: string;
+    }>('/api/agent-runtime'),
+  buildAgentCommand: (token: string, intervalSec: number) =>
+    request<{
+      command: string;
+      server_url: string;
+      lan_ip: string | null;
+      agent_dir: string;
+      agent_exe: string;
+      port: number;
+    }>('/api/agent-command', {
+      method: 'POST',
+      body: JSON.stringify({ token, interval_sec: intervalSec }),
+    }),
 
   // Remote access
   launchRemote: (deviceId: string, tool: string, reason?: string) =>
@@ -572,6 +597,14 @@ export const api = {
     request<DeviceTrends>(`/api/devices/${id}/trends?days=${days}`),
   getHandoff: () => request<HandoffSummary>('/api/handoff'),
   listAlertChannels: () => request<AlertChannelRow[]>('/api/alert-channels'),
+  getWhatsAppSetup: () =>
+    request<{
+      bridge_url: string;
+      has_local_key: boolean;
+      bridge_ready: boolean;
+      message: string;
+      groups: Array<{ id: string; name: string }>;
+    }>('/api/whatsapp/setup'),
   createAlertChannel: (payload: {
     name: string;
     channel_type: 'telegram' | 'webhook' | 'email' | 'whatsapp';

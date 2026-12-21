@@ -18,6 +18,7 @@ mod monitor;
 mod ops;
 mod remote;
 mod runbooks;
+mod runtime_info;
 mod scanner;
 mod service_records;
 mod shifts;
@@ -218,6 +219,7 @@ async fn main() -> anyhow::Result<()> {
     // Iniciar motores en segundo plano
     monitor::spawn_monitor_engine(state.clone(), monitor_rx);
     alerts::spawn_alert_delivery_worker(state.clone());
+    alerts::spawn_whatsapp_bridge_watch();
     scanner::spawn_scheduled_scanner(state.clone());
     syslog::spawn_syslog_receiver(state.clone());
     api::spawn_scheduled_reports_worker(state.clone());

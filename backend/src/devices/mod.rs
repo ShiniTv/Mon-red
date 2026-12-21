@@ -1341,18 +1341,22 @@ pub async fn generate_agent_token(
     )
     .await?;
 
+    let runtime = crate::runtime_info::agent_runtime(state.config.server.port);
     Ok(Json(json!({
         "device_id": id,
         "agent_token": raw_token,
         "expires_at": expires_at,
         "token_ttl_days": ttl_days,
         "bind_client_ip": state.config.agent.bind_client_ip,
-        "install_cmd_windows": format!(
-            "mon-red-agent.exe --server http://<IP-SERVIDOR>:{} --token {} --interval {}",
+        "install_cmd_windows": crate::runtime_info::windows_agent_command(
             state.config.server.port,
-            raw_token,
-            dev.agent_interval_sec.clamp(10, 600)
-        )
+            &raw_token,
+            dev.agent_interval_sec
+        ),
+        "server_url": runtime.server_url,
+        "lan_ip": runtime.lan_ip,
+        "agent_dir": runtime.agent_dir,
+        "agent_exe": runtime.agent_exe
     })))
 }
 
@@ -1523,7 +1527,7 @@ pub async fn get_topology(
         last_packet_loss_pct: Option<f64>,
         open_incidents: i64,
         open_incident_id: Option<String>,
-        is_root_cause: i64,
+        is_root_cause: bool,
     }
 
     // Cap de nodos para flotas grandes (multi-sede); el UI debe filtrar por sede si hace falta.
@@ -1537,12 +1541,12 @@ pub async fn get_topology(
                (SELECT i.id FROM incidents i WHERE i.device_id = d.id AND i.status != 'resolved'
                  ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, i.started_at DESC
                  LIMIT 1) as open_incident_id,
-               (SELECT CASE WHEN EXISTS(
+               EXISTS(
                     SELECT 1 FROM incidents i
                     WHERE i.device_id = d.id AND i.status != 'resolved'
                       AND (i.suppressed_children_count > 0 OR i.root_incident_id IS NULL)
                       AND i.incident_type IN ('device_down', 'device_degraded', 'interface_down')
-               ) THEN 1 ELSE 0 END) as is_root_cause
+               ) as is_root_cause
         FROM devices d
         WHERE d.is_enabled = 1
         ORDER BY d.device_type, d.display_name
@@ -1578,7 +1582,7 @@ pub async fn get_topology(
             last_packet_loss_pct: r.last_packet_loss_pct,
             open_incidents: r.open_incidents,
             open_incident_id: r.open_incident_id,
-            is_root_cause: r.is_root_cause != 0,
+            is_root_cause: r.is_root_cause,
         });
     }
 

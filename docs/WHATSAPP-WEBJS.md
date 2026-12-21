@@ -13,15 +13,18 @@ MON-RED  →  http://127.0.0.1:3001/...  →  whatsapp-web.js  →  WhatsApp
 
 ## 1. Arrancar el puente
 
+MON-RED arranca el puente solo al iniciar el sistema. No hace falta dejar una ventana abierta.
+
+Si hay que vincular el teléfono la primera vez:
+
 ```powershell
 cd C:\Users\USUARIO\Documents\MON-RED
 powershell -ExecutionPolicy Bypass -File .\integrations\whatsapp-webjs\iniciar.ps1
 ```
 
-- Primera vez instala `npm` (Chromium/Puppeteer puede tardar).  
-- Deja la ventana abierta.  
-- Cuando salga el **QR**, en el móvil: WhatsApp → **Dispositivos vinculados** → escanear.  
-- Estado: http://127.0.0.1:3001/status → `"ready": true`
+- Primera vez instala `npm` (Chromium/Puppeteer puede tardar).
+- Si pide QR, en el móvil: WhatsApp → **Dispositivos vinculados** → escanear.
+- El registro queda en `integrations\whatsapp-webjs\bridge.log`.
 
 API Key: `integrations\whatsapp-webjs\.env` → `AUTHENTICATION_API_KEY`
 
@@ -35,15 +38,11 @@ powershell -ExecutionPolicy Bypass -File .\integrations\whatsapp-webjs\detener.p
 
 ## 2. Canal en MON-RED
 
-**Incidentes → Canales → WhatsApp:**
+**Incidentes → Canales → Nuevo canal → WhatsApp:**
 
-| Campo | Valor |
-|--------|--------|
-| URL | `http://127.0.0.1:3001/message/sendText/monred` |
-| API Key | la de `.env` |
-| Destino | `58424…` (E.164) o `120363…@g.us` (grupo) |
-| Escalamiento | Nivel 1 |
-| Criticidad | Todos (si quieres tickets medium/low) |
+Con el puente en marcha, MON-RED rellena la URL y la clave local, y muestra la lista de grupos. Elige el grupo y guarda. Un canal por grupo.
+
+Si el puente no está listo, arráncalo, escanea el QR y pulsa **Actualizar grupos**.
 
 **Probar** con un solo mensaje. La política de envío vive en el menú **Notificaciones** (P1–P4).
 
@@ -65,7 +64,7 @@ Detalle operativo: [CHECKLIST-WHATSAPP.md](CHECKLIST-WHATSAPP.md).
 
 ## 3. Grupo
 
-El JID debe terminar en `@g.us`. Con el puente listo puedes listar chats desde la consola de Node o enviar a un número primero para validar.
+Con el puente listo, el formulario de canal lista los grupos de WhatsApp. Elige el grupo por nombre. El ID manual solo hace falta si el grupo no aparece.
 
 ---
 

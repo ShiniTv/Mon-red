@@ -2,12 +2,13 @@
 
 ## 1. Arrancar puente
 
+El puente arranca con MON-RED. Si hace falta vincular el teléfono:
+
 ```powershell
-cd C:\Users\USUARIO\Documents\MON-RED
 powershell -ExecutionPolicy Bypass -File .\integrations\whatsapp-webjs\iniciar.ps1
 ```
 
-Escanea el QR → http://127.0.0.1:3001/status → `"ready": true`
+La sesión queda guardada. Cerrar la ventana de arranque no detiene el envío.
 
 Anti-abuso del puente (defaults):
 - `SEND_GAP_MS=4000` — pausa entre mensajes

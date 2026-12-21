@@ -46,6 +46,7 @@ import {
   StatusBadge,
   UptimeBarStrip,
 } from '../../components/ui/Primitives';
+import { copyToClipboard } from '../../utils/clipboard';
 const SERVICE_TYPE_SHORT: Record<ServiceType, string> = {
   repair: 'Reparación',
   maintenance: 'Mantenimiento',
@@ -110,6 +111,9 @@ export function DeviceDrawer({
 
   // Agent token generated
   const [agentCmd, setAgentCmd] = useState<string | null>(null);
+  const [agentToken, setAgentToken] = useState<string | null>(null);
+  const [agentServerUrl, setAgentServerUrl] = useState<string | null>(null);
+  const [agentCopying, setAgentCopying] = useState(false);
   const [remoteJobs, setRemoteJobs] = useState<RemoteCommandJobRow[]>([]);
   const [cmdKey, setCmdKey] = useState('system_info');
   const [cmdService, setCmdService] = useState('');
@@ -144,7 +148,12 @@ export function DeviceDrawer({
       setLastCli(null);
       setRemoteReason('');
       setAgentCmd(null);
+      setAgentToken(null);
       setShowAddSvc(false);
+      api
+        .getAgentRuntime()
+        .then((runtime) => setAgentServerUrl(runtime.server_url))
+        .catch(() => setAgentServerUrl(null));
       setDiag(null);
       load(deviceId);
     } else {
@@ -215,11 +224,36 @@ export function DeviceDrawer({
     if (!dev) return;
     try {
       const res = await api.generateAgentToken(dev.id);
-      setAgentCmd(res.install_cmd_windows || `mon-red-agent.exe --server ${window.location.origin} --token ${res.agent_token}`);
-      onToast('Token de agente generado. Guárdalo ahora.', 'success');
+      setAgentToken(res.agent_token);
+      setAgentCmd(
+        res.install_cmd_windows ||
+          `mon-red-agent.exe --server ${res.server_url || window.location.origin} --token ${res.agent_token}`
+      );
+      if (res.server_url) setAgentServerUrl(res.server_url);
+      onToast('Comando listo. Cópialo y pégalo en PowerShell.', 'success');
       load(dev.id);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Error generando token', 'error');
+    }
+  }
+
+  async function handleCopyAgentCmd() {
+    if (!agentCmd) return;
+    setAgentCopying(true);
+    try {
+      let command = agentCmd;
+      if (agentToken) {
+        const fresh = await api.buildAgentCommand(agentToken, dev?.agent_interval_sec ?? 30);
+        command = fresh.command;
+        setAgentCmd(command);
+        setAgentServerUrl(fresh.server_url);
+      }
+      const ok = await copyToClipboard(command);
+      onToast(ok ? 'Comando copiado. Pégalo en PowerShell.' : 'No se pudo copiar el comando', ok ? 'success' : 'error');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'No se pudo actualizar el comando', 'error');
+    } finally {
+      setAgentCopying(false);
     }
   }
 
@@ -588,7 +622,9 @@ export function DeviceDrawer({
                     Telemetría Interna (SNMP / Agente)
                   </h3>
                   <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
-                    Agente cada {dev.agent_interval_sec ?? 30}s · umbrales CPU/RAM en Ajustes → Umbrales
+                    Agente cada {dev.agent_interval_sec ?? 30}s
+                    {agentServerUrl ? ` · servidor ${agentServerUrl}` : ''}
+                    {' · '}umbrales CPU/RAM en Ajustes → Umbrales
                   </p>
                 </div>
                 {canOperate && (
@@ -606,11 +642,24 @@ export function DeviceDrawer({
                 <div className="p-3 rounded-[var(--radius-panel)] bg-violet-500/10 border border-violet-500/30 space-y-1.5 text-xs">
                   <div className="font-semibold text-violet-600 dark:text-violet-300 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    Comando mon-red-agent (copia ahora, no se vuelve a mostrar)
+                    Comando listo para PowerShell
                   </div>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">
+                    Ya incluye la carpeta del agente, la IP actual de este servidor y el token. Cópialo y pégalo en PowerShell. Si la IP del servidor cambia, vuelve a copiar: el comando se actualiza.
+                  </p>
                   <code className="block p-2 rounded bg-[var(--bg-surface)] font-mono-num text-xs break-all select-all">
                     {agentCmd}
                   </code>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={agentCopying}
+                    onClick={() => void handleCopyAgentCmd()}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {agentCopying ? 'Actualizando…' : 'Copiar comando'}
+                  </Button>
                 </div>
               )}
 

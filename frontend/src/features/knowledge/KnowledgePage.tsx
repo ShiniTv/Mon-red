@@ -21,6 +21,29 @@ import {
   WorkbenchRail,
 } from '../../components/ui/WorkbenchGrid';
 
+const GUIDE_FILTERS = [
+  { id: 'all', label: 'Todas' },
+  { id: 'mikrotik', label: 'MikroTik' },
+  { id: 'switch', label: 'Switch' },
+  { id: 'camera', label: 'Cámaras' },
+  { id: 'pc', label: 'PC / agente' },
+  { id: 'usuario', label: 'Usuario' },
+] as const;
+
+type GuideFilter = (typeof GUIDE_FILTERS)[number]['id'];
+
+function articleMatchesFilter(article: KnowledgeArticle, filter: GuideFilter): boolean {
+  if (filter === 'all') return true;
+  const hay = `${article.title} ${article.vendor} ${article.device_type} ${article.tags_json}`.toLowerCase();
+  if (filter === 'mikrotik') return hay.includes('mikrotik');
+  if (filter === 'switch') return article.device_type === 'switch' || hay.includes('switch') || hay.includes('poe');
+  if (filter === 'camera') {
+    return article.device_type === 'camera' || article.device_type === 'dvr' || hay.includes('camara') || hay.includes('cámara');
+  }
+  if (filter === 'pc') return hay.includes('agente') || hay.includes('pc');
+  return hay.includes('usuario') || hay.includes('ticket') || hay.includes('wifi') || hay.includes('impresora');
+}
+
 function parseTags(raw: string): string[] {
   try {
     const v = JSON.parse(raw);
@@ -86,6 +109,7 @@ export function KnowledgePage({
 }) {
   const [articles, setArticles] = useState<KnowledgeArticle[]>([]);
   const [search, setSearch] = useState('');
+  const [guideFilter, setGuideFilter] = useState<GuideFilter>('all');
   const [loading, setLoading] = useState(false);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<KnowledgeArticle | null>(null);
@@ -98,8 +122,9 @@ export function KnowledgePage({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isMdDown, setIsMdDown] = useState(false);
 
-  const selected = articles.find((a) => a.id === selectedId) ?? null;
-  const fillWorkbench = articles.length > 0;
+  const visibleArticles = articles.filter((a) => articleMatchesFilter(a, guideFilter));
+  const selected = visibleArticles.find((a) => a.id === selectedId) ?? null;
+  const fillWorkbench = visibleArticles.length > 0;
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
@@ -110,10 +135,10 @@ export function KnowledgePage({
   }, []);
 
   useEffect(() => {
-    if (!isMdDown && articles.length > 0 && !selectedId) {
-      setSelectedId(articles[0].id);
+    if (!isMdDown && visibleArticles.length > 0 && !visibleArticles.some((a) => a.id === selectedId)) {
+      setSelectedId(visibleArticles[0].id);
     }
-  }, [articles, selectedId, isMdDown]);
+  }, [visibleArticles, selectedId, isMdDown]);
 
   async function load() {
     setLoading(true);
@@ -289,7 +314,7 @@ export function KnowledgePage({
       <PageSituation
         variant="strip"
         eyebrow="Base de conocimiento"
-        title={search.trim() ? `Búsqueda: «${search.trim()}»` : `${articles.length} artículos`}
+        title={search.trim() ? `Búsqueda: «${search.trim()}»` : `${visibleArticles.length} artículos`}
         detail={
           loading
             ? 'Actualizando lista…'
@@ -298,7 +323,7 @@ export function KnowledgePage({
               : 'Procedimientos por marca, tipo o modelo.'
         }
         chips={[
-          { label: 'Resultados', value: articles.length, tone: 'neutral' },
+          { label: 'Resultados', value: visibleArticles.length, tone: 'neutral' },
           {
             label: 'Vendor',
             value: search.trim() ? 'filtro' : 'todos',
@@ -319,15 +344,33 @@ export function KnowledgePage({
         />
       </div>
 
+      {articles.length > 0 && (
+        <div className="shrink-0 flex flex-wrap gap-1.5">
+          {GUIDE_FILTERS.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              variant={guideFilter === item.id ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => setGuideFilter(item.id)}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      )}
+
       <WorkbenchGrid layout="main-rail" fill={fillWorkbench}>
         <WorkbenchMain className={fillWorkbench ? 'md:flex md:flex-col md:min-h-0 md:h-full' : ''}>
-          {articles.length === 0 ? (
+          {visibleArticles.length === 0 ? (
             <EmptyWorkbench
-              title="No hay artículos"
+              title={articles.length === 0 ? 'No hay artículos' : 'No hay guías en este filtro'}
               detail={
-                canOperate
-                  ? 'Crea el primero para documentar procedimientos del NOC.'
-                  : undefined
+                articles.length === 0
+                  ? canOperate
+                    ? 'Crea el primero para documentar procedimientos del NOC.'
+                    : undefined
+                  : 'Prueba otro filtro o busca por título.'
               }
               actions={
                 canOperate ? (
@@ -343,11 +386,11 @@ export function KnowledgePage({
               className={fillWorkbench ? 'md:flex-1 md:min-h-0' : ''}
               fill={fillWorkbench}
               title="Artículos"
-              count={articles.length}
+              count={visibleArticles.length}
               bodyClassName="p-0"
             >
               <DataList className="md:hidden divide-y divide-[var(--border-hairline)]">
-                {articles.map((a) => {
+                {visibleArticles.map((a) => {
                   const tagList = parseTags(a.tags_json);
                   return (
                     <DataCard
@@ -366,7 +409,7 @@ export function KnowledgePage({
                 })}
               </DataList>
               <DataTableSurface className="hidden md:block max-h-full overflow-y-auto">
-                {articles.map((a) => {
+                {visibleArticles.map((a) => {
                   const tagList = parseTags(a.tags_json);
                   return (
                     <OperateRow

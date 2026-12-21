@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
 Set-Location $Root
+. (Join-Path $PSScriptRoot "panel-runtime.ps1")
 
 function Write-Step([string]$Msg) { Write-Host "-> $Msg" -ForegroundColor Cyan }
 function Write-Ok([string]$Msg) { Write-Host "  $Msg" -ForegroundColor Green }
@@ -24,17 +25,21 @@ function Write-Warn([string]$Msg) { Write-Host "  $Msg" -ForegroundColor Yellow 
 
 function Add-PostgresToolsToPath {
     $added = $false
-    $pgBin = Join-Path $Root "scripts\pg-bin"
-    if (Test-Path $pgBin) {
-        $env:Path = "$pgBin;$env:Path"
-        $env:MON_RED_PG_BIN = $pgBin
-        $added = $true
-    }
     $pgInstallBins = Get-ChildItem "C:\Program Files\PostgreSQL\*\bin" -Directory -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending
     foreach ($dir in $pgInstallBins) {
         if ($env:Path -notlike "*$($dir.FullName)*") {
             $env:Path = "$($dir.FullName);$env:Path"
+        }
+        $added = $true
+    }
+    $pgBin = Join-Path $Root "scripts\pg-bin"
+    if (Test-Path $pgBin) {
+        if ($env:Path -notlike "*$pgBin*") {
+            $env:Path = "$env:Path;$pgBin"
+        }
+        if (-not $added) {
+            $env:MON_RED_PG_BIN = $pgBin
         }
         $added = $true
     }
@@ -229,7 +234,8 @@ mon-red se cerro al arrancar (pid $($p.Id)).
 Revisa $($layout.ConfigPath) [database].url y que PostgreSQL este activo en $($dbTarget.Host):$($dbTarget.Port).
 "@
     }
-    if (Test-TcpPort -TargetHost "127.0.0.1" -Port $port -TimeoutMs 500) {
+    $ours = @(Get-PortListeners -Port $port | Where-Object { $_.OwningProcess -eq $p.Id })
+    if ($ours.Count -gt 0) {
         $ready = $true
         break
     }
@@ -239,13 +245,28 @@ Revisa $($layout.ConfigPath) [database].url y que PostgreSQL este activo en $($d
 if (-not $ready) {
     Write-Warn "Proceso vivo pero aun no responde :$port - espera 2-3 s y abre el panel."
 } else {
-    Write-Ok "Escuchando en :$port"
+    Write-Ok "Escuchando en :$port (pid $($p.Id))"
 }
 
-Write-Host "Panel: http://127.0.0.1:$port" -ForegroundColor Green
+$waStart = Join-Path $Root "integrations\whatsapp-webjs\arrancar-fondo.ps1"
+if (Test-Path -LiteralPath $waStart) {
+    Write-Step "Puente WhatsApp..."
+    try {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $waStart
+    } catch {
+        Write-Warn "No se pudo arrancar el puente WhatsApp: $($_.Exception.Message)"
+    }
+}
+
+$panel = Resolve-MonRedPanelUrl -Port $port -ExpectedPid $p.Id
+Write-PanelAccessReport -Panel $panel -Port $port
+Write-Host "Panel: $($panel.Url)" -ForegroundColor Green
+if ($panel.LanUrl -and $panel.Url -ne $panel.LanUrl) {
+    Write-Host "LAN:   $($panel.LanUrl)" -ForegroundColor DarkGray
+}
 
 if (-not $NoBrowser) {
-    Start-Process "http://127.0.0.1:$port"
+    Start-Process $panel.Url
 }
 
 Write-Host "Listo. Detener: ops.ps1 stop  o  Detener-MON-RED.cmd" -ForegroundColor DarkGray
